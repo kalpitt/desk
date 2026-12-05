@@ -5,7 +5,12 @@ Exact steps for items marked (5a), (5b) or (5e) will be confirmed by the Phase 0
 
 ## GitHub
 
-- [ ] **Create the repo** `kalpitt/desk` (public, empty, no Pages). *Agents in this setup could not create repos.*
+- [x] **Create the repo** `kalpitt/desk` (public, empty, no Pages). Done 2026-12-05.
+- [ ] **Protect `main`.** Agents can't change repo settings here. Repo → Settings → Rules → Rulesets → New branch ruleset:
+  - Name `Protect main`, Enforcement **Active**, Bypass list **empty**.
+  - Target branches → Add target → **Include default branch**.
+  - Tick: **Restrict deletions**, **Block force pushes**, **Require linear history**, **Require a pull request before merging** (required approvals 0, tick "Dismiss stale approvals" and "Require conversation resolution").
+  - Leave **Require status checks** off until CI exists (Phase 1).
 - [ ] **Bot identity (5e).** Create a separate GitHub account for agents (for example `desk-bot`), with its own email and 2FA.
   - Add it to `kalpitt/desk` as a collaborator with **Write** access (not Admin).
   - Do not give it access to any other repo.
