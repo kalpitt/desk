@@ -1,39 +1,77 @@
 # Kalpit's checklist
 
 Things only Kalpit can do. Agents must not do these, and must never see the secret values.
-Exact steps for items marked (5a), (5b) or (5e) will be confirmed by the Phase 0 platform-checks report in [research/](research/).
+Updated 5 Dec 2026 from the Phase 0 reports. Background: [research/SUMMARY.md](research/SUMMARY.md).
+
+Do them in this order: decisions, then GitHub (bot account first), then Cloudflare, then the Neon review and "go".
+
+## Decisions for Kalpit
+
+Reply with the numbers and your answer, for example "1 A, 2 yes, 4 drop". "Rec" is the recommendation.
+
+| # | Question | Options | Rec | Source |
+| --- | --- | --- | --- | --- |
+| 1 | Impeccable flags **Inter** as an overused font, so every page fails CI. | A: keep Inter, turn off only `overused-font` in `.impeccable/config.json` (visible, reviewed config, not an inline ignore). B: pick another body font. | A: the font was a design decision; the config change is one reviewed line | platform-checks (d) |
+| 2 | Allow **OFL-1.1** for fonts only? Inter, Bricolage and Noto Sans Devanagari are all OFL. | Yes / No | Yes, ship the OFL text in `/licenses` | libraries Q1 |
+| 3 | Accept **0BSD** (tslib, pulled in by @cantoo/pdf-lib)? It is more permissive than MIT. | Yes, add to allowed list / No | Yes | libraries Q4 |
+| 4 | **HEIC to JPG**: no permissive decoder exists. | A: launch with browser decoder + WebCodecs + a plain message on other browsers. B: drop HEIC until a decoder matures. | A | libraries Q2 |
+| 5 | **Own builds** of qpdf and the AVIF encoder? The npm AVIF build uses libavif 1.0.1, which has 2 medium CVEs (fixed in 1.3.0). | A: pin and hash-check now, build from source after launch. B: build both before launch. | A (risk is low inside the WASM sandbox on the user's own image) | libraries Q3 |
+| 6 | Does **OCR** (tesseract.js, Apache-2.0, machine learning but not generative) count as "AI"? | Not AI: add in a weekly batch after launch / Counts as AI: leave out | Not AI, add after launch | tool-demand Q2, libraries Q5 |
+| 7 | **Word ↔ PDF** (5M and 3.35M searches/month in India) | A: 1-day feasibility spike after Phase 1, ship only if layouts survive a test set. B: leave out until 100+. | A | tool-demand Q1 |
+| 8 | Add **Sign PDF** and **Edit PDF (add text and shapes)** to the 50? Protect and Unlock PDF move to Security. | Yes / No | Yes | tool-demand |
+| 9 | **Unit converter** in the first weekly batch after launch? | Yes / No | Yes (my call: common, cheap, safe; the report gave no recommendation) | tool-demand Q3 |
+| 10 | **Target size in KB** ("under 50 KB") plus form presets on Compress and Resize image? | Yes / No | Yes | tool-demand |
+| 11 | **Merge near-duplicates**: one tool with options counts as one tool (one Case converter, not eleven). | Yes / No | Yes, keeps "100+ tools" honest | competitor-teardown |
+| 12 | One quiet line **"Runs on this device"** in ToolShell, next to the drop zone? | Yes / No | Yes | competitor-teardown |
+| 13 | **Show each tool's real limits** (file size, page count) in ToolShell, taken from the memory caps? | Yes / No | Yes | competitor-teardown, search-pages |
+| 14 | Tool URLs: **flat** (`/merge-pdf`) or **nested** (`/pdf/merge`)? | Flat / Nested | Flat: matches the search phrase, tool can change category without a URL change | search-pages Q1 |
+| 15 | Add plain `WebApplication` markup (no ratings, so no rich result)? | Skip / Add | Skip | search-pages Q3 |
+| 16 | **New CI checks** (each touches CI, so each needs your yes): a) fail if a built page requests any other host; b) fail if a tool page's text is over ~50% the same as another; c) Lighthouse budgets: performance 95+, SEO 100, accessibility 100, initial JS under ~50 KB; d) fail on `vale off` comments in source. | Yes or no for each letter | Yes to all four | competitor-teardown, search-pages, platform-checks (c) |
+| 17 | **Gemini Hydrogen reviews**: call the Gemini API directly with a fixed JSON schema, instead of Gemini CLI. | API call / CLI | API call: the CLI cannot force a schema, and a plain call gives the review no tools | platform-checks (b) |
 
 ## GitHub
 
 - [x] **Create the repo** `kalpitt/desk` (public, empty, no Pages). Done 2026-12-05.
-- [ ] **Protect `main`.** Agents can't change repo settings here. Repo → Settings → Rules → Rulesets → New branch ruleset:
+- [ ] **1. Bot account (do this first).** Right now agent PRs appear as yours, so you cannot review or approve them, and rule 7 cannot work.
+  - Create one separate GitHub account for agents (for example `desk-bot`) with its own email and 2FA. GitHub allows one free machine account per person.
+  - Add it to `kalpitt/desk` as a collaborator with **Write** (not Admin). No access to any other repo.
+  - Make a fine-grained token for it, limited to `kalpitt/desk`. Keep the token yourself; don't paste it in chat.
+  - Open item: how agent sessions will push and open PRs as this account still needs working out once it exists.
+- [ ] **2. Protect `main`.** Agents can't change repo settings. Repo → Settings → Rules → Rulesets → New branch ruleset:
   - Name `Protect main`, Enforcement **Active**, Bypass list **empty**.
   - Target branches → Add target → **Include default branch**.
-  - Tick: **Restrict deletions**, **Block force pushes**, **Require linear history**, **Require a pull request before merging** (required approvals 0, tick "Dismiss stale approvals" and "Require conversation resolution").
+  - Tick: **Restrict deletions**, **Block force pushes**, **Require linear history**.
+  - Tick **Require a pull request before merging**: required approvals **0**, **Require review from Code Owners**, "Dismiss stale approvals", "Require conversation resolution". Allowed merge methods: **Squash** only.
   - Leave **Require status checks** off until CI exists (Phase 1).
-- [ ] **Bot identity (5e).** Create a separate GitHub account for agents (for example `desk-bot`), with its own email and 2FA.
-  - Add it to `kalpitt/desk` as a collaborator with **Write** access (not Admin).
-  - Do not give it access to any other repo.
-- [ ] **Add the `GEMINI_API_KEY` secret (5b).** Repo → Settings → Secrets and variables → Actions → New repository secret. Use a free Google AI Studio key made for Desk only.
-- [ ] **Security features (free on public repos).** Repo → Settings → Advanced Security: turn on Dependabot alerts, secret scanning and push protection.
-- [ ] **Keep GitHub Pages off.** Repo → Settings → Pages should say it is not enabled. Check again after any repo settings change.
-- [ ] **Required checks (later).** Once CI exists in Phase 1, add each check name to the `main` branch protection rule. An agent can list the exact names.
+  - Repo → Settings → General → tick **Allow auto-merge**.
+  - Note: code owner review does nothing until a `CODEOWNERS` file exists. Phase 1 adds one (`* @kalpitt`, tool folders without an owner), as a PR for you to review.
+- [ ] **3. `GEMINI_API_KEY` secret.** Make a free key in Google AI Studio for Desk only. Repo → Settings → Secrets and variables → Actions → New repository secret.
+  - Then open aistudio.google.com/rate-limit and note the `gemini-4-hydrogen` limits (Google doesn't publish them).
+  - Free-tier prompts may be read by Google reviewers. Reviews will send only the diff, never secrets or personal data.
+- [ ] **4. Security features (free on public repos).** Repo → Settings → Advanced Security: Dependabot alerts, secret scanning, push protection.
+- [ ] **5. Keep GitHub Pages off.** Repo → Settings → Pages should say it is not enabled. Check again after any settings change.
+- [ ] **6. Required checks (Phase 1).** Once CI exists, add each check name to the ruleset. An agent will list the exact names.
 
 ## Cloudflare
 
-- [ ] **Account.** Use (or create) the Cloudflare account that holds the kalpit.me zone.
-- [ ] **Deploy token for agents (5a).** My Profile → API Tokens → Create token → Custom token.
-  - Permission: Account → Workers Scripts → Edit. Nothing else: **no DNS, no Zone rights**.
-  - Account resources: this account only.
-  - Add it to the repo as the Actions secret `CLOUDFLARE_API_TOKEN`.
+- [ ] **7. Account.** Use the Cloudflare account that holds the kalpit.me zone.
+- [ ] **8. Create the Desk Worker** in the dashboard: Workers & Pages → Create → name it `desk`.
+- [ ] **9. Deploy token for agents.** My Profile → API Tokens → Create token → scope it to the **`desk` Worker only**, role **Editor** (can deploy, cannot delete). **No zone rights, no Workers Routes, no DNS.**
+  - Add it as the Actions secret `CLOUDFLARE_API_TOKEN`.
   - Add the account ID as the Actions secret `CLOUDFLARE_ACCOUNT_ID`.
-- [ ] **Custom domain desk.kalpit.me (5a).** After the first deploy, attach desk.kalpit.me to the Desk Worker yourself (Worker → Settings → Domains & Routes → Add custom domain). The agent token cannot do this, by design.
-- [ ] **Web Analytics.** Cloudflare dashboard → Web Analytics → add desk.kalpit.me. Cookie-free. Share only the site token (not a secret) so it can go in the page.
+- [ ] **10. Attach desk.kalpit.me.** Workers & Pages → desk → Settings → Domains & Routes → Add → Custom Domain → `desk.kalpit.me`. Cloudflare makes the DNS record and certificate. It fails if a `desk` CNAME already exists: delete that first. The agent token cannot do this, by design.
+  - After the first deploy, check the domain is still attached (not verified yet).
+- [ ] **11. Web Analytics.** Dashboard → Web Analytics → add desk.kalpit.me. Cookie-free. Share only the site token (not a secret) so it can go in the page.
 
 ## kalpit.me
 
-- [ ] **Keep kalpit.me/desk as a redirect** to desk.kalpit.me on the kalpit.me site. Nothing in this repo should touch it.
+- [ ] **12. Keep kalpit.me/desk as a redirect** to desk.kalpit.me on the kalpit.me site. Nothing in this repo touches it.
+
+## After launch
+
+- [ ] **13. Search Console and Bing Webmaster Tools.** Verify desk.kalpit.me yourself (DNS or HTML file) and submit `sitemap.xml`.
 
 ## Reviews
 
-- [ ] **Say "go"** for Phase 1 after reading the Phase 0 summary and the Gemini 4 Neon review.
+- [ ] **14. Gemini 4 Neon review.** Paste [research/REVIEW-PACK-NEON.md](research/REVIEW-PACK-NEON.md) into the Gemini app with Neon selected (Neon has no free API). Paste the answer back into the project chat.
+- [ ] **15. Say "go"** for Phase 1 after reading the summary and the Neon review.
