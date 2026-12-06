@@ -106,10 +106,10 @@ done
 # no later run can take it back, whatever happens to the PR comments.
 ALL_IDS=""
 for page in $(seq 1 30); do
-  IDS="$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?filter=all&per_page=100&page=$page" --jq '.check_runs[] | select(.app.slug == "github-actions") | .id')" \
+  PAGE_RUNS="$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?filter=all&per_page=100&page=$page")" \
     || fail "could not list the check runs of ${HEAD_SHA:0:7}."
-  [[ -z "$IDS" ]] && break
-  ALL_IDS+="$IDS"$'\n'
+  [[ "$(jq '.check_runs | length' <<<"$PAGE_RUNS")" == "0" ]] && break
+  ALL_IDS+="$(jq -r '.check_runs[] | select(.app.slug == "github-actions") | .id' <<<"$PAGE_RUNS")"$'\n'
 done
 for id in $ALL_IDS; do
   NOTES="$(gh api "repos/$REPO/check-runs/$id/annotations?per_page=100" --jq '.[].title // empty')" \

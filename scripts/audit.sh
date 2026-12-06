@@ -94,8 +94,8 @@ $DIFF"
       [.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- desk-hydrogen-review -->")))
            | .body | capture("<!-- desk-record sha=" + $sha + " b64=(?<b>[A-Za-z0-9+/=]*) mac=").b] | first // empty' <<<"$COMMENTS" \
       | { base64 -d 2>/dev/null || true; } | jq -c '.blocking // empty | select(length > 0)' 2>/dev/null || true)"
-    DISPUTES="$(jq --arg sha "$HEAD_SHA" '
-      [.[] | select(.user.login == "kalpitt") | .body | ltrimstr("\ufeff")
+    DISPUTES="$(jq --arg sha "$HEAD_SHA" --arg author "${AGY_REVIEW_AUTHOR:-kalpitt}" '
+      [.[] | select(.user.login == ($author | ascii_downcase)) | .body | ltrimstr("\ufeff")
            | select(startswith("<!-- desk-dispute sha=" + $sha + " -->"))
            | (capture("```json\r?\n(?<j>[\\s\\S]*?)\r?\n```").j | fromjson? | .disputes // [])[]
            | select(.decided_by == null)]' <<<"$COMMENTS")"
