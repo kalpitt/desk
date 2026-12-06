@@ -38,8 +38,9 @@ export function sniff(head: Uint8Array): FileKind | 'unknown' {
   } catch {
     return 'unknown';
   }
-  const start = text.replace(/^﻿/, '').trimStart().toLowerCase();
-  if (start.startsWith('<svg') || (start.startsWith('<?xml') && start.includes('<svg'))) return 'svg';
+  const start = text.replace(/^\uFEFF/, '').trimStart().toLowerCase();
+  if (start.startsWith('<svg')) return 'svg';
+  if ((start.startsWith('<?xml') || start.startsWith('<!--') || start.startsWith('<!doctype svg')) && start.includes('<svg')) return 'svg';
   return 'text';
 }
 

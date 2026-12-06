@@ -142,7 +142,7 @@ test('the not-smaller notice is worded by ToolShell', async ({ page }) => {
   await expect(page.locator('[data-notice]')).toHaveText('This file could not be made smaller, so you get the original back, unchanged.');
 });
 
-test('running out of memory is reported plainly and the page survives @memory', async ({ page }) => {
+test('the page survives a worker that runs out of memory or is stopped, and works again after @memory', async ({ page }) => {
   await open(page);
   await choose(page, [pdf()]);
   await mode(page, 'oom');
@@ -153,7 +153,7 @@ test('running out of memory is reported plainly and the page survives @memory', 
   await expect(page.locator('.stamp')).toBeVisible();
 });
 
-test('every hostile file is either refused or handled, never a hang or crash', async ({ page }) => {
+test('no hostile file hangs or crashes the page, and the shell refuses what it can judge itself', async ({ page }) => {
   const w = await watch(page);
   await open(page);
   for (const f of hostileFiles()) {
@@ -171,6 +171,20 @@ test('every hostile file is either refused or handled, never a hang or crash', a
     } else {
       await page.locator('[data-file-list] button').first().click();
     }
+  }
+  // Outcomes ToolShell decides itself, before any tool code runs. Damaged, locked, huge and ZIP-bomb
+  // outcomes belong to each real tool's tests, because this test tool does not parse files.
+  const refused: [string, string][] = [
+    ['empty.pdf', 'empty.pdf is empty (0 bytes). Choose another file.'],
+    ['bomb.zip', 'bomb.zip is not a PDF, PNG or text file, whatever its name says.'],
+    ['random.bin', 'random.bin is not a PDF, PNG or text file, whatever its name says.'],
+  ];
+  for (const [name, message] of refused) {
+    const f = hostileFiles().find((x) => x.name === name)!;
+    await choose(page, [{ name, mimeType: 'application/octet-stream', buffer: Buffer.from(f.bytes) }]);
+    await run(page);
+    await expect(error(page)).toHaveText(message);
+    await page.locator('[data-file-list] button').first().click();
   }
   // Binary junk named like an image must be refused, not processed.
   await choose(page, [{ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from([0, 1, 2, 3, 0, 255, 0, 7]) }]);
@@ -205,6 +219,37 @@ test('the whole flow works with the keyboard alone', async ({ page }) => {
   await expect(status(page)).toHaveText('Done.');
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: /Download echo-keys\.pdf/ })).toBeFocused();
+});
+
+test('a second tap while starting does not start a second job', async ({ page }) => {
+  await open(page);
+  await choose(page, [pdf()]);
+  await mode(page, 'slow');
+  await page.getByRole('button', { name: 'Echo files' }).dblclick();
+  await expect(page.locator('[data-stage="busy"]')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(status(page)).toHaveText('Stopped. Nothing was saved.');
+  // If a second worker had started, it would finish and show a result now.
+  await page.waitForTimeout(2_500);
+  await expect(page.locator('[data-stage="input"]')).toBeVisible();
+  await expect(page.locator('[data-stage="result"]')).toBeHidden();
+});
+
+test('download links still work after going away and coming back', async ({ page }) => {
+  await open(page);
+  const input = pdf('back.pdf');
+  await choose(page, [input]);
+  await run(page);
+  await expect(page.locator('.stamp')).toBeVisible();
+  await page.goto('/privacy');
+  await page.goBack();
+  if (await page.locator('[data-stage="result"]').isVisible()) {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: /Download echo-back\.pdf/ }).click()]);
+    expect(Buffer.compare(await readFile((await download.path())!), input.buffer)).toBe(0);
+  } else {
+    // Not restored from the back/forward cache: a fresh page with the input stage is also fine.
+    await expect(page.locator('[data-stage="input"]')).toBeVisible();
+  }
 });
 
 test('status and error regions are live regions', async ({ page }) => {

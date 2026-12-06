@@ -48,6 +48,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
 
   let files: File[] = [];
   let controller: AbortController | null = null;
+  let running = false;
   let objectUrls: string[] = [];
 
   const show = (stage: Stage) => {
@@ -59,9 +60,9 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     status.textContent = text;
   };
 
-  const fail = (code: ErrorCode, fileIndex?: number) => {
+  const fail = (code: ErrorCode, fileIndex?: number, list: readonly File[] = files) => {
     const ctx: ErrorContext = { input: def.input, timeoutMs: def.timeoutMs };
-    const name = fileIndex === undefined ? undefined : files[fileIndex]?.name;
+    const name = fileIndex === undefined ? undefined : list[fileIndex]?.name;
     if (name !== undefined) ctx.fileName = name;
     say('');
     error.textContent = copy.error(code, ctx);
@@ -182,14 +183,29 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   };
 
   const run = async () => {
+    // One job at a time: a second tap while files are still being read must not start a second worker.
+    if (running) return;
+    running = true;
+    runBtn.disabled = true;
+    try {
+      await runOnce();
+    } finally {
+      running = false;
+      runBtn.disabled = false;
+    }
+  };
+
+  const runOnce = async () => {
     clearError();
+    // Work on a snapshot, so a file dropped during the checks cannot skip them.
+    const chosen = files.slice();
     let input: JobInput;
     try {
       if (def.input.kind === 'files') {
-        await validateFiles(def.input, files);
+        await validateFiles(def.input, chosen);
         input = {
           kind: 'files',
-          files: await Promise.all(files.map(async (f) => ({ name: f.name, type: f.type, bytes: await f.arrayBuffer() }))),
+          files: await Promise.all(chosen.map(async (f) => ({ name: f.name, type: f.type, bytes: await f.arrayBuffer() }))),
         };
       } else {
         const text = textInput?.value ?? '';
@@ -197,12 +213,13 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         input = { kind: 'text', text };
       }
     } catch (err) {
-      if (err instanceof ToolError) fail(err.code, err.fileIndex);
+      if (err instanceof ToolError) fail(err.code, err.fileIndex, chosen);
       else fail('failed');
       return;
     }
 
-    controller = new AbortController();
+    const job = new AbortController();
+    controller = job;
     progress.removeAttribute('value');
     show('busy');
     say(copy.working);
@@ -210,7 +227,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     let lastPct = -1;
     try {
       const result = await runJob(workerUrl, input, readOptions(), {
-        signal: controller.signal,
+        signal: job.signal,
         timeoutMs: def.timeoutMs,
         onProgress: (v) => {
           const pct = Math.round(v * 100);
@@ -228,11 +245,11 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         say(copy.cancelled);
         runBtn.focus();
       } else {
-        fail(code, err instanceof ToolError ? err.fileIndex : undefined);
+        fail(code, err instanceof ToolError ? err.fileIndex : undefined, chosen);
         runBtn.focus();
       }
     } finally {
-      controller = null;
+      if (controller === job) controller = null;
     }
   };
 
@@ -272,7 +289,10 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   // A file dropped anywhere else would make the browser navigate away from the page.
   window.addEventListener('dragover', (e) => e.preventDefault());
   window.addEventListener('drop', (e) => e.preventDefault());
-  window.addEventListener('pagehide', releaseUrls);
+  // Keep download links working when the page is restored from the back/forward cache.
+  window.addEventListener('pagehide', (e) => {
+    if (!e.persisted) releaseUrls();
+  });
 
   show('input');
   root.dataset.ready = 'true';

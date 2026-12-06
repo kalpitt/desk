@@ -28,7 +28,10 @@ describe('sniff', () => {
 
   it('treats SVG as SVG, including with an XML prolog and BOM', () => {
     expect(sniff(enc.encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>'))).toBe('svg');
-    expect(sniff(enc.encode('﻿<?xml version="1.0"?>\n<svg></svg>'))).toBe('svg');
+    expect(sniff(enc.encode('\uFEFF<?xml version="1.0"?>\n<svg></svg>'))).toBe('svg');
+    expect(sniff(enc.encode('<!-- Generator: test -->\n<svg></svg>'))).toBe('svg');
+    expect(sniff(enc.encode('<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "x">\n<svg></svg>'))).toBe('svg');
+    expect(sniff(enc.encode('<!-- just a comment -->'))).toBe('text');
   });
 
   it('accepts UTF-8 text with Hindi and the rupee sign, even cut mid-character', () => {

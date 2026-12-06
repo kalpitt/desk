@@ -9,6 +9,9 @@ describe('format', () => {
     expect(formatBytes(1000)).toBe('1 KB');
     expect(formatBytes(49_999)).toBe('50 KB');
     expect(formatBytes(1_536_000)).toBe('1.5 MB');
+    expect(formatBytes(999_999)).toBe('1 MB');
+    expect(formatBytes(999_500)).toBe('1 MB');
+    expect(formatBytes(99_960)).toBe('100 KB');
     expect(formatBytes(250_000_000)).toBe('250 MB');
     expect(() => formatBytes(-1)).toThrow();
     expect(() => formatBytes(Number.NaN)).toThrow();

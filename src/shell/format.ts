@@ -10,7 +10,13 @@ export function formatBytes(n: number): string {
     value /= 1000;
     unit++;
   }
-  const digits = unit === 0 || value >= 100 ? 0 : 1;
+  let digits = unit === 0 || value >= 100 ? 0 : 1;
+  // 999,999 bytes rounds to "1000 KB": move up a unit after rounding.
+  if (Number(value.toFixed(digits)) >= 1000 && unit < UNITS.length - 1) {
+    value /= 1000;
+    unit++;
+    digits = 1;
+  }
   const text = value.toFixed(digits).replace(/\.0$/, '');
   return `${text} ${UNITS[unit]}`;
 }

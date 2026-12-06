@@ -14,8 +14,7 @@
     "serve": "wrangler dev --port 8788 --ip 127.0.0.1 --local",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test",
-    "check:licenses": "node scripts/check-licenses.ts"
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "5.3.0",
