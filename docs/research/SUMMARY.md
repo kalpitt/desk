@@ -10,6 +10,8 @@ Written 5 Dec 2026 from the five Phase 0 reports. One page. Decisions for Kalpit
 | Search pages | [search-pages.md](search-pages.md) |
 | Platform checks | [platform-checks.md](platform-checks.md) |
 
+> **Decided 6 Dec 2026.** Kalpit answered every question below. Answers: [CHECKLIST.md](../CHECKLIST.md). Launch list: [LAUNCH-50.md](../LAUNCH-50.md).
+
 ## What we learned
 
 1. **The plan holds.** Category split, hosting, privacy promise and design all survive the research. No fixed decision needs to be reversed.
@@ -30,7 +32,7 @@ Written 5 Dec 2026 from the five Phase 0 reports. One page. Decisions for Kalpit
 | 4 | **HEIC to JPG** ships with the browser's own decoder, then WebCodecs, then a plain message | All HEIC libraries are LGPL | 4 |
 | 5 | Build **Compress PDF** ourselves; never turn pages into images | Ghostscript and MuPDF are AGPL | None, follows the brief |
 | 6 | Kalpit attaches **desk.kalpit.me** in the Cloudflare dashboard; the agent token is Editor on the Desk Worker only | Adding a domain from Wrangler needs zone rights the agents must not have | None, checklist item |
-| 7 | Inter fails Impeccable's `overused-font` rule: turn that rule off in project config, or change font | Every page fails CI otherwise | 1 |
+| 7 | Inter fails Impeccable's `overused-font` rule: allowlist only Inter in project config (`impeccable ignores add-value`), or change font (corrected 6 Dec 2026) | Every page fails CI otherwise | 1 |
 | 8 | Gemini Hydrogen reviews call the API directly with a JSON schema, not Gemini CLI | The CLI cannot force a schema | 17 |
 | 9 | Add a small CI check that fails on `<!-- vale off -->` comments | Vale cannot ignore its own inline-off comments | 16d |
 | 10 | Add CI checks: no request to any other host, duplicate tool-page text, Lighthouse budgets | Keeps the privacy promise and page quality testable | 16a–c |

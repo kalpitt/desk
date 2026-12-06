@@ -7,7 +7,7 @@ Checked 5 Dec 2026 against official docs. "Verified" means I read it in the docs
 | # | Finding | Effect on plan | Fix |
 |---|---|---|---|
 | 1 | Adding a custom domain from Wrangler needs the **Workers Routes** permission on the zone. | Conflicts with "no DNS or zone rights" for the agent token. | Kalpit attaches `desk.kalpit.me` once in the dashboard. The repo config has no `routes`. Agent token = Editor on the Desk Worker only. |
-| 2 | Impeccable flags **Inter** as `overused-font`, a failing finding (exit 2). I ran it. | Every page fails CI with the decided body font. | Kalpit picks: keep Inter and turn the rule off in `.impeccable/config.json` (project config, still read with inline ignores off), or choose another body font. |
+| 2 | Impeccable flags **Inter** as `overused-font`, a failing finding (exit 2). I ran it. | Every page fails CI with the decided body font. | Kalpit picks: keep Inter and allowlist **only Inter** with `npx impeccable ignores add-value overused-font Inter --reason "..."` (writes `.impeccable/config.json`, still read with inline ignores off; other overused fonts still fail), or choose another body font. Corrected 6 Dec 2026: an earlier version said the whole rule had to be turned off. |
 | 3 | **Gemini 4 Neon is not on the free API tier.** Only Hydrogen is. | The Neon review pack cannot run from CI for free. | Paste the pack into the Gemini app by hand (as planned), or add billing. |
 | 4 | Gemini CLI headless returns a JSON envelope, but **cannot force a JSON schema** on the answer. | "Structured JSON output" is not guaranteed through the CLI. | Call the Gemini API directly with a schema for the review verdict (see section b). |
 | 5 | Free-tier Gemini prompts may be **used to improve Google products and read by human reviewers**. | Fine for a public repo. | Send only the diff. Never secrets or real personal data (already rule 3 and 4). |
@@ -41,7 +41,7 @@ Not verified: whether `wrangler deploy` keeps a dashboard-added custom domain wh
 Verified:
 - Model ID **`gemini-4-hydrogen`**, on **free and paid** tiers. [what's new](https://aistudio.google.com/docs/whats-new-gemini-4-hydrogen), [models](https://aistudio.google.com/docs/latest-model)
 - Free-tier limits are **not published** as numbers. They show per project at aistudio.google.com/rate-limit. Kalpit should read them there after creating the key.
-- Structured output: API `response_format` with `mime_type: "application/json"` and a `schema`. Docs examples use `gemini-4-hydrogen`. [structured output](https://aistudio.google.com/docs/structured-output)
+- Structured output: API `response_format` with `"type": "text"`, `mime_type: "application/json"` and a `schema`, on the Interactions API (`POST /v1beta/interactions`). The new response schema is the default since June 2026, so no `Api-Revision` header is needed. Docs examples use `gemini-4-hydrogen`. [migration guide](https://aistudio.google.com/docs/interactions-breaking-changes-may-2026) [structured output](https://aistudio.google.com/docs/structured-output)
 - Gemini CLI (`@google/gemini-cli` 0.72.0, Apache-2.0): headless with `-p`, `--output-format json` gives `{response, stats, error}`. Exit codes 0, 1, 42 (bad input), 53 (turn limit). No schema option. [headless](https://geminicli.com/docs/cli/headless/)
 - Official action `google-github-actions/run-gemini-cli` (Apache-2.0): inputs `gemini_api_key`, `gemini_model`, `prompt`, `settings`. [repo](https://github.com/google-github-actions/run-gemini-cli)
 - Data use on free tier: see finding 5. [terms (Oct 2025)](https://ai.google.dev/gemini-api/terms-archive/terms_10_07_25)
@@ -66,6 +66,7 @@ Verified by running `impeccable@4.13.2` (Apache-2.0, released 3 Dec 2026):
 - Exit codes: 0 clean (advisories allowed), 1 could not scan, 2 findings.
 - `--no-inline-ignores` ignores `impeccable-disable*` comments but still reads `.impeccable/config.json`. Do **not** use `--no-config` (it would also drop our design config).
 - Sample page with Inter and a gradient heading: 4 findings, exit 2 (`overused-font`, `gradient-text`, `ai-color-palette`). See finding 2.
+- Per-value allowlist (checked 6 Dec 2026): `impeccable ignores add-value overused-font Inter` makes Inter pass while Roboto still fails, with `--no-inline-ignores`. **Plus Jakarta Sans** is also on the overused list and fails; IBM Plex Sans and Bricolage Grotesque pass.
 - It releases almost daily (beta 4.13.3 on 4 Dec) and downloads an engine binary at runtime. Pin the exact version.
 - [detector docs](https://www.greptile.com/grepository/pbakaus/impeccable/docs/detector-command-and-configuration), [npm README](https://www.npmjs.com/package/impeccable)
 

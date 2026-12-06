@@ -22,15 +22,15 @@ Ask Kalpit before going against any of these.
 
 - **Repo:** public, `kalpitt/desk`, written from scratch. Do not reuse code or patterns from Kalpit's other repos (Switch Karle, kalpit.me, etc.).
 - **NEVER turn on GitHub Pages** for this repo. It would take over kalpit.me/desk, which must stay a redirect page on kalpit.me.
-- **Hosting:** Cloudflare Workers Static Assets at desk.kalpit.me. Deploy only from `main`. The agent Cloudflare token can deploy Desk only: no DNS or zone rights.
+- **Hosting:** Cloudflare Workers Static Assets at desk.kalpit.me. Deploy only from `main`, through the GitHub `production` Environment: every deploy waits for Kalpit's Approve click. Never approve a deployment yourself. The agent Cloudflare token can deploy Desk only: no DNS or zone rights.
 - **Privacy promise:** "Your files never leave your device."
   - Files and text are processed only in the browser. No uploads, no server-side processing.
   - No cookies, no trackers. One cookie-free counter: Cloudflare Web Analytics.
   - All libraries are self-hosted. No CDNs, no third-party fonts or scripts at runtime.
   - Strict Content-Security-Policy header.
-- **Licences:** dependencies must be MIT, Apache-2.0, BSD or ISC. Specifically never use MuPDF, Ghostscript WASM builds or heic2any.
-- **Scope:** no India finance calculators (they belong to Switch Karle), no audio/video tools, no AI tools at launch.
-- **Design: "Paper desk".** Warm grid-paper edges. Tools are index cards in the directory only. The work area is clean, flat and white. A rubber stamp appears on finish (MERGED, COMPRESSED...). Fonts: Bricolage Grotesque for headings, Inter for body, system monospace for numbers. No glass, gradients, glows or heavy shadows.
+- **Licences:** dependencies must be MIT, Apache-2.0, BSD, ISC or 0BSD. Fonts may be OFL-1.1 (ship the licence in `/licenses`). Specifically never use MuPDF, Ghostscript WASM builds, heic2any, or libavif before 1.3.0 (so not the npm `@jsquash/avif` build).
+- **Scope:** the launch tools are in [docs/LAUNCH-50.md](docs/LAUNCH-50.md). No India finance calculators (they belong to Switch Karle), no audio/video tools, no AI tools at launch. Not at launch: HEIC, AVIF output, OCR, Word ↔ PDF. Tool URLs are flat (`/merge-pdf`).
+- **Design: "Paper desk".** Warm grid-paper edges. Tools are index cards in the directory only. The work area is clean, flat and white. A rubber stamp appears on finish (MERGED, COMPRESSED...). Fonts: Bricolage Grotesque for headings, IBM Plex Sans for body (`latin-ext` subset, for ₹), system monospace for numbers. No glass, gradients, glows or heavy shadows.
 - **Voice:** plain, short, specific.
   - The desk metaphor appears only in signature spots: home ("Drop a file on the desk."), empty state, 404, footer ("Built by Kalpit at his desk in Bengaluru").
   - Banned words and patterns: seamless, effortless, powerful, supercharge, elevate, "Oops", exclamation marks, emoji in the interface, fake numbers.
@@ -66,6 +66,8 @@ Kalpit is not a code reviewer. The AI review layers carry the technical review, 
 | Deep audit | Every checkpoint | `scripts/audit.sh` (Hydrogen through agy) run by a local thread on Kalpit's Mac, prompt in [docs/reviews/AUDIT-PROMPT.md](docs/reviews/AUDIT-PROMPT.md), output `docs/reviews/<date>-audit.md` | P0/P1 at the checkpoint |
 | Gemini 4 Neon | Every milestone | Kalpit, in the Gemini app (below) | Kalpit decides |
 
+- The Hydrogen job runs on `pull_request` only, never `pull_request_target`, with `contents: read`, `pull-requests: write` and `issues: write`. Free tier only.
+- Any change to `.github/**`, `_headers`, `wrangler.jsonc`, `package.json` or `AGENTS.md` is a P1 finding: such a PR waits for Kalpit.
 - If the free Gemini API quota runs out, the PR is labelled `needs-agy-review` and waits. A local thread on Kalpit's Mac reviews it with `scripts/audit.sh --pr <number>`. Never skip the review.
 - Severity: P0 breaks the privacy promise or can harm the user; P1 wrong result, crash or broken rule; P2 real problem, limited harm; P3 small improvement.
 
