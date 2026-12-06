@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALLOWED, spdxAllowed } from '../../scripts/checks/licenses.ts';
 import { similarity, toolText } from '../../scripts/checks/similarity.ts';
+import { pointsToDesk } from '../../scripts/checks/redirect.ts';
 
 describe('licence expressions', () => {
   const ok = (id: string) => ALLOWED.has(id);
@@ -28,5 +29,17 @@ describe('tool text similarity', () => {
     expect(similarity(a, a)).toBe(1);
     expect(similarity(a, new Set(['x y z w']))).toBe(0);
     expect(similarity(a, new Set())).toBe(0);
+  });
+});
+
+describe('kalpit.me/desk redirect page', () => {
+  it('accepts a meta refresh or canonical link to desk.kalpit.me only', () => {
+    expect(pointsToDesk('<meta http-equiv="refresh" content="0; url=https://desk.kalpit.me/">')).toBe(true);
+    expect(pointsToDesk("<meta http-equiv='refresh' content='0;URL=https://desk.kalpit.me'>")).toBe(true);
+    expect(pointsToDesk('<link rel="canonical" href="https://desk.kalpit.me/">')).toBe(false); // sends nobody anywhere
+    expect(pointsToDesk(`<meta content="0; url='https://desk.kalpit.me/'" http-equiv="refresh">`)).toBe(true);
+    expect(pointsToDesk('<meta http-equiv="refresh" content="0; url=https://desk.kalpit.me.evil.example/">')).toBe(false);
+    expect(pointsToDesk('<a href="https://desk.kalpit.me/">Desk</a>')).toBe(false);
+    expect(pointsToDesk('<p>Coming soon</p>')).toBe(false);
   });
 });

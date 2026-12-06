@@ -281,10 +281,34 @@ async function agyReview(gh: GitHub, pr: number, headSha: string, mode: Mode): P
   return null;
 }
 
-export function judge(review: Review, files: Map<string, ChangedFile>, mode: Mode = 'full') {
+/**
+ * A changed path no finding can cite: no added or removed line (a file mode change, an empty file), a binary
+ * file (the prompt names it only), or the lockfile (sent as a package list). One rule for both uses below.
+ */
+export function isUncitable(path: string, files: Map<string, ChangedFile>): boolean {
+  if (path === LOCKFILE || BINARY.test(path)) return true;
+  const f = files.get(path);
+  return !f || (f.added.size === 0 && f.removed.size === 0);
+}
+
+export function uncitablePaths(changed: readonly string[], files: Map<string, ChangedFile>): Set<string> {
+  return new Set(changed.filter((p) => isUncitable(p, files)));
+}
+
+const normPath = (p: string) => p.replace(/^(?:[ab]\/|\.?\/)/, '');
+
+/**
+ * Sorts findings into verified (they cite a real changed line) and unverified (ignored). A finding about a
+ * changed path that has no line to cite (a file mode change, a binary file) counts as verified: otherwise a
+ * reviewer that blocks such a change could never turn the check red.
+ */
+export function judge(review: Review, files: Map<string, ChangedFile>, mode: Mode = 'full', uncitable: ReadonlySet<string> = new Set()) {
   const verified: Finding[] = [];
   const unverified: Finding[] = [];
-  for (const f of review.findings) (verifyFinding(files, f, { allowRemoved: mode === 'guard' }) ? verified : unverified).push(f);
+  for (const f of review.findings) {
+    const ok = verifyFinding(files, f, { allowRemoved: mode === 'guard' }) || uncitable.has(normPath(f.file));
+    (ok ? verified : unverified).push(f);
+  }
   const blocking = verified.filter(isBlocking);
   return { verified, unverified, blocking };
 }
@@ -344,11 +368,7 @@ async function main() {
   // a binary file (sent by name only), or a lockfile with packages from outside the npm registry (sent as a
   // package list only; protected.ts counts the lockfile only in that case). It counts as not run, so it
   // waits instead of passing unseen.
-  const uncitable = touched.filter((t) => {
-    if (t === LOCKFILE || BINARY.test(t)) return true;
-    const f = files.get(t);
-    return !f || (f.added.size === 0 && f.removed.size === 0);
-  });
+  const uncitable = touched.filter((t) => isUncitable(t, files));
   let api: ApiResult;
   if (uncitable.length > 0) {
     api = { ok: false, reason: `these protected changes have no lines an AI review can cite (binary, file mode, or packages from outside the npm registry), so it waits for an agy review: ${uncitable.join(', ')}` };
@@ -389,7 +409,7 @@ async function main() {
   }
 
   await gh.removeLabel(pr, label);
-  const j = judge(review, files, mode);
+  const j = judge(review, files, mode, uncitablePaths(changed, files));
   for (const f of j.unverified) console.log(`Ignored unverified ${f.severity} finding at ${f.file}:${f.line}`);
   await gh.upsertComment(pr, marker, report(mode, review, j, source, headSha));
   if (j.blocking.length > 0) {

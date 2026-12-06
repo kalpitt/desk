@@ -1,7 +1,9 @@
 // Live smoke test after each deploy (PLAN.md Phase 1): the new build is served, pages answer 200,
-// the security headers are there, unknown paths get a real 404, and assets load.
+// the security headers are there, unknown paths get a real 404, assets load, and kalpit.me/desk sends
+// visitors to desk.kalpit.me.
 // Usage: node scripts/checks/smoke.ts https://desk.kalpit.me <commit>
 import { finish } from './lib.ts';
+import { pointsToDesk } from './redirect.ts';
 
 const base = (process.argv[2] ?? '').replace(/\/$/, '');
 const commit = process.argv[3] ?? '';
@@ -69,6 +71,35 @@ for (const a of new Set(assets)) {
 
 // 5. The domain is attached to this Worker: the page is ours, over HTTPS, on the canonical host.
 if (!home.includes('<link rel="canonical" href="https://desk.kalpit.me/">')) problems.push('home page is not the Desk home page');
+
+// 6. The old address kalpit.me/desk sends people here (live site only; the redirect lives on kalpit.me).
+// Accepts an HTTPS redirect, or a redirect page with a meta refresh to desk.kalpit.me.
+if (base === 'https://desk.kalpit.me') problems.push(...(await checkOldAddress()));
+
+async function checkOldAddress(): Promise<string[]> {
+  let url = 'https://kalpit.me/desk';
+  for (let hop = 0; hop < 4; hop++) {
+    let res: Response;
+    try {
+      res = await fetch(url, { redirect: 'manual', headers: { 'user-agent': 'desk-smoke-test' }, signal: AbortSignal.timeout(10_000) });
+    } catch (e) {
+      return [`kalpit.me/desk: not reachable (${(e as Error).message})`];
+    }
+    const location = res.headers.get('location');
+    if (res.status >= 300 && res.status < 400 && location) {
+      const next = new URL(location, url);
+      await res.arrayBuffer();
+      if (next.origin === 'https://desk.kalpit.me') return [];
+      if (next.protocol !== 'https:') return [`kalpit.me/desk: redirects over plain http (${next.origin})`];
+      if (next.hostname !== 'kalpit.me' && next.hostname !== 'www.kalpit.me') return [`kalpit.me/desk: redirects to ${next.origin}, not https://desk.kalpit.me`];
+      url = next.href; // e.g. /desk -> /desk/ on kalpit.me itself
+      continue;
+    }
+    if (res.status === 200 && pointsToDesk(await res.text())) return [];
+    return [`kalpit.me/desk: status ${res.status}, and it does not send visitors to https://desk.kalpit.me`];
+  }
+  return ['kalpit.me/desk: too many redirects on kalpit.me before reaching desk.kalpit.me'];
+}
 
 console.log(`Checked ${base} (build ${commit || 'any'}).`);
 finish('Live smoke test', problems);

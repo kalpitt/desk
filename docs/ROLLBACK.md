@@ -2,6 +2,8 @@
 
 For Kalpit. Use this when the live site is broken after a deploy, or the "Live smoke test" job in the Deploy workflow fails. It takes about two minutes and needs no code.
 
+**Don't roll back** if the only smoke test failure starts with `kalpit.me/desk:`. That redirect lives on the kalpit.me site, not in Desk, so rolling Desk back cannot fix it. Fix the redirect page on kalpit.me instead.
+
 ## 1. Roll back in Cloudflare (fastest)
 
 1. Open the [Cloudflare dashboard](https://dash.cloudflare.com) and go to **Workers & Pages**.
