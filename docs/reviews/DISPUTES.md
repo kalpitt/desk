@@ -25,7 +25,7 @@ A P0/P1 finding keeps its check red. If you believe it is wrong:
 What the check enforces:
 - A dispute on its own changes nothing. A re-run of the same commit keeps every blocking finding it recorded before, unless the reviewer explicitly withdraws a disputed one. Re-running until the finding is simply not mentioned does not work, and neither does re-running until the quota runs out: a run that cannot review keeps the record.
 - The record sits in the check's own PR comment, signed with a key only the CI job has. If it has been edited, the check stays red until Kalpit looks. Once Neon settles a dispute, the record keeps "Kalpit merges" for every later run of that commit, even if the dispute comment is deleted.
-- "Kalpit merges" is also left as an annotation on the check run, which only GitHub Actions can write. The merge script reads it there, not only from the PR comment.
+- "Kalpit merges" is also left as an annotation on the check run, which only GitHub Actions can write. The merge script reads it from every run of that commit, so no later run and no comment edit can take it back.
 - The reviewer can withdraw only findings in the normal "Hydrogen review" on files that are not protected, and only ones that were disputed. If the same run reports the finding again, it stays.
 - A finding on a protected file, or in the protected files review, clears only with `"decided_by": "neon"`.
 - Each dispute matches one finding: same file, the exact line first, else the nearest within 2 lines.
@@ -34,7 +34,7 @@ What the check enforces:
 - Every comment comes from the one GitHub account the agents share with Kalpit, so the check cannot tell who wrote `"neon"`, and it does not open the link. Writing `"neon"` without a real Neon answer is forbidden. The backstop: an agent never merges a Neon-settled PR (the merge script refuses it), and every settled dispute is listed in the checkpoint readiness table.
 - agy reviews are posted from the same account, so an agy re-judgement is trusted as much as any agy review: only the Mac thread posts them. This is the same trust the whole agy fallback already rests on (a forged agy review of a new commit would pass too).
 - agy on the Mac reads the record without checking its signature (there is no key on the Mac). The check verifies it again when it runs.
-- Deleting the check's comment, or pushing a new commit, gets a fresh review. Both are forbidden as ways to get a different answer: fix the code, or dispute as above.
+- Deleting the check's comment, removing the record from it, or pushing a new commit gets a fresh review of the blocking findings (the Neon flag stays, see above). All three are forbidden as ways to get a different answer. Closing this fully needs the check to read its own earlier runs, which needs a workflow permission change (`checks: read`) that only Kalpit can merge. Both are forbidden as ways to get a different answer: fix the code, or dispute as above.
 
 ## The dispute comment
 

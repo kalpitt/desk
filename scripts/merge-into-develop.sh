@@ -102,7 +102,16 @@ done
 # A review dispute settled by Neon: Kalpit merges that PR himself. The review check leaves an annotation
 # titled desk-needs-kalpit-merge on its check run, which only GitHub Actions can write. The marker line in the
 # workflow's PR comment is checked too, but anyone with write access can edit a comment, so it is not enough.
-for id in $(jq -r '.check_runs[] | select(.app.slug == "github-actions") | .id' <<<"$RUNS"); do
+# Every attempt of every check run on this commit (filter=all), not only the latest: once a run has said so,
+# no later run can take it back, whatever happens to the PR comments.
+ALL_IDS=""
+for page in $(seq 1 30); do
+  IDS="$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?filter=all&per_page=100&page=$page" --jq '.check_runs[] | select(.app.slug == "github-actions") | .id')" \
+    || fail "could not list the check runs of ${HEAD_SHA:0:7}."
+  [[ -z "$IDS" ]] && break
+  ALL_IDS+="$IDS"$'\n'
+done
+for id in $ALL_IDS; do
   NOTES="$(gh api "repos/$REPO/check-runs/$id/annotations?per_page=100" --jq '.[].title // empty')" \
     || fail "could not read the annotations of check run $id."
   if grep -qxF -- "desk-needs-kalpit-merge" <<<"$NOTES"; then

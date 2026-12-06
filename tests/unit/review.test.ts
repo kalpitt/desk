@@ -370,6 +370,8 @@ describe('disputes', () => {
     const edited = tag.replace(b64, Buffer.from(JSON.stringify({ blocking: [], needsKalpit: false })).toString('base64'));
     expect(decodeRecord(edited, sha, key)).toEqual({ blocking: [], needsKalpit: false, tampered: true });
     expect(decodeRecord(tag.replace(/mac=\w+/, 'mac=oops'), sha, key).tampered).toBe(true);
+    // A record from the other review cannot be copied over.
+    expect(decodeRecord(body, sha, key, 'guard').tampered).toBe(true);
     expect(encodeRecord({ blocking: [], needsKalpit: false }, sha, key)).toBe('');
     expect(encodeRecord({ blocking: [f('src/a.ts', 3)], needsKalpit: false }, sha, undefined)).toBe('');
   });
