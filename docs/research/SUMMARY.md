@@ -51,10 +51,10 @@ Written 5 Dec 2026 from the five Phase 0 reports. One page. Decisions for Kalpit
 - Whether `wrangler deploy` keeps a custom domain added in the dashboard.
 - Whether "code owner review" with 0 general approvals gives rule 7's auto-merge split.
 - Whether pdf-lib really drops Hindi glyph positioning (test with "श्री").
-- How agent sessions will open PRs as the bot account instead of as Kalpit.
+- Whether `scripts/audit.sh` runs agy headless as written (first live run on Kalpit's Mac).
 
 ## Next
 
-1. Kalpit works through [CHECKLIST.md](../CHECKLIST.md): decisions first, then the bot account.
+1. Kalpit works through the setup steps in [CHECKLIST.md](../CHECKLIST.md).
 2. Kalpit pastes [docs/reviews/REVIEW-PACK-NEON-PHASE0.md](../reviews/REVIEW-PACK-NEON-PHASE0.md) into Gemini 4 Neon (with the repo folder shared) and commits the answer to `docs/reviews/`.
-3. Kalpit says "go" for Phase 1: foundations, then Merge PDF, Compress image, Word counter, one at a time.
+3. Kalpit makes the 17 decisions and says "go" for Phase 1: foundations, then Merge PDF, Compress image, Word counter, one at a time.

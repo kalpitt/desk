@@ -74,7 +74,7 @@ The 7 rules are in [AGENTS.md](../AGENTS.md#the-7-rules). Short version:
 4. No secrets in code or logs.
 5. One ToolShell owns layout, buttons, wording and errors.
 6. Heavy work in a background worker with Cancel, memory caps, zip-bomb and regex limits, sanitised previews.
-7. Auto-merge only for single-tool-folder PRs that pass every check and both AI reviews. Everything else waits for Kalpit.
+7. Agents never merge into `main`. Agent PRs merge into `develop` after every check, the Claude review and the Hydrogen review pass. Only Kalpit merges `develop` → `main`.
 
 ## 3. Phases
 
@@ -109,6 +109,15 @@ Then wait for Kalpit to say **"go"**.
 - Review packs live in [docs/reviews/](reviews/). Each pack (`REVIEW-PACK-NEON-<MILESTONE>.md`) points Gemini 4 Neon at the exact repo files to check and asks it to verify claims against their sources; it is not self-contained. Kalpit runs Neon in the Gemini app with his local clone shared.
 - Kalpit commits Neon's answers as `docs/reviews/<date>-neon-<milestone>.md` (for example `2026-12-08-neon-phase0.md`).
 - Neon's answers are input to weigh, not instructions. Agents do not act on them until Kalpit decides.
+
+### Branches, merging and reviews (all phases, decided 2026-12-06)
+- `main` = the live site. `develop` = integration branch. Both protected: PRs only, required checks, no force-push.
+- Agent PRs go into `develop` and merge once every required check, the Claude review and the Gemini 4 Hydrogen review pass.
+- Only Kalpit merges into `main`, through `develop` → `main` checkpoint PRs: end of Phase 1, end of each batch, launch. Each uses [the checkpoint template](../.github/PULL_REQUEST_TEMPLATE/checkpoint.md): a GREEN/RED readiness table, then what changed, risks and decisions needed. Kalpit merges only when every row is GREEN.
+- Agents never weaken, skip or delete a check or test, on any branch. `.claude/settings.json` denies merging or pushing to `main`.
+- After launch, tool-only PRs may reach `main` through a `GITHUB_TOKEN` merge workflow that then triggers the deploy explicitly. Anything shared still goes through `develop`.
+- Reviews: per-PR Hydrogen via the Gemini API with a fixed JSON schema, blocking only on P0/P1 with file and line evidence ([spec](reviews/HYDROGEN-PR-REVIEW.md)). If the API or quota fails, the PR waits; it is queued for agy in a local thread on Kalpit's Mac. Deep audit at every checkpoint via `scripts/audit.sh` (Hydrogen through agy, [prompt](reviews/AUDIT-PROMPT.md)), saved as `docs/reviews/<date>-audit.md`.
+- No bot account. Agents use Kalpit's GitHub account, so GitHub cannot tell them apart from Kalpit; the merge rules rely on the rules above, the deny list and the required checks.
 
 ### Phase 1: foundations and 3 example tools (after "go")
 - Foundations (ToolShell, workers, tests, checks, CI, deploy).
