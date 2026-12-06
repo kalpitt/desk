@@ -12,7 +12,7 @@ The decided list of tools for launch. Decided by Kalpit on 6 Dec 2026 (decisions
 | Converters & files | 5 |
 | **Total** | **50** |
 
-Changes from the research list: Edit PDF is named Annotate PDF; HEIC to JPG is out; AVIF output waits for our own libavif 1.3+ build; Lorem ipsum is out; Unit converter and Regex tester are in. The 50th slot (Remove line breaks) is pending Kalpit's pick.
+Changes from the research list: Edit PDF is named Annotate PDF; HEIC to JPG is out; AVIF output waits for our own libavif 1.3+ build; Lorem ipsum is out; Unit converter and Regex tester are in. Remove line breaks stays as the 50th tool, since HEIC left a slot (Kalpit, 6 Dec).
 
 **Not at launch:** HEIC (until a permissive decoder exists), AVIF output (until we build libavif 1.3+), OCR (after launch; counts as not AI), Word ↔ PDF and other Office ↔ PDF (not until 100+ tools). Never: India finance calculators, audio/video, AI tools at launch.
 
@@ -60,7 +60,7 @@ Confidence: **High** = direct volume or usage data. **Medium** = related keyword
 | 1 | Word and character counter | High | Live counts: words, characters with and without spaces, sentences, paragraphs, reading time; correct for Hindi |
 | 2 | Case converter | Medium | UPPER, lower, Title, Sentence, camelCase, snake_case; Unicode safe |
 | 3 | Text compare (diff) | Medium | Side-by-side and inline; word-level highlights; large texts in a worker |
-| 4 | Remove line breaks and extra spaces | Low | Keep paragraph breaks option; preview. *Pending: kept as the 50th tool unless Kalpit picks otherwise* |
+| 4 | Remove line breaks and extra spaces | Low | Keep paragraph breaks option; preview. Kept as the 50th tool (Kalpit, 6 Dec) |
 | 5 | Remove duplicate lines | Low | Case-sensitive toggle; keep first occurrence; show count removed |
 | 6 | Sort lines | Low | A–Z, Z–A, numeric, natural, by length; locale-aware for Hindi |
 | 7 | Find and replace | Low | Plain or regex with a time limit; match count; case toggle |
