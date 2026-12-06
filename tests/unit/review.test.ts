@@ -103,7 +103,7 @@ describe('protected files', () => {
       '.github/workflows/ci.yml', 'public/_headers', 'wrangler.jsonc', 'package.json', 'AGENTS.md', 'src/shell/trusted.ts',
       'src/site/copy.ts', 'src/site/pages.ts', 'scripts/checks/voice.ts', 'scripts/review/hydrogen.ts', '.vale.ini',
       '.vale/styles/Desk/Rule.yml', '.vale/styles/config/vocabularies/Desk/accept.txt', 'playwright.config.ts',
-      'docs/reviews/findings-schema.json', 'docs/reviews/GUARD-PROMPT.md', 'scripts/merge-into-develop.sh', '.claude/settings.json', 'scripts/build.ts', 'scripts/tools.ts', 'tsconfig.json',
+      'docs/reviews/findings-schema.json', 'docs/reviews/GUARD-PROMPT.md', 'scripts/merge-into-develop.sh', '.claude/settings.json', '.gitattributes', 'src/.gitattributes', 'scripts/build.ts', 'scripts/tools.ts', 'tsconfig.json',
       'scripts/audit-render.jq', 'wrangler.toml', 'wrangler.json', 'src/site/tool-page.ts', 'src/site/layout.ts',
       'tests/e2e/headers.spec.ts', 'tests/unit/copy.test.ts', 'tests/unit/review.test.ts', 'tests/fixtures/hostile.ts',
       'package-lock.json',
