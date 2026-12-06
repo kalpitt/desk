@@ -23,7 +23,15 @@ async function main() {
   const changed = execFileSync('git', ['diff', '--name-only', `${env('BASE_SHA')}...${env('HEAD_SHA')}`], { cwd: ROOT, encoding: 'utf8' })
     .split('\n')
     .filter(Boolean);
-  const touched = protectedFiles(changed);
+  const show = (sha: string): string | null => {
+    try {
+      return execFileSync('git', ['show', `${sha}:package.json`], { cwd: ROOT, encoding: 'utf8' });
+    } catch {
+      return null;
+    }
+  };
+  const base = execFileSync('git', ['merge-base', env('BASE_SHA'), env('HEAD_SHA')], { cwd: ROOT, encoding: 'utf8' }).trim();
+  const touched = protectedFiles(changed, changed.includes('package.json') ? { base: show(base), head: show(env('HEAD_SHA')) } : undefined);
   if (touched.length === 0) {
     console.log('No protected files changed. Kalpit OK is not needed.');
     return;

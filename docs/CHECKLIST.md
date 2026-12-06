@@ -71,7 +71,7 @@ Neon disagreed with our recommendation on 1, 4, 5, 7, 8 and 16. Its answer and o
   - `Protect develop` only: `Hydrogen review`, `Kalpit OK for protected files`.
   - `Protect Main` only: `Comes from develop`.
   - The Claude review is a subagent review in each PR thread, not a CI check (decided 6 Dec).
-- **Letting a PR through that touches CI, headers, packages or AGENTS.md:** read the PR's plain summary, then add the label **`kalpit-ok`** on the PR page (right side, Labels). A new push removes it; add it again if you are still happy.
+- **Letting a PR through that touches checks, deploy, headers, the privacy promise or AGENTS.md:** agents merge everything else into `develop` themselves. Read the PR's plain summary, then add the label **`kalpit-ok`** on the PR page (right side, Labels). A new push removes it; add it again if you are still happy.
 
 Note: there is no bot account. Agents use your GitHub account, so GitHub cannot tell their actions from yours. Nothing on GitHub stops an agent from merging into `main`. What stops it is the rule in AGENTS.md, the deny list in `.claude/settings.json`, and the required checks.
 

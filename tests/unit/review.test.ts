@@ -3,7 +3,7 @@ import { parseDiff, verifyFinding } from '../../scripts/review/diff.ts';
 import { parseReview } from '../../scripts/review/findings.ts';
 import { judge } from '../../scripts/review/hydrogen.ts';
 import { mdCell } from '../../scripts/review/github.ts';
-import { protectedFiles } from '../../scripts/review/protected.ts';
+import { packageJsonNeedsOk, protectedFiles } from '../../scripts/review/protected.ts';
 
 const DIFF = `diff --git a/src/a.ts b/src/a.ts
 index 1..2 100644
@@ -81,14 +81,36 @@ describe('review results', () => {
 });
 
 describe('protected files', () => {
-  it('flags CI, hosting, packages, rules and the checks themselves', () => {
+  it('flags CI, hosting, headers, rules, privacy copy and the checks themselves', () => {
+    const flagged = [
+      '.github/workflows/ci.yml', 'public/_headers', 'wrangler.jsonc', 'package.json', 'AGENTS.md', 'src/shell/trusted.ts',
+      'src/site/copy.ts', 'src/site/pages.ts', 'scripts/checks/voice.ts', 'scripts/review/hydrogen.ts', '.vale.ini',
+      '.vale/styles/Desk/Rule.yml', 'playwright.config.ts', 'docs/reviews/findings-schema.json', '.claude/settings.json',
+    ];
+    expect(protectedFiles(flagged)).toEqual(flagged);
+  });
+
+  it('lets tool code, tests, docs, the lockfile and PR templates through', () => {
     expect(
       protectedFiles([
-        '.github/workflows/ci.yml', 'public/_headers', 'wrangler.jsonc', 'package.json', 'package-lock.json', 'AGENTS.md',
-        'scripts/checks/voice.ts', 'scripts/review/hydrogen.ts', '.vale.ini', 'playwright.config.ts', 'docs/reviews/findings-schema.json',
+        'src/tools/merge-pdf/worker.ts', 'tests/e2e/shell.spec.ts', 'docs/PLAN.md', 'scripts/build.ts', 'package-lock.json',
+        '.github/PULL_REQUEST_TEMPLATE/checkpoint.md', '.vale/styles/config/vocabularies/Desk/accept.txt',
       ]),
-    ).toHaveLength(11);
-    expect(protectedFiles(['src/tools/merge-pdf/worker.ts', 'tests/e2e/shell.spec.ts', 'docs/PLAN.md', 'scripts/build.ts'])).toEqual([]);
+    ).toEqual([]);
+  });
+
+  it('flags package.json only when more than the dependency lists change', () => {
+    const base = JSON.stringify({ name: 'desk', scripts: { test: 'vitest run' }, dependencies: { a: '1.0.0' } });
+    const depsOnly = JSON.stringify({ name: 'desk', scripts: { test: 'vitest run' }, dependencies: { a: '1.0.0', b: '2.0.0' }, devDependencies: { c: '3.0.0' } });
+    const scripts = JSON.stringify({ name: 'desk', scripts: { test: 'true' }, dependencies: { a: '1.0.0' } });
+    const overrides = JSON.stringify({ name: 'desk', scripts: { test: 'vitest run' }, dependencies: { a: '1.0.0' }, overrides: { a: '0.1.0' } });
+    expect(packageJsonNeedsOk(base, depsOnly)).toBe(false);
+    expect(packageJsonNeedsOk(base, scripts)).toBe(true);
+    expect(packageJsonNeedsOk(base, overrides)).toBe(true);
+    expect(packageJsonNeedsOk(base, null)).toBe(true);
+    expect(packageJsonNeedsOk(base, '{not json')).toBe(true);
+    expect(protectedFiles(['package.json'], { base, head: depsOnly })).toEqual([]);
+    expect(protectedFiles(['package.json'], { base, head: scripts })).toEqual(['package.json']);
   });
 });
 
