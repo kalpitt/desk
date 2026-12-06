@@ -1,7 +1,7 @@
 # Search pages: how to structure one page per tool
 
 Phase 0 research, item 4. Checked against Google Search Central and Cloudflare docs on 2026-12-05.
-Status: research only. Nothing here is built yet. Decisions for Kalpit are marked **Decide**.
+Status: research only. Nothing here is built yet. Decisions for Kalpit are marked **Decide**. Decided 2026-12-06: flat URLs, no `WebApplication` markup, similarity check on tool-specific text only ([CHECKLIST.md](../CHECKLIST.md)).
 
 ## Summary
 
@@ -63,7 +63,7 @@ Order on every tool page (ToolShell owns this layout):
 5. `<h2>How to merge PDF files</h2>`: 3 to 5 numbered steps that match the real buttons.
 6. `<h2>What happens to your file</h2>`: tool-specific, testable facts. Example for Merge PDF: "Pages are copied as they are. Text stays selectable. Bookmarks are kept / dropped. Password-protected files must be unlocked first."
 7. `<h2>Limits</h2>`: the real caps from the worker (file size, page count, browsers). Honest numbers from the code.
-8. `<h2>Privacy</h2>`: short, the same promise everywhere, plus one tool-specific line (for example "This tool also works offline once the page has loaded").
+8. `<h2>Privacy</h2>`: short, the same promise everywhere, plus one tool-specific line (for example "This tool never sends the file anywhere, even for big PDFs"). Do not claim offline use: there is no Service Worker at launch (decided 2026-12-06).
 9. `<h2>Questions</h2>`: 3 to 5 real questions as `<h3>` + answer. Visible, not in collapsed accordions, so Google can show "Read more" links to them. [13]
 10. `<h2>Related tools</h2>`: 3 to 6 links with descriptive anchor text ("Split PDF", "Compress PDF").
 11. Footer: category links, About, Privacy, source on GitHub, "Built by Kalpit at his desk in Bengaluru".

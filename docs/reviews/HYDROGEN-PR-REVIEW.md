@@ -4,8 +4,9 @@ Spec for the CI review job. The job itself is built in Phase 1 (CI changes wait 
 
 ## How it runs
 
-- Trigger: `pull_request` into `develop` (never `pull_request_target`). Read-only `GITHUB_TOKEN`.
-- Calls the Gemini API directly (not Gemini CLI) with model `gemini-4-hydrogen`, the secret `GEMINI_API_KEY`, `response_format` JSON and the schema in [findings-schema.json](findings-schema.json).
+- Trigger: `pull_request` into `develop` (never `pull_request_target`). `GITHUB_TOKEN` permissions: `contents: read`, `pull-requests: write`, `issues: write` (needed for the label and comments; decided 2026-12-06, N3).
+- Free AI Studio tier only, no paid tier (decided 2026-12-06, N2).
+- Calls the Gemini API directly (not Gemini CLI) with model `gemini-4-hydrogen`, the secret `GEMINI_API_KEY`, and `response_format` = `{"type": "text", "mime_type": "application/json", "schema": ...}` with the schema in [findings-schema.json](findings-schema.json) (Interactions API).
 - Sends only the diff and the files it touches, plus `AGENTS.md`. Never secrets or personal data (free-tier prompts may be read by Google reviewers).
 - Uses the same severity scale as the deep audit (below).
 
@@ -20,12 +21,10 @@ Spec for the CI review job. The job itself is built in Phase 1 (CI changes wait 
 - If the API fails, times out or the free quota is used up, the check **fails with "review not run"**. The PR waits. It never merges unreviewed.
 - The job adds the label `needs-agy-review`. A local thread on Kalpit's Mac picks up labelled PRs and reviews them with `scripts/audit.sh --pr <number>` (same prompt rules, same schema). The thread posts the result on the PR. Phase 1 decides how that result clears the check.
 
-## Open gaps (Neon review, 6 Dec 2026)
+## Left for Phase 1 to design
 
-Not fixed yet; they wait for Kalpit's answers to N2 and N3 in [CHECKLIST.md](../CHECKLIST.md).
-
-- A read-only `GITHUB_TOKEN` cannot add the `needs-agy-review` label or post comments. The job needs `pull-requests: write` and `issues: write`.
-- If the quota runs out, nothing above can turn the failed required check green, so the PR is stuck.
+- How a finished agy review clears the failed required check. Options: a scheduled re-run of the Hydrogen job once the free quota resets, or the Mac thread posting a commit status under the check's name. Either way the PR never merges unreviewed.
+- How Kalpit clears a P1 raised only because a PR touches `.github/**`, `_headers`, `wrangler.jsonc`, `package.json` or `AGENTS.md` (he cannot approve PRs opened under his own account).
 
 ## Severity scale
 

@@ -10,6 +10,8 @@ Written 5 Dec 2026 from the five Phase 0 reports. One page. Decisions for Kalpit
 | Search pages | [search-pages.md](search-pages.md) |
 | Platform checks | [platform-checks.md](platform-checks.md) |
 
+> **Decided 6 Dec 2026.** Kalpit answered every question below. Answers: [CHECKLIST.md](../CHECKLIST.md). Launch list: [LAUNCH-50.md](../LAUNCH-50.md).
+
 ## What we learned
 
 1. **The plan holds.** Category split, hosting, privacy promise and design all survive the research. No fixed decision needs to be reversed.
