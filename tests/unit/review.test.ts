@@ -3,7 +3,7 @@ import { parseDiff, verifyFinding } from '../../scripts/review/diff.ts';
 import { parseReview } from '../../scripts/review/findings.ts';
 import { judge } from '../../scripts/review/hydrogen.ts';
 import { mdCell } from '../../scripts/review/github.ts';
-import { protectedFiles } from '../../scripts/review/protected.ts';
+import { lockfileNeedsOk, packageJsonNeedsOk, protectedFiles } from '../../scripts/review/protected.ts';
 
 const DIFF = `diff --git a/src/a.ts b/src/a.ts
 index 1..2 100644
@@ -81,14 +81,58 @@ describe('review results', () => {
 });
 
 describe('protected files', () => {
-  it('flags CI, hosting, packages, rules and the checks themselves', () => {
+  it('flags CI, hosting, headers, rules, privacy copy and the checks themselves', () => {
+    const flagged = [
+      '.github/workflows/ci.yml', 'public/_headers', 'wrangler.jsonc', 'package.json', 'AGENTS.md', 'src/shell/trusted.ts',
+      'src/site/copy.ts', 'src/site/pages.ts', 'scripts/checks/voice.ts', 'scripts/review/hydrogen.ts', '.vale.ini',
+      '.vale/styles/Desk/Rule.yml', '.vale/styles/config/vocabularies/Desk/accept.txt', 'playwright.config.ts',
+      'docs/reviews/findings-schema.json', '.claude/settings.json', 'scripts/build.ts', 'scripts/tools.ts', 'tsconfig.json',
+      'scripts/audit-render.jq', 'wrangler.toml', 'wrangler.json', 'src/site/tool-page.ts', 'src/site/layout.ts',
+      'tests/e2e/headers.spec.ts', 'tests/unit/copy.test.ts', 'tests/unit/review.test.ts', 'tests/fixtures/hostile.ts',
+      'package-lock.json',
+    ];
+    expect(protectedFiles(flagged)).toEqual(flagged);
+  });
+
+  it('lets tool code, tool tests, docs and PR templates through', () => {
     expect(
       protectedFiles([
-        '.github/workflows/ci.yml', 'public/_headers', 'wrangler.jsonc', 'package.json', 'package-lock.json', 'AGENTS.md',
-        'scripts/checks/voice.ts', 'scripts/review/hydrogen.ts', '.vale.ini', 'playwright.config.ts', 'docs/reviews/findings-schema.json',
+        'src/tools/merge-pdf/worker.ts', 'src/tools/merge-pdf/tool.ts', 'tests/e2e/shell.spec.ts', 'tests/unit/sniff.test.ts',
+        'docs/PLAN.md', '.github/PULL_REQUEST_TEMPLATE/checkpoint.md',
       ]),
-    ).toHaveLength(11);
-    expect(protectedFiles(['src/tools/merge-pdf/worker.ts', 'tests/e2e/shell.spec.ts', 'docs/PLAN.md', 'scripts/build.ts'])).toEqual([]);
+    ).toEqual([]);
+  });
+
+  it('lets a lockfile through only when every package comes from the npm registry under its own name', () => {
+    const lock = (entry: Record<string, unknown>) =>
+      JSON.stringify({ lockfileVersion: 3, packages: { '': { name: 'desk' }, 'node_modules/@scope/pkg': entry } });
+    const good = { version: '1.2.3', resolved: 'https://registry.npmjs.org/@scope/pkg/-/pkg-1.2.3.tgz', integrity: 'sha512-abc' };
+    expect(lockfileNeedsOk(lock(good))).toBe(false);
+    expect(lockfileNeedsOk(lock({ ...good, resolved: 'https://evil.example/pkg-1.2.3.tgz' }))).toBe(true);
+    expect(lockfileNeedsOk(lock({ ...good, resolved: 'https://registry.npmjs.org/stub/-/stub-1.2.3.tgz' }))).toBe(true);
+    expect(lockfileNeedsOk(lock({ ...good, integrity: 'sha1-abc' }))).toBe(true);
+    expect(lockfileNeedsOk(lock({ ...good, name: 'stub' }))).toBe(true);
+    expect(lockfileNeedsOk(lock({ link: true, resolved: '../stub' }))).toBe(true);
+    expect(lockfileNeedsOk(null)).toBe(true);
+    expect(lockfileNeedsOk('{not json')).toBe(true);
+    expect(protectedFiles(['package-lock.json'], { base: null, head: null, lockHead: lock(good) })).toEqual([]);
+  });
+
+  it('flags package.json only when more than the dependency lists change', () => {
+    const base = JSON.stringify({ name: 'desk', scripts: { test: 'vitest run' }, dependencies: { a: '1.0.0' } });
+    const depsOnly = JSON.stringify({ name: 'desk', scripts: { test: 'vitest run' }, dependencies: { a: '1.0.0', b: '2.0.0' }, devDependencies: { c: '3.0.0' } });
+    const scripts = JSON.stringify({ name: 'desk', scripts: { test: 'true' }, dependencies: { a: '1.0.0' } });
+    const overrides = JSON.stringify({ name: 'desk', scripts: { test: 'vitest run' }, dependencies: { a: '1.0.0' }, overrides: { a: '0.1.0' } });
+    expect(packageJsonNeedsOk(base, depsOnly)).toBe(false);
+    expect(packageJsonNeedsOk(base, scripts)).toBe(true);
+    expect(packageJsonNeedsOk(base, overrides)).toBe(true);
+    expect(packageJsonNeedsOk(base, null)).toBe(true);
+    expect(packageJsonNeedsOk(base, '{not json')).toBe(true);
+    for (const spec of ['npm:stub@1.0.0', 'file:./stub', 'github:x/y', 'https://example.com/x.tgz', '^1.0.0', 'latest']) {
+      expect(packageJsonNeedsOk(base, JSON.stringify({ ...JSON.parse(base), devDependencies: { vitest: spec } }))).toBe(true);
+    }
+    expect(protectedFiles(['package.json'], { base, head: depsOnly, lockHead: null })).toEqual([]);
+    expect(protectedFiles(['package.json'], { base, head: scripts, lockHead: null })).toEqual(['package.json']);
   });
 });
 

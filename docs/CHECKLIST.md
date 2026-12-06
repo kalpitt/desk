@@ -71,7 +71,7 @@ Neon disagreed with our recommendation on 1, 4, 5, 7, 8 and 16. Its answer and o
   - `Protect develop` only: `Hydrogen review`, `Kalpit OK for protected files`.
   - `Protect Main` only: `Comes from develop`.
   - The Claude review is a subagent review in each PR thread, not a CI check (decided 6 Dec).
-- **Letting a PR through that touches CI, headers, packages or AGENTS.md:** read the PR's plain summary, then add the label **`kalpit-ok`** on the PR page (right side, Labels). A new push removes it; add it again if you are still happy.
+- **Letting a PR through that touches checks, deploy, headers, the privacy promise or AGENTS.md:** agents merge everything else into `develop` themselves. Read the PR's plain summary, then add the label **`kalpit-ok`** on the PR page (right side, Labels). A new push removes it; add it again if you are still happy.
 
 Note: there is no bot account. Agents use your GitHub account, so GitHub cannot tell their actions from yours. Nothing on GitHub stops an agent from merging into `main`. What stops it is the rule in AGENTS.md, the deny list in `.claude/settings.json`, and the required checks.
 
@@ -92,7 +92,8 @@ Note: there is no bot account. Agents use your GitHub account, so GitHub cannot 
   - Add the account ID there too, as `CLOUDFLARE_ACCOUNT_ID`.
 - [ ] **13. Attach desk.kalpit.me.** Workers & Pages → desk → Settings → Domains & Routes → Add → Custom Domain → `desk.kalpit.me`. Cloudflare makes the DNS record and certificate. It fails if a `desk` CNAME already exists: delete that first. The agent token cannot do this, by design.
   - After the first deploy, check the domain is still attached (not verified yet).
-- [ ] **14. Web Analytics.** Dashboard → Web Analytics → add desk.kalpit.me. Cookie-free. Share only the site token (not a secret) so it can go in the page.
+- [ ] **14. Web Analytics.** Dashboard → Web Analytics → add desk.kalpit.me. Cookie-free. Copy the site token (32 characters, not a secret) into Repo → Settings → Secrets and variables → Actions → **Variables** tab → New repository variable `CF_BEACON_TOKEN`. Without it the site deploys with no counter.
+- **If a deploy breaks the site:** follow [ROLLBACK.md](ROLLBACK.md). Each deploy waits for your Approve click, then a live smoke test runs.
 
 ## kalpit.me
 

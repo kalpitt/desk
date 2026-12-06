@@ -25,6 +25,8 @@ const DIST = join(ROOT, 'dist');
 const GEN = join(ROOT, '.build');
 const includeTestTools = process.env.DESK_TEST_TOOLS === '1';
 const beaconToken = process.env.CF_BEACON_TOKEN?.trim() || undefined;
+const buildId = process.env.DESK_BUILD_ID?.trim() || undefined;
+if (buildId && !/^[0-9a-f]{7,40}$/.test(buildId)) throw new Error('DESK_BUILD_ID must be a commit hash');
 if (beaconToken && !/^[a-f0-9]{32}$/i.test(beaconToken)) {
   throw new Error('CF_BEACON_TOKEN must be the 32-character Web Analytics site token');
 }
@@ -144,6 +146,7 @@ async function main() {
       jsonLd: [homeLd()],
       assets,
       beaconToken,
+      buildId,
     }),
   );
 
@@ -160,6 +163,7 @@ async function main() {
         noindex: testOnly,
         assets,
         beaconToken,
+        buildId,
       }),
     );
     if (!testOnly) sitemap.push(`/${c}`);
@@ -179,6 +183,7 @@ async function main() {
         noindex: Boolean(def.testOnly),
         assets,
         beaconToken: def.testOnly ? undefined : beaconToken,
+        buildId,
       }),
     );
     if (!def.testOnly) sitemap.push(`/${def.slug}`);
@@ -193,6 +198,7 @@ async function main() {
       body: privacyBody(),
       assets,
       beaconToken,
+      buildId,
     }),
   );
   await writePage(
@@ -204,6 +210,7 @@ async function main() {
       body: licencesBody(await licences()),
       assets,
       beaconToken,
+      buildId,
     }),
   );
   sitemap.push('/privacy', '/licenses');
@@ -217,6 +224,7 @@ async function main() {
       noindex: true,
       assets,
       beaconToken,
+      buildId,
     }),
   );
 

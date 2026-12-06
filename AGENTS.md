@@ -14,7 +14,7 @@ Free everyday browser tools at desk.kalpit.me. Portfolio proof: "100+ tools buil
 4. **No secrets in code or logs.** Kalpit enters all keys himself. Never print, commit or echo a token, even a partial one.
 5. **One tool frame.** A single shared ToolShell owns layout, buttons, wording and errors. Each tool supplies only its name, options and processing code. Do not build custom layout or error text inside a tool.
 6. **Heavy work runs safely.** Heavy work runs in a background worker with a Cancel button, memory caps, zip-bomb and regex time limits, and cleaned (sanitised) SVG/HTML previews.
-7. **Agents never merge into `main`.** Agent PRs go into `develop` and merge only after every required check, the Claude subagent review and the Gemini 4 Hydrogen review pass. Only Kalpit merges `develop` → `main`, through checkpoint PRs. Never weaken, skip or delete a check or test on any branch. See [Branches and merging](#branches-and-merging).
+7. **Agents never merge into `main`.** Agent PRs go into `develop`, and the agent merges them itself (Squash) once every required check, the Claude subagent review and the Gemini 4 Hydrogen review pass. Kalpit is not a step in that unless the PR needs his OK (see [Reviews](#reviews)). Only Kalpit merges `develop` → `main`, through checkpoint PRs. Never weaken, skip or delete a check or test on any branch. See [Branches and merging](#branches-and-merging).
 
 ## Fixed decisions you must not change
 
@@ -48,12 +48,12 @@ Ask Kalpit before going against any of these.
 | Branch | What it is | Who merges into it |
 | --- | --- | --- |
 | `main` | The live site. Every push deploys desk.kalpit.me. | **Kalpit only**, through checkpoint PRs from `develop` |
-| `develop` | Integration branch. All agent work lands here first. | Merged once every required check, the Claude subagent review and the Hydrogen review pass |
+| `develop` | Integration branch. All agent work lands here first. | **The agent that opened the PR**, with Squash, once every required check, the Claude subagent review and the Hydrogen review pass |
 | your branch | One PR's work | You |
 
 - **Never merge, push or force-push to `main`.** Never open a PR into `main` except a checkpoint PR, and never merge one. `.claude/settings.json` denies the commands for this. Those deny rules are a guardrail, not the real limit: agents use Kalpit's GitHub account, so GitHub cannot tell an agent from Kalpit. Treat the rule as absolute.
 - **Never change branch protection, rulesets, required checks or CI to get a PR through**, on any branch. If a check blocks you, stop and tell Kalpit.
-- **Merging into `develop`:** a PR merges only when every required check is green, including the Hydrogen review, and the Claude subagent review found no open P0/P1. If a review could not run (API error, quota used up), the PR waits. It never merges unreviewed.
+- **Merging into `develop`:** merge your own PR yourself (Squash) when every required check is green, including the Hydrogen review and "Kalpit OK for protected files", and the Claude subagent review found no open P0/P1. Do not wait for Kalpit otherwise (decided 2026-12-06: Kalpit must not be the bottleneck; `main` is his gate). If a review could not run (API error, quota used up), the PR waits. It never merges unreviewed. Never merge another thread's PR.
 - **Checkpoints** (end of Phase 1, end of each batch, launch): an agent opens a `develop` → `main` PR with [the checkpoint template](.github/PULL_REQUEST_TEMPLATE/checkpoint.md), fills every readiness row with GREEN or RED and evidence, and stops. Kalpit merges only when every row is GREEN.
 - **After launch only:** PRs that stay inside one tool's folder may reach `main` through a merge workflow that uses `GITHUB_TOKEN` and then starts the deploy explicitly (a `GITHUB_TOKEN` merge does not trigger other workflows by itself). The workflow then merges `main` back into `develop` so the two stay in step. Anything that touches shared code, tests, checks, headers, packages, CI, design, hosting or public copy still goes through `develop` and a checkpoint.
 
@@ -69,7 +69,7 @@ Kalpit is not a code reviewer. The AI review layers carry the technical review, 
 | Gemini 4 Neon | Every milestone | Kalpit, in the Gemini app (below) | Kalpit decides |
 
 - The Hydrogen job runs on `pull_request` only, never `pull_request_target`, with `contents: read`, `pull-requests: write` and `issues: write`. Free tier only.
-- Any change to `.github/**`, `_headers`, `wrangler.jsonc`, `package.json` or `AGENTS.md` (and the checks and review code, full list in `scripts/review/protected.ts`) waits for Kalpit: the required check "Kalpit OK for protected files" stays red until **Kalpit** adds the label `kalpit-ok`. Every push removes it. **Agents never add `kalpit-ok`.** Say in the PR description, in plain words, what the protected change does and why.
+- **What waits for Kalpit** (decided 2026-12-06, kept small on purpose): changes that could weaken a check or review (CI workflows, the checks and review code, the build, TypeScript, test runner and Vale config, the tests that guard headers, privacy copy and the checks, `package.json` changes other than exact-version packages, and lockfile entries that do not come from the npm registry), deploy and secrets (they live in the workflows), the security headers and hosting (`_headers`, `wrangler.jsonc`, the Trusted Types policy), the privacy promise and the pages that state it (`src/site/copy.ts`, `pages.ts`, `tool-page.ts`, `layout.ts`), and these rules (`AGENTS.md`). Exact list: `scripts/review/protected.ts`. Adding or bumping a package at an exact version from the npm registry does not wait: the licence check, npm audit and OSV-Scanner judge it. For these PRs the required check "Kalpit OK for protected files" stays red until **Kalpit** adds the label `kalpit-ok`. Every push removes it. **Agents never add `kalpit-ok`.** Say in the PR description, in plain words, what the protected change does and why.
 - If the free Gemini API quota runs out, the PR is labelled `needs-agy-review` and waits. A local thread on Kalpit's Mac reviews it with `scripts/audit.sh --pr <number> --post`, which posts the result for the PR's head commit and re-runs the check. Only that Mac thread posts `desk-agy-review` comments. Never skip the review. Details: [docs/reviews/HYDROGEN-PR-REVIEW.md](docs/reviews/HYDROGEN-PR-REVIEW.md).
 - Severity: P0 breaks the privacy promise or can harm the user; P1 wrong result, crash or broken rule; P2 real problem, limited harm; P3 small improvement.
 

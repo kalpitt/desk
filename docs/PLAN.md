@@ -77,7 +77,7 @@ The 7 rules are in [AGENTS.md](../AGENTS.md#the-7-rules). Short version:
 4. No secrets in code or logs.
 5. One ToolShell owns layout, buttons, wording and errors.
 6. Heavy work in a background worker with Cancel, memory caps, zip-bomb and regex limits, sanitised previews.
-7. Agents never merge into `main`. Agent PRs merge into `develop` after every check, the Claude subagent review and the Hydrogen review pass. Only Kalpit merges `develop` → `main`.
+7. Agents never merge into `main`. Agents merge their own PRs into `develop` after every check, the Claude subagent review and the Hydrogen review pass. Only Kalpit merges `develop` → `main`.
 
 ## 3. Phases
 
@@ -115,7 +115,7 @@ Then wait for Kalpit to say **"go"**.
 
 ### Branches, merging and reviews (all phases, decided 2026-12-06)
 - `main` = the live site. `develop` = integration branch. Both protected: PRs only, required checks, no force-push.
-- Agent PRs go into `develop` and merge once every required check, the Claude subagent review (run in the PR's thread, not in CI; decided 2026-12-06) and the Gemini 4 Hydrogen review pass.
+- Agent PRs go into `develop`, and the agent merges them itself (Squash) once every required check, the Claude subagent review (run in the PR's thread, not in CI; decided 2026-12-06) and the Gemini 4 Hydrogen review pass. Kalpit is not a step unless the PR touches the short protected list (checks, deploy and secrets, security headers, privacy promise, the rules); decided 2026-12-06 so he is not the bottleneck.
 - Only Kalpit merges into `main`, through `develop` → `main` checkpoint PRs: end of Phase 1, end of each batch, launch. Each uses [the checkpoint template](../.github/PULL_REQUEST_TEMPLATE/checkpoint.md): a GREEN/RED readiness table, then what changed, risks and decisions needed. Kalpit merges only when every row is GREEN.
 - Agents never weaken, skip or delete a check or test, on any branch. `.claude/settings.json` denies merging or pushing to `main`.
 - After launch, tool-only PRs may reach `main` through a `GITHUB_TOKEN` merge workflow that then triggers the deploy explicitly. Anything shared still goes through `develop`.
@@ -129,7 +129,7 @@ Then wait for Kalpit to say **"go"**.
   - Headers: CSP plus `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `frame-ancestors 'none'`, `Permissions-Policy` (camera only on the QR scanner).
   - Supply chain: actions pinned to full commit SHAs, `npm ci --ignore-scripts`, audit gate on high/critical CVEs, `/licenses` checked against the lockfile plus a manifest for WASM codecs and fonts.
   - Tests: Chromium, WebKit and Firefox; keyboard-only flows and `aria-live` messages; broken and hostile files (truncated, locked, 0 bytes, renamed, huge images, zip bombs, ReDoS strings); memory-capped runs; golden PDF files (CMYK, soft masks, JBIG2, श्री, ₹).
-  - Reviews treat any change to `.github/**`, `_headers`, `wrangler.jsonc`, `package.json` or `AGENTS.md` as P1, so such PRs wait for Kalpit.
+  - Changes to the protected list in `scripts/review/protected.ts` (checks and CI, deploy and secrets, security headers and hosting, the privacy promise, `AGENTS.md`) wait for Kalpit's `kalpit-ok` label. Reviews flag any such change that the PR description does not explain. Everything else, including adding a package at an exact version, merges into `develop` on checks and reviews alone.
   - Hydrogen job gets `pull-requests: write` and `issues: write`. `scripts/audit.sh` closes stdin and is live-tested from a Claude thread on the Mac.
   - No "works offline" claims (no Service Worker at launch).
 - Three example tools, built one at a time: **Merge PDF**, **Compress image**, **Word counter**.
