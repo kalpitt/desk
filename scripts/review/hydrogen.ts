@@ -70,7 +70,7 @@ export function touchedProtected(changed: string[], baseSha: string, headSha: st
 export const DIFF_FLAGS = ['--text', '--no-ext-diff', '--no-textconv', '--no-renames'];
 const LOCKFILE = 'package-lock.json';
 // Binary files are listed by name, never sent as bytes (--text would turn a font into a wall of noise).
-const BINARY = /\.(png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|pdf|zip|gz|wasm)$/i;
+const BINARY = /\.(png|jpe?g|gif|webp|avif|heic|bmp|tiff?|psd|ico|woff2?|ttf|otf|eot|pdf|zip|gz|tgz|tar|7z|jar|bin|wasm|mp3|mp4|mov|webm|ogg|wav)$/i;
 
 /** Rules sent with every review: AGENTS.md without the sections about people and process, not code. */
 export function reviewRules(agents: string): string {
@@ -87,10 +87,18 @@ export function lockfileSummary(base: string | null, head: string | null): strin
     const map = new Map<string, string>();
     if (text === null) return map;
     try {
-      const lock = JSON.parse(text) as { packages?: Record<string, { version?: unknown }> };
-      for (const [key, entry] of Object.entries(lock.packages ?? {})) {
+      const lock = JSON.parse(text) as { packages?: Record<string, { version?: unknown; license?: unknown; hasInstallScript?: unknown; link?: unknown }> };
+      if (!lock.packages) {
+        map.set('(lockfile has no "packages" map: the summary cannot list it)', '');
+        return map;
+      }
+      for (const [key, entry] of Object.entries(lock.packages)) {
         if (key === '') continue;
-        map.set(key.replace(/^node_modules\//, '').replace(/\/node_modules\//g, ' > '), String(entry.version));
+        const version = entry.link === true ? 'link' : typeof entry.version === 'string' ? entry.version : '(no version)';
+        const extra = [typeof entry.license === 'string' ? entry.license : 'no licence field', entry.hasInstallScript === true ? 'install script' : '']
+          .filter(Boolean)
+          .join(', ');
+        map.set(key.replace(/^node_modules\//, '').replace(/\/node_modules\//g, ' > '), `${version} [${extra}]`);
       }
     } catch {
       map.set('(lockfile is not valid JSON)', '');
@@ -116,17 +124,22 @@ export function lockfileSummary(base: string | null, head: string | null): strin
  * (--function-context), Markdown with 3 lines of context, every line numbered (numberDiff), and the lockfile
  * as a package list. Whole files are not sent: the numbered context replaces them at a fraction of the size.
  */
-export function promptDiff(baseSha: string, headSha: string, changed: string[]): string {
+export function promptDiff(baseSha: string, headSha: string, changed: string[], wholeFiles: string[] = []): string {
   const range = `${baseSha}...${headSha}`;
+  const literal = (p: string) => `:(literal)${p}`;
   const binaries = changed.filter((p) => BINARY.test(p));
-  const skip = [LOCKFILE, ...binaries].map((p) => `:(exclude,literal)${p}`);
+  // Protected files in the guard review: the whole file, numbered, so the model sees e.g. a workflow's
+  // top-level "on:" and "permissions:" even when only one step changed. Cheap: few files, guard only.
+  const whole = wholeFiles.filter((p) => p !== LOCKFILE && !BINARY.test(p));
+  const skip = [LOCKFILE, ...binaries, ...whole].map((p) => `:(exclude,literal)${p}`);
+  const full = whole.length > 0 ? git('diff', ...DIFF_FLAGS, '--unified=100000', '--no-color', range, '--', ...whole.map(literal)) : '';
   const code = git('diff', ...DIFF_FLAGS, '--function-context', '--no-color', range, '--', '.', ...skip, ':(exclude)*.md');
-  const docs = git('diff', ...DIFF_FLAGS, '--unified=3', '--no-color', range, '--', '*.md');
-  let out = numberDiff(code + docs);
+  const docs = git('diff', ...DIFF_FLAGS, '--unified=3', '--no-color', range, '--', '*.md', ...skip);
+  let out = numberDiff(full + code + docs);
   if (binaries.length > 0) out += `\n===== Binary files changed (not shown) =====\n${binaries.join('\n')}\n`;
   if (changed.includes(LOCKFILE)) {
     const base = git('merge-base', baseSha, headSha).trim();
-    out += `\n===== ${LOCKFILE} (package versions: + added, - removed, ~ changed) =====\n${lockfileSummary(show(base, LOCKFILE), show(headSha, LOCKFILE))}\n`;
+    out += `\n===== ${LOCKFILE} (packages: + added, - removed, ~ changed; [licence, install script]) =====\n${lockfileSummary(show(base, LOCKFILE), show(headSha, LOCKFILE))}\n`;
   }
   return out;
 }
@@ -310,7 +323,8 @@ async function main() {
   const diff = git('diff', ...DIFF_FLAGS, '--unified=5', '--no-color', `${baseSha}...${headSha}`);
   const files = parseDiff(diff);
   // Decide on every changed path (deletions, renames and binary files too), never only on added lines.
-  const changed = git('diff', ...DIFF_FLAGS, '--name-only', `${baseSha}...${headSha}`).split('\n').filter(Boolean);
+  // -z: paths come raw, never C-quoted, so a name with a quote or backslash still matches protected.ts.
+  const changed = git('diff', ...DIFF_FLAGS, '--name-only', '-z', `${baseSha}...${headSha}`).split('\0').filter(Boolean);
   if (changed.length === 0) {
     console.log('This PR changes no files. Nothing to review.');
     return;
@@ -335,10 +349,10 @@ async function main() {
   });
   let api: ApiResult;
   if (uncitable.length > 0) {
-    api = { ok: false, reason: `these protected changes have no lines an AI review can cite (binary, file mode, or packages from outside the npm registry), so Kalpit has to look at them: ${uncitable.join(', ')}` };
+    api = { ok: false, reason: `these protected changes have no lines an AI review can cite (binary, file mode, or packages from outside the npm registry), so it waits for an agy review: ${uncitable.join(', ')}` };
   } else {
     try {
-      api = await callHydrogen(buildPrompt(mode, promptDiff(baseSha, headSha, changed), touched));
+      api = await callHydrogen(buildPrompt(mode, promptDiff(baseSha, headSha, changed, touched), touched));
     } catch (e) {
       if (!(e instanceof TooBig)) throw e;
       api = { ok: false, reason: `${e.message}. Split the PR, or review it with agy` };

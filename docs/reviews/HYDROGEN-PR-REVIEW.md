@@ -13,7 +13,8 @@ Spec for the CI review jobs "Hydrogen review" and "Protected files review": `.gi
   - `package-lock.json` is sent as a list of package changes; binary files by name only.
   - `AGENTS.md` without the "Kalpit's role" and "Neon reviews" sections.
   - Sizes on the foundation PRs (old → new): PR 12 about 109k → 47k tokens, PR 13 69k → 31k, PR 14 63k → 36k. A typical tool PR sends new files once instead of twice.
-  - The protected files review no longer gets protected files' old versions in full; the numbered diff shows the removed lines. A protected change it cannot cite (binary, file mode, or a lockfile with packages from outside the npm registry) counts as not run.
+  - The protected files review gets each protected file whole and numbered (`--unified=100000`), so it still sees a workflow's `on:` and `permissions:` when one step changes; the removed lines are in the same numbered diff. A protected change it cannot cite (binary, file mode, or a lockfile with packages from outside the npm registry) counts as not run and waits for agy.
+  - The lockfile list shows each package's licence and whether it has an install script.
 - Uses the same severity scale as the deep audit (below).
 
 ## When it blocks

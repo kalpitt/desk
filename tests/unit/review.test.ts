@@ -224,6 +224,9 @@ describe('smaller review prompt', () => {
     const files = parseDiff(DIFF);
     expect(verifyFinding(files, { file: 'src/a.ts', line: 22, evidence: '// new comment at 22' })).toBe(true);
     expect(verifyFinding(files, { file: 'src/a.ts', line: 2, evidence: 'const old = 2;' }, { allowRemoved: true })).toBe(true);
+    // A model that copies the number prefix into the evidence still matches.
+    expect(verifyFinding(files, { file: 'src/a.ts', line: 3, evidence: '+ 3: const second = 3;' })).toBe(true);
+    expect(verifyFinding(files, { file: 'src/a.ts', line: 2, evidence: '- old 2: const old = 2;' }, { allowRemoved: true })).toBe(true);
   });
 
   it('keeps every code rule section and drops only the people and process sections', () => {
@@ -239,7 +242,15 @@ describe('smaller review prompt', () => {
     const lock = (pk: Record<string, { version: string }>) => JSON.stringify({ packages: { '': {}, ...pk } });
     const base = lock({ 'node_modules/a': { version: '1.0.0' }, 'node_modules/b': { version: '2.0.0' } });
     const head = lock({ 'node_modules/a': { version: '1.1.0' }, 'node_modules/c': { version: '3.0.0' }, 'node_modules/c/node_modules/d': { version: '4.0.0' } });
-    expect(lockfileSummary(base, head).split('\n')).toEqual(['~ a 1.0.0 -> 1.1.0', '+ c 3.0.0', '+ c > d 4.0.0', '- b 2.0.0']);
+    expect(lockfileSummary(base, head).split('\n')).toEqual([
+      '~ a 1.0.0 [no licence field] -> 1.1.0 [no licence field]',
+      '+ c 3.0.0 [no licence field]',
+      '+ c > d 4.0.0 [no licence field]',
+      '- b 2.0.0 [no licence field]',
+    ]);
     expect(lockfileSummary(base, base)).toBe('No package versions changed.');
+    const gpl = JSON.stringify({ packages: { '': {}, 'node_modules/e': { version: '1.0.0', license: 'GPL-3.0', hasInstallScript: true } } });
+    expect(lockfileSummary(base, gpl)).toContain('+ e 1.0.0 [GPL-3.0, install script]');
+    expect(lockfileSummary(base, JSON.stringify({ lockfileVersion: 1, dependencies: {} }))).toContain('no "packages" map');
   });
 });
