@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseDiff, verifyFinding } from '../../scripts/review/diff.ts';
 import { parseReview } from '../../scripts/review/findings.ts';
-import { judge } from '../../scripts/review/hydrogen.ts';
+import { describeApiError, judge } from '../../scripts/review/hydrogen.ts';
 import { mdCell } from '../../scripts/review/github.ts';
 import { lockfileNeedsOk, packageJsonNeedsOk, protectedFiles } from '../../scripts/review/protected.ts';
 
@@ -185,5 +185,27 @@ diff --git "a/docs/caf\\303\\251.md" "b/docs/caf\\303\\251.md"
     const files = parseDiff(diff);
     expect(files.get('tests/e2e/shell.spec.ts')?.deleted).toBe(true);
     expect(files.get('docs/café.md')?.added.get(1)).toBe('₹ text');
+  });
+});
+
+describe('Gemini API errors', () => {
+  it('keeps only the status word, quota names and retry delay, never the message', () => {
+    const body = JSON.stringify({
+      error: {
+        code: 429,
+        status: 'RESOURCE_EXHAUSTED',
+        message: 'Quota exceeded. Your prompt was: secret text',
+        details: [
+          { '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaId: 'GenerateContentInputTokensPerModelPerMinute-FreeTier', quotaMetric: 'x' }] },
+          { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '37s' },
+        ],
+      },
+    });
+    const d = describeApiError(body);
+    expect(d.detail).toBe(' (RESOURCE_EXHAUSTED, GenerateContentInputTokensPerModelPerMinute-FreeTier)');
+    expect(d.retryAfterSeconds).toBe(37);
+    expect(d.detail).not.toContain('secret');
+    expect(describeApiError(JSON.stringify({ error: { status: 'bad value with spaces' } })).detail).toBe('');
+    expect(describeApiError('not json')).toEqual({ detail: '', retryAfterSeconds: undefined });
   });
 });

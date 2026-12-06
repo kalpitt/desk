@@ -23,6 +23,8 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
+      # One at a time: two large prompts in the same minute can hit the free per-minute token limit.
+      max-parallel: 1
       matrix:
         include:
           - mode: full

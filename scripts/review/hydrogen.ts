@@ -105,6 +105,33 @@ ${context}
 END PULL REQUEST DATA`;
 }
 
+/** Safe parts of a Gemini API error: the status word, quota names and the retry delay. Never the message. */
+export function describeApiError(body: string): { detail: string; retryAfterSeconds: number | undefined } {
+  let parsed: { error?: { status?: unknown; details?: unknown[] } };
+  try {
+    parsed = JSON.parse(body) as typeof parsed;
+  } catch {
+    return { detail: '', retryAfterSeconds: undefined };
+  }
+  const safe = (v: unknown) => (typeof v === 'string' && /^[A-Za-z0-9_./-]{1,120}$/.test(v) ? v : null);
+  const parts: string[] = [];
+  const status = safe(parsed.error?.status);
+  if (status) parts.push(status);
+  let retryAfterSeconds: number | undefined;
+  for (const d of parsed.error?.details ?? []) {
+    const detail = d as { '@type'?: string; retryDelay?: unknown; violations?: { quotaId?: unknown; quotaMetric?: unknown }[] };
+    if (detail['@type']?.endsWith('RetryInfo') && typeof detail.retryDelay === 'string') {
+      const m = detail.retryDelay.match(/^(\d+(?:\.\d+)?)s$/);
+      if (m) retryAfterSeconds = Math.ceil(Number(m[1]));
+    }
+    for (const v of detail.violations ?? []) {
+      const q = safe(v.quotaId) ?? safe(v.quotaMetric);
+      if (q && !parts.includes(q)) parts.push(q);
+    }
+  }
+  return { detail: parts.length > 0 ? ` (${parts.join(', ')})` : '', retryAfterSeconds };
+}
+
 type ApiResult = { ok: true; review: Review } | { ok: false; reason: string };
 
 async function callHydrogen(prompt: string): Promise<ApiResult> {
@@ -132,15 +159,18 @@ async function callHydrogen(prompt: string): Promise<ApiResult> {
       lastReason = `the Gemini API did not answer (${(e as Error).name})`;
       continue;
     }
-    if (res.status === 429) return { ok: false, reason: 'the free Gemini API quota is used up' };
     if (!res.ok) {
-      // Never print the response body: it can echo the request.
-      lastReason = `the Gemini API answered HTTP ${res.status}`;
-      if (res.status >= 500) {
-        await new Promise((r) => setTimeout(r, attempt * 10_000));
-        continue;
-      }
-      return { ok: false, reason: lastReason };
+      // Never print the response body: it can echo the request. Only Google's status word and quota names.
+      const why = describeApiError(await res.text().catch(() => ''));
+      lastReason = `the Gemini API answered HTTP ${res.status}${why.detail}`;
+      console.log(`Attempt ${attempt}: ${lastReason}`);
+      const retryable = res.status === 429 || res.status >= 500;
+      if (!retryable || attempt === 3) return { ok: false, reason: res.status === 429 ? `the free Gemini API quota is used up${why.detail}` : lastReason };
+      // A per-minute limit says how long to wait; a daily limit asks for longer than we wait, so stop.
+      const wait = why.retryAfterSeconds ?? attempt * 20;
+      if (wait > 120) return { ok: false, reason: `the free Gemini API quota is used up${why.detail}` };
+      await new Promise((r) => setTimeout(r, wait * 1000));
+      continue;
     }
     const data = (await res.json()) as { status?: string; steps?: { type?: string; content?: { type?: string; text?: string }[] }[]; output_text?: string };
     if (data.status && data.status !== 'completed') return { ok: false, reason: `the review ended with status "${data.status}"` };
