@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { numberDiff, parseDiff, verifyFinding } from '../../scripts/review/diff.ts';
 import { parseReview } from '../../scripts/review/findings.ts';
-import { describeApiError, judge, lockfileSummary, reviewRules, uncitablePaths } from '../../scripts/review/hydrogen.ts';
+import { applyResolutions, describeApiError, judge, lockfileSummary, parseResolutions, reviewRules, uncitablePaths } from '../../scripts/review/hydrogen.ts';
 import { mdCell } from '../../scripts/review/github.ts';
 import { lockfileNeedsOk, packageJsonNeedsOk, protectedFiles } from '../../scripts/review/protected.ts';
 
@@ -296,5 +296,33 @@ new file mode 100644
       findings: [{ severity: 'P1', category: 'weak-test', file: 'b/tests/fixtures/x.wasm', line: 1, evidence: 'swapped fixture', problem: 'p', fix: 'f' }],
     })!;
     expect(judge(review, files, 'guard', uncitable).blocking).toHaveLength(1);
+  });
+});
+
+describe('settled disputes', () => {
+  const f = (file: string, line: number) => ({ severity: 'P1' as const, category: 'correctness' as const, file, line, evidence: 'x', problem: 'p', fix: 'f' });
+  const reason = 'The value is checked two lines above, so it cannot be empty here.';
+
+  it('accepts only well-formed resolutions with a real reason', () => {
+    expect(parseResolutions({ resolutions: [{ file: 'src/a.ts', line: 3, decided_by: 'claude-review', reason }] })).toHaveLength(1);
+    expect(parseResolutions({ resolutions: [{ file: 'src/a.ts', line: 3, decided_by: 'claude-review', reason: 'wrong' }] })).toHaveLength(0);
+    expect(parseResolutions({ resolutions: [{ file: 'src/a.ts', line: 3, decided_by: 'the agent', reason }] })).toHaveLength(0);
+    expect(parseResolutions({ resolutions: [{ file: 'src/a.ts', line: '3', decided_by: 'neon', reason }] })).toHaveLength(0);
+    expect(parseResolutions(null)).toEqual([]);
+  });
+
+  it('lets a Claude review settle the normal review, but only Neon settles the protected files review', () => {
+    const claude = [{ file: 'src/a.ts', line: 4, decided_by: 'claude-review' as const, reason }];
+    const neon = [{ file: 'src/a.ts', line: 4, decided_by: 'neon' as const, reason }];
+    expect(applyResolutions([f('src/a.ts', 3)], claude, 'full').still).toEqual([]);
+    expect(applyResolutions([f('src/a.ts', 3)], claude, 'guard').still).toHaveLength(1);
+    expect(applyResolutions([f('src/a.ts', 3)], neon, 'guard').still).toEqual([]);
+  });
+
+  it('settles only the finding it names', () => {
+    const r = [{ file: 'src/a.ts', line: 10, decided_by: 'claude-review' as const, reason }];
+    const out = applyResolutions([f('src/a.ts', 3), f('src/b.ts', 10), f('src/a.ts', 12)], r, 'full');
+    expect(out.still.map((x) => `${x.file}:${x.line}`)).toEqual(['src/a.ts:3', 'src/b.ts:10']);
+    expect(out.settled).toHaveLength(1);
   });
 });

@@ -282,6 +282,67 @@ async function agyReview(gh: GitHub, pr: number, headSha: string, mode: Mode): P
 }
 
 /**
+ * A settled dispute (docs/reviews/DISPUTES.md): an agent disagreed with a blocking finding and a fresh
+ * Claude review, or Neon, decided it is not a real problem. Posted by the agents' account as a PR comment
+ * that starts with <!-- desk-dispute sha=<head> --> and holds a JSON block.
+ */
+export interface Resolution {
+  file: string;
+  line: number;
+  decided_by: 'claude-review' | 'neon';
+  reason: string;
+}
+
+export function parseResolutions(json: unknown): Resolution[] {
+  const list = (json as { resolutions?: unknown } | null)?.resolutions;
+  if (!Array.isArray(list)) return [];
+  return list.filter(
+    (r): r is Resolution =>
+      typeof r === 'object' && r !== null &&
+      typeof (r as Resolution).file === 'string' &&
+      Number.isInteger((r as Resolution).line) &&
+      ((r as Resolution).decided_by === 'claude-review' || (r as Resolution).decided_by === 'neon') &&
+      typeof (r as Resolution).reason === 'string' && (r as Resolution).reason.trim().length >= 20,
+  );
+}
+
+/**
+ * Splits blocking findings into still blocking and settled. A finding is settled by a resolution for the same
+ * file within 2 lines (a re-review may shift the line a little). Disputes on protected files (every finding
+ * in the protected files review) need Neon; a Claude review settles only the normal review's findings.
+ */
+export function applyResolutions(blocking: Finding[], resolutions: Resolution[], mode: Mode) {
+  const still: Finding[] = [];
+  const settled: { finding: Finding; by: Resolution }[] = [];
+  for (const f of blocking) {
+    const by = resolutions.find(
+      (r) => normPath(r.file) === normPath(f.file) && Math.abs(r.line - f.line) <= 2 && (mode === 'full' || r.decided_by === 'neon'),
+    );
+    if (by) settled.push({ finding: f, by });
+    else still.push(f);
+  }
+  return { still, settled };
+}
+
+async function disputeResolutions(gh: GitHub, pr: number, headSha: string): Promise<Resolution[]> {
+  const allowed = (process.env.AGY_REVIEW_AUTHOR || 'kalpitt').toLowerCase();
+  const marker = `<!-- desk-dispute sha=${headSha} -->`;
+  const comments = await gh.all<{ body?: string; user?: { login: string } }>(`/issues/${pr}/comments`);
+  const out: Resolution[] = [];
+  for (const c of comments) {
+    if (c.user?.login.toLowerCase() !== allowed || !c.body?.startsWith(marker)) continue;
+    const json = c.body.match(/```json\n([\s\S]*?)\n```/)?.[1];
+    if (!json) continue;
+    try {
+      out.push(...parseResolutions(JSON.parse(json)));
+    } catch {
+      /* not valid JSON: ignore this comment */
+    }
+  }
+  return out;
+}
+
+/**
  * A changed path no finding can cite: no added or removed line (a file mode change, an empty file), a binary
  * file (the prompt names it only), or the lockfile (sent as a package list). One rule for both uses below.
  */
@@ -313,8 +374,23 @@ export function judge(review: Review, files: Map<string, ChangedFile>, mode: Mod
   return { verified, unverified, blocking };
 }
 
-function report(mode: Mode, review: Review, j: ReturnType<typeof judge>, source: string, headSha: string): string {
-  const status = j.blocking.length > 0 ? `**Blocked**: ${j.blocking.length} P0/P1 finding(s) with evidence.` : '**Pass**: no P0/P1 finding with evidence.';
+function report(
+  mode: Mode,
+  review: Review,
+  j: ReturnType<typeof judge>,
+  source: string,
+  headSha: string,
+  settled: ReturnType<typeof applyResolutions>['settled'] = [],
+): string {
+  const status =
+    j.blocking.length > 0
+      ? `**Blocked**: ${j.blocking.length} P0/P1 finding(s) with evidence.`
+      : settled.length > 0
+        ? `**Pass**: every P0/P1 finding was disputed and settled (${settled.length}, see below).`
+        : '**Pass**: no P0/P1 finding with evidence.';
+  const settledRows = settled.map(
+    ({ finding: f, by }) => `- \`${mdCell(f.file, 120)}:${f.line}\` ${f.severity}: settled by ${by.decided_by === 'neon' ? 'Neon' : 'a fresh Claude review'}. ${mdCell(by.reason, 400)}`,
+  );
   const rows = j.verified
     .sort((a, b) => a.severity.localeCompare(b.severity))
     .map((f) => `| ${f.severity} | ${mdCell(f.category)} | \`${mdCell(f.file, 120)}:${f.line}\` | ${mdCell(f.problem)} | ${mdCell(f.fix)} |`);
@@ -327,6 +403,7 @@ function report(mode: Mode, review: Review, j: ReturnType<typeof judge>, source:
     '',
     rows.length > 0 ? ['| Sev | Category | Where | Problem | Fix |', '| --- | --- | --- | --- | --- |', ...rows].join('\n') : 'No findings.',
     '',
+    settledRows.length > 0 ? ['Settled disputes (docs/reviews/DISPUTES.md):', ...settledRows].join('\n') : '',
     j.unverified.length > 0 ? `${j.unverified.length} finding(s) were ignored because their file, line or evidence did not match a line this PR ${mode === 'guard' ? 'adds or removes' : 'adds'}.` : '',
     `Reviewed commit \`${headSha.slice(0, 7)}\`. P2 and P3 findings do not block.`,
     '',
@@ -409,9 +486,11 @@ async function main() {
   }
 
   await gh.removeLabel(pr, label);
-  const j = judge(review, files, mode, uncitablePaths(changed, files));
+  const judged = judge(review, files, mode, uncitablePaths(changed, files));
+  const { still, settled } = judged.blocking.length > 0 ? applyResolutions(judged.blocking, await disputeResolutions(gh, pr, headSha), mode) : { still: [], settled: [] };
+  const j = { ...judged, blocking: still };
   for (const f of j.unverified) console.log(`Ignored unverified ${f.severity} finding at ${f.file}:${f.line}`);
-  await gh.upsertComment(pr, marker, report(mode, review, j, source, headSha));
+  await gh.upsertComment(pr, marker, report(mode, review, j, source, headSha, settled));
   if (j.blocking.length > 0) {
     for (const f of j.blocking) console.error(`::error file=${f.file},line=${f.line}::${f.severity} ${f.problem.replace(/[\r\n]+/g, ' ')}`);
     process.exit(1);
