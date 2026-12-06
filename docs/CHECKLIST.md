@@ -1,9 +1,9 @@
 # Kalpit's checklist
 
 Things only Kalpit can do. Agents must not do these, and must never see the secret values.
-Updated 5 Dec 2026 from the Phase 0 reports. Background: [research/SUMMARY.md](research/SUMMARY.md).
+Updated 6 Dec 2026: no bot account; `develop` + checkpoint merge model; deep audits on your Mac. Background: [research/SUMMARY.md](research/SUMMARY.md).
 
-Do them in this order: decisions, then GitHub (bot account first), then Cloudflare, then the Neon review and "go".
+Order: merge the two open PRs, then GitHub, then your Mac, then Cloudflare. Then run the Neon review, make the 17 decisions and say "go". Phase 1 waits for all three.
 
 ## Decisions for Kalpit
 
@@ -32,45 +32,56 @@ Reply with the numbers and your answer, for example "1 A, 2 yes, 4 drop". "Rec" 
 ## GitHub
 
 - [x] **Create the repo** `kalpitt/desk` (public, empty, no Pages). Done 2026-12-05.
-- [ ] **1. Bot account (do this first).** Right now agent PRs appear as yours, so you cannot review or approve them, and rule 7 cannot work.
-  - Create one separate GitHub account for agents (for example `desk-bot`) with its own email and 2FA. GitHub allows one free machine account per person.
-  - Add it to `kalpitt/desk` as a collaborator with **Write** (not Admin). No access to any other repo.
-  - Make a fine-grained token for it, limited to `kalpitt/desk`. Keep the token yourself; don't paste it in chat.
-  - Open item: how agent sessions will push and open PRs as this account still needs working out once it exists.
-- [ ] **2. Protect `main`.** Agents can't change repo settings. Repo → Settings → Rules → Rulesets → New branch ruleset:
-  - Name `Protect main`, Enforcement **Active**, Bypass list **empty**.
-  - Target branches → Add target → **Include default branch**.
+- [x] **Protect `main`** (ruleset "Protect Main", active). Done 2026-12-06.
+- [ ] **1. Change two settings on "Protect Main".** Repo → Settings → Rules → Rulesets → Protect Main:
+  - Untick **Require linear history**.
+  - Under "Require a pull request before merging" → Allowed merge methods: **Merge** only.
+  - Why: checkpoint PRs bring `develop` into `main`. A merge commit keeps the two branches in step. Squash or rebase would copy the commits, so every later checkpoint would show old work again and could conflict.
+  - Do this **after** merging the Phase 0 PR and the merge-model PR (they can be squashed).
+- [ ] **2. Bring `develop` up to date.** After both PRs are merged into `main`, tell a thread to fast-forward `develop` to `main`. `develop` exists already (made from `main` on 2026-12-06).
+- [ ] **3. Protect `develop`.** Rulesets → New branch ruleset:
+  - Name `Protect develop`, Enforcement **Active**, Bypass list **empty**.
+  - Target branches → Add target → Include by pattern → `develop`.
   - Tick: **Restrict deletions**, **Block force pushes**, **Require linear history**.
-  - Tick **Require a pull request before merging**: required approvals **0**, "Dismiss stale approvals", "Require conversation resolution". Allowed merge methods: **Squash** only.
+  - Tick **Require a pull request before merging**: required approvals **0**, "Require conversation resolution". Allowed merge methods: **Squash** only.
   - Leave **Require status checks** off until CI exists (Phase 1).
-  - **Not yet:** "Require review from Code Owners" and "Allow auto-merge". Turn these on only after agent PRs come from the bot account (item 1). Phase 1 will add a `CODEOWNERS` file (`* @kalpitt`, tool folders without an owner) as a PR for you to review.
-- [ ] **3. `GEMINI_API_KEY` secret.** Make a free key in Google AI Studio for Desk only. Repo → Settings → Secrets and variables → Actions → New repository secret.
+- [ ] **4. `GEMINI_API_KEY` secret.** Make a free key in Google AI Studio for Desk only. Repo → Settings → Secrets and variables → Actions → New repository secret.
   - Then open aistudio.google.com/rate-limit and note the `gemini-4-hydrogen` limits (Google doesn't publish them).
-  - Free-tier prompts may be read by Google reviewers. Reviews will send only the diff, never secrets or personal data.
-- [ ] **4. Security features (free on public repos).** Repo → Settings → Advanced Security: Dependabot alerts, secret scanning, push protection.
-- [ ] **5. Keep GitHub Pages off.** Repo → Settings → Pages should say it is not enabled. Check again after any settings change.
-- [ ] **6. Required checks (Phase 1).** Once CI exists, add each check name to the ruleset. An agent will list the exact names.
+  - Free-tier prompts may be read by Google reviewers. Reviews send only the diff, never secrets or personal data.
+- [ ] **5. Security features (free on public repos).** Repo → Settings → Advanced Security: Dependabot alerts, secret scanning, push protection.
+- [ ] **6. Keep GitHub Pages off.** Repo → Settings → Pages should say it is not enabled. Check again after any settings change.
+- [ ] **7. Required checks (Phase 1).** Once CI exists, add each check name to both rulesets, including the Claude review and the Hydrogen review. An agent will list the exact names. On `main`, also add the check that fails unless the PR comes from `develop` (Phase 1 builds it).
+
+Note: there is no bot account. Agents use your GitHub account, so GitHub cannot tell their actions from yours. Nothing on GitHub stops an agent from merging into `main`. What stops it is the rule in AGENTS.md, the deny list in `.claude/settings.json`, and the required checks.
+
+## Your Mac (deep audits)
+
+- [ ] **8. Install agy (Antigravity CLI)** and sign in once by running `agy` in Terminal. Headless runs reuse that sign-in.
+  - Run `agy models` and tell a thread the exact slug for Gemini 4 Hydrogen. `scripts/audit.sh` assumes `gemini-4-hydrogen`.
+  - Check `jq` is installed (`jq --version`). It comes with macOS 15 and later.
+- [ ] **9. Set up a local thread** with your `kalpitt/desk` clone, so Claude can run `scripts/audit.sh` at each checkpoint and for PRs labelled `needs-agy-review`. The first run is a live test of the script.
+- Terms note: Antigravity's terms (updated about 30 Nov 2026) allow running the unmodified agy in headless mode and "calling it as a tool or subagent from another harness". The audit uses your Antigravity quota.
 
 ## Cloudflare
 
-- [ ] **7. Account.** Use the Cloudflare account that holds the kalpit.me zone.
-- [ ] **8. Create the Desk Worker** in the dashboard: Workers & Pages → Create → name it `desk`.
-- [ ] **9. Deploy token for agents.** My Profile → API Tokens → Create token → scope it to the **`desk` Worker only**, role **Editor** (can deploy, cannot delete). **No zone rights, no Workers Routes, no DNS.**
+- [ ] **10. Account.** Use the Cloudflare account that holds the kalpit.me zone.
+- [ ] **11. Create the Desk Worker** in the dashboard: Workers & Pages → Create → name it `desk`.
+- [ ] **12. Deploy token for agents.** My Profile → API Tokens → Create token → scope it to the **`desk` Worker only**, role **Editor** (can deploy, cannot delete). **No zone rights, no Workers Routes, no DNS.**
   - Add it as the Actions secret `CLOUDFLARE_API_TOKEN`.
   - Add the account ID as the Actions secret `CLOUDFLARE_ACCOUNT_ID`.
-- [ ] **10. Attach desk.kalpit.me.** Workers & Pages → desk → Settings → Domains & Routes → Add → Custom Domain → `desk.kalpit.me`. Cloudflare makes the DNS record and certificate. It fails if a `desk` CNAME already exists: delete that first. The agent token cannot do this, by design.
+- [ ] **13. Attach desk.kalpit.me.** Workers & Pages → desk → Settings → Domains & Routes → Add → Custom Domain → `desk.kalpit.me`. Cloudflare makes the DNS record and certificate. It fails if a `desk` CNAME already exists: delete that first. The agent token cannot do this, by design.
   - After the first deploy, check the domain is still attached (not verified yet).
-- [ ] **11. Web Analytics.** Dashboard → Web Analytics → add desk.kalpit.me. Cookie-free. Share only the site token (not a secret) so it can go in the page.
+- [ ] **14. Web Analytics.** Dashboard → Web Analytics → add desk.kalpit.me. Cookie-free. Share only the site token (not a secret) so it can go in the page.
 
 ## kalpit.me
 
-- [ ] **12. Keep kalpit.me/desk as a redirect** to desk.kalpit.me on the kalpit.me site. Nothing in this repo touches it.
+- [ ] **15. Keep kalpit.me/desk as a redirect** to desk.kalpit.me on the kalpit.me site. Nothing in this repo touches it.
 
 ## After launch
 
-- [ ] **13. Search Console and Bing Webmaster Tools.** Verify desk.kalpit.me yourself (DNS or HTML file) and submit `sitemap.xml`.
+- [ ] **16. Search Console and Bing Webmaster Tools.** Verify desk.kalpit.me yourself (DNS or HTML file) and submit `sitemap.xml`.
 
 ## Reviews
 
-- [ ] **14. Gemini 4 Neon review.** Clone the repo to your Mac, give Neon access to the folder in the Gemini app, and paste [reviews/REVIEW-PACK-NEON-PHASE0.md](reviews/REVIEW-PACK-NEON-PHASE0.md). Commit the answer as `docs/reviews/<date>-neon-phase0.md`.
-- [ ] **15. Say "go"** for Phase 1 after reading the summary and the Neon review.
+- [ ] **17. Gemini 4 Neon review.** Clone the repo to your Mac, give Neon access to the folder in the Gemini app, and paste [reviews/REVIEW-PACK-NEON-PHASE0.md](reviews/REVIEW-PACK-NEON-PHASE0.md). Commit the answer as `docs/reviews/<date>-neon-phase0.md`.
+- [ ] **18. Say "go"** for Phase 1, after you have shared the Neon review and made the 17 decisions.
