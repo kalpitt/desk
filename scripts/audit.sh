@@ -143,6 +143,8 @@ if [[ -n "$POST" ]]; then
   RUN_ID="$(gh run list --workflow review.yml --commit "$HEAD_SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)"
   JOB_ID=""
   if [[ -n "$RUN_ID" ]]; then
+    # A job can only be re-run once its run has finished (the other review job may still be queued).
+    gh run watch "$RUN_ID" --exit-status >/dev/null 2>&1 || true
     JOB_ID="$(gh run view "$RUN_ID" --json jobs 2>/dev/null | jq -r --arg c "$CHECK" '.jobs[] | select(.name == $c) | .databaseId' | head -1 || true)"
   fi
   if [[ -n "$JOB_ID" ]] && gh run rerun --job "$JOB_ID"; then

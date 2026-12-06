@@ -277,4 +277,24 @@ new mode 100644
     expect(judge(review, files, 'guard', uncitable).blocking).toHaveLength(1);
     expect(judge(review, files, 'full', uncitable).blocking).toHaveLength(1);
   });
+
+  it('treats binary files and the lockfile as uncitable even though --text gives them lines', () => {
+    const BIN = `diff --git a/tests/fixtures/x.wasm b/tests/fixtures/x.wasm
+new file mode 100644
+--- /dev/null
++++ b/tests/fixtures/x.wasm
+@@ -0,0 +1 @@
++\u0000asm junk
+`;
+    const files = parseDiff(BIN);
+    expect(files.get('tests/fixtures/x.wasm')?.added.size).toBe(1);
+    const uncitable = uncitablePaths(['tests/fixtures/x.wasm', 'package-lock.json'], files);
+    expect([...uncitable]).toEqual(['tests/fixtures/x.wasm', 'package-lock.json']);
+    const review = parseReview({
+      verdict: 'block',
+      summary: 's',
+      findings: [{ severity: 'P1', category: 'weak-test', file: 'b/tests/fixtures/x.wasm', line: 1, evidence: 'swapped fixture', problem: 'p', fix: 'f' }],
+    })!;
+    expect(judge(review, files, 'guard', uncitable).blocking).toHaveLength(1);
+  });
 });

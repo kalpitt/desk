@@ -73,7 +73,7 @@ for (const a of new Set(assets)) {
 if (!home.includes('<link rel="canonical" href="https://desk.kalpit.me/">')) problems.push('home page is not the Desk home page');
 
 // 6. The old address kalpit.me/desk sends people here (live site only; the redirect lives on kalpit.me).
-// Accepts an HTTP redirect, or a redirect page (meta refresh or canonical link) as AGENTS.md describes.
+// Accepts an HTTPS redirect, or a redirect page with a meta refresh to desk.kalpit.me.
 if (base === 'https://desk.kalpit.me') problems.push(...(await checkOldAddress()));
 
 async function checkOldAddress(): Promise<string[]> {
@@ -90,6 +90,7 @@ async function checkOldAddress(): Promise<string[]> {
       const next = new URL(location, url);
       await res.arrayBuffer();
       if (next.origin === 'https://desk.kalpit.me') return [];
+      if (next.protocol !== 'https:') return [`kalpit.me/desk: redirects over plain http (${next.origin})`];
       if (next.hostname !== 'kalpit.me' && next.hostname !== 'www.kalpit.me') return [`kalpit.me/desk: redirects to ${next.origin}, not https://desk.kalpit.me`];
       url = next.href; // e.g. /desk -> /desk/ on kalpit.me itself
       continue;
