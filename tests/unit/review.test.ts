@@ -315,14 +315,28 @@ describe('settled disputes', () => {
     const claude = [{ file: 'src/a.ts', line: 4, decided_by: 'claude-review' as const, reason }];
     const neon = [{ file: 'src/a.ts', line: 4, decided_by: 'neon' as const, reason }];
     expect(applyResolutions([f('src/a.ts', 3)], claude, 'full').still).toEqual([]);
+    expect(applyResolutions([f('src/a.ts', 3)], claude, 'full').settled[0]?.needsKalpit).toBe(false);
     expect(applyResolutions([f('src/a.ts', 3)], claude, 'guard').still).toHaveLength(1);
-    expect(applyResolutions([f('src/a.ts', 3)], neon, 'guard').still).toEqual([]);
+    const byNeon = applyResolutions([f('src/a.ts', 3)], neon, 'guard');
+    expect(byNeon.still).toEqual([]);
+    expect(byNeon.settled[0]?.needsKalpit).toBe(true); // the merge script then leaves it to Kalpit
   });
 
-  it('settles only the finding it names', () => {
+  it('needs Neon for a finding on a protected file, even in the normal review', () => {
+    const claude = [{ file: 'AGENTS.md', line: 10, decided_by: 'claude-review' as const, reason }];
+    expect(applyResolutions([f('AGENTS.md', 10)], claude, 'full').still).toHaveLength(1);
+    const neon = [{ file: 'b/AGENTS.md', line: 10, decided_by: 'neon' as const, reason }];
+    expect(applyResolutions([f('AGENTS.md', 10)], neon, 'full').still).toEqual([]);
+  });
+
+  it('settles only the finding it names, one finding per resolution', () => {
     const r = [{ file: 'src/a.ts', line: 10, decided_by: 'claude-review' as const, reason }];
     const out = applyResolutions([f('src/a.ts', 3), f('src/b.ts', 10), f('src/a.ts', 12)], r, 'full');
     expect(out.still.map((x) => `${x.file}:${x.line}`)).toEqual(['src/a.ts:3', 'src/b.ts:10']);
     expect(out.settled).toHaveLength(1);
+    // Two findings next to each other: one resolution clears only the one on its exact line.
+    const two = applyResolutions([f('src/a.ts', 9), f('src/a.ts', 10)], r, 'full');
+    expect(two.settled.map((x) => x.finding.line)).toEqual([10]);
+    expect(two.still.map((x) => x.line)).toEqual([9]);
   });
 });

@@ -13,7 +13,8 @@
 #   - every required check below has a completed, successful GitHub Actions run on the current head commit,
 #     and no check run on that commit failed or is still running;
 #   - the Claude subagent review verdict for that head commit is posted on the PR as a comment starting with
-#     <!-- desk-claude-review sha=<head> verdict=pass -->.
+#     <!-- desk-claude-review sha=<head> verdict=pass -->;
+#   - no review dispute on it was settled by Neon (the review check's comment says so): Kalpit merges those.
 # GitHub merges only that exact head commit (sha), so a push after the checks cannot slip in.
 #
 # This file is protected (scripts/review/protected.ts).
@@ -97,6 +98,16 @@ for page in $(seq 1 30); do
   if grep -qxF -- "$MARK" <<<"$BODIES"; then FOUND=1; break; fi
 done
 [[ -n "$FOUND" ]] || fail "no Claude subagent review verdict for ${HEAD_SHA:0:7}. Run the review and post a comment whose first line is: $MARK"
+
+# A review dispute settled by Neon: Kalpit merges that PR himself. The marker comes from the review
+# workflow's own comments (github-actions[bot]), which the agents' account cannot write.
+for page in $(seq 1 30); do
+  PAGE="$(gh api "repos/$REPO/issues/$PR/comments?per_page=100&page=$page")"
+  [[ "$(jq 'length' <<<"$PAGE")" == "0" ]] && break
+  if jq -r '.[] | select(.user.login == "github-actions[bot]") | .body' <<<"$PAGE" | grep -qF -- "<!-- desk-needs-kalpit-merge -->"; then
+    fail "a review dispute on PR #$PR was settled by Neon. Kalpit merges this one himself."
+  fi
+done
 
 # Check the base again just before merging, so a base change after the first read cannot redirect the merge.
 [[ "$(gh api "repos/$REPO/pulls/$PR" --jq '.base.ref + " " + .head.sha')" == "develop $HEAD_SHA" ]] \

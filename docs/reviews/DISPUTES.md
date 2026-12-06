@@ -20,14 +20,22 @@ A P0/P1 finding keeps its check red. If you believe it is wrong:
    - Write a short dispute pack: `docs/reviews/dispute-pr-<number>.md`, using the template below. Commit it to the PR's branch (a docs-only change) and tell Kalpit in the thread.
    - Kalpit pastes it into the Gemini app (Neon) and pastes Neon's answer back on the PR as a comment.
    - Neon's answer settles the dispute. Still check any factual claim in it against the sources before acting: Neon was wrong on a few Phase 0 points.
-   - If Neon says it is not a problem: post the resolution comment with `"decided_by": "neon"` and a link to Kalpit's comment, then re-run the failed check.
+   - If Neon says it is not a problem: post the resolution comment with `"decided_by": "neon"` and put the link to Kalpit's comment in the reason, then re-run the failed check.
+   - **Kalpit merges that PR himself.** The review check's comment then says a dispute was settled by Neon, and `scripts/merge-into-develop.sh` refuses the PR.
 3. **Only that PR waits.** Other work carries on.
 
-A Claude review can settle only the normal review's findings. The "Protected files review" accepts only `"decided_by": "neon"`.
+What the check enforces:
+- A Claude review can settle only findings on files that are not protected, in the normal review.
+- A finding on a protected file (in either review) needs `"decided_by": "neon"`.
+- Each resolution settles one finding: same file, the exact line first, else the nearest within 2 lines.
+
+**What it cannot enforce:** every comment comes from the one GitHub account the agents share with Kalpit, so the check cannot tell who wrote `"neon"`, and it does not open the link. Writing `"neon"` without a real Neon answer is forbidden. The backstop is that a Neon-settled PR is never merged by an agent (the merge script refuses it), and every settled dispute is listed in the checkpoint readiness table.
+
+A re-run calls Hydrogen again (if the API has quota), and it may report new findings. Those are new: check them like any other finding.
 
 ## The resolution comment
 
-Post it from the agents' account (the same one that runs the threads). Its first line names the PR's **current head commit**; a new push needs a new comment.
+Post it from the agents' account (the one GitHub account the agents share with Kalpit). Its first line names the PR's **current head commit**; a new push needs a new comment.
 
 ````
 <!-- desk-dispute sha=<head commit> -->

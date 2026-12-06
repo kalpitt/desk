@@ -307,22 +307,37 @@ export function parseResolutions(json: unknown): Resolution[] {
 }
 
 /**
- * Splits blocking findings into still blocking and settled. A finding is settled by a resolution for the same
- * file within 2 lines (a re-review may shift the line a little). Disputes on protected files (every finding
- * in the protected files review) need Neon; a Claude review settles only the normal review's findings.
+ * Splits blocking findings into still blocking and settled. Each resolution settles at most one finding: the
+ * one in the same file with the same severity on the exact line, or else the nearest within 2 lines (a
+ * re-review may shift the line a little). A dispute on a protected file (every finding in the protected files
+ * review, and any finding on a protected file in the normal review) needs Neon; a Claude review settles only
+ * findings on other files. Every Neon-settled finding is flagged needsKalpit: the merge script then refuses
+ * the PR and Kalpit merges it himself, because the check cannot tell who wrote "neon" (all comments come from
+ * the one account the agents share with Kalpit).
  */
 export function applyResolutions(blocking: Finding[], resolutions: Resolution[], mode: Mode) {
-  const still: Finding[] = [];
-  const settled: { finding: Finding; by: Resolution }[] = [];
-  for (const f of blocking) {
-    const by = resolutions.find(
-      (r) => normPath(r.file) === normPath(f.file) && Math.abs(r.line - f.line) <= 2 && (mode === 'full' || r.decided_by === 'neon'),
-    );
-    if (by) settled.push({ finding: f, by });
-    else still.push(f);
+  const unused = [...resolutions];
+  const chosen = new Map<Finding, Resolution>();
+  const allowed = (f: Finding, r: Resolution) => {
+    const needsNeon = mode === 'guard' || protectedFiles([normPath(f.file)]).length > 0;
+    return normPath(r.file) === normPath(f.file) && (!needsNeon || r.decided_by === 'neon');
+  };
+  // Exact lines first, then the nearest within 2 lines; each resolution is used once.
+  for (const maxGap of [0, 1, 2]) {
+    for (const f of blocking) {
+      if (chosen.has(f)) continue;
+      const i = unused.findIndex((r) => allowed(f, r) && Math.abs(r.line - f.line) <= maxGap);
+      if (i >= 0) chosen.set(f, unused.splice(i, 1)[0]!);
+    }
   }
+  const still = blocking.filter((f) => !chosen.has(f));
+  const settled = blocking
+    .filter((f) => chosen.has(f))
+    .map((f) => ({ finding: f, by: chosen.get(f)!, needsKalpit: chosen.get(f)!.decided_by === 'neon' }));
   return { still, settled };
 }
+
+export const NEEDS_KALPIT_MARKER = '<!-- desk-needs-kalpit-merge -->';
 
 async function disputeResolutions(gh: GitHub, pr: number, headSha: string): Promise<Resolution[]> {
   const allowed = (process.env.AGY_REVIEW_AUTHOR || 'kalpitt').toLowerCase();
@@ -330,14 +345,25 @@ async function disputeResolutions(gh: GitHub, pr: number, headSha: string): Prom
   const comments = await gh.all<{ body?: string; user?: { login: string } }>(`/issues/${pr}/comments`);
   const out: Resolution[] = [];
   for (const c of comments) {
-    if (c.user?.login.toLowerCase() !== allowed || !c.body?.startsWith(marker)) continue;
-    const json = c.body.match(/```json\n([\s\S]*?)\n```/)?.[1];
-    if (!json) continue;
-    try {
-      out.push(...parseResolutions(JSON.parse(json)));
-    } catch {
-      /* not valid JSON: ignore this comment */
+    const body = (c.body ?? '').replace(/^\uFEFF/, '').trimStart();
+    if (!body.startsWith('<!-- desk-dispute')) continue;
+    if (c.user?.login.toLowerCase() !== allowed) {
+      console.log(`Ignored a dispute comment by ${c.user?.login ?? 'unknown'} (only ${allowed} counts).`);
+      continue;
     }
+    if (!body.startsWith(marker)) {
+      console.log('Ignored a dispute comment for another commit.');
+      continue;
+    }
+    const json = body.match(/```json\r?\n([\s\S]*?)\r?\n```/)?.[1];
+    let found: Resolution[] = [];
+    try {
+      found = json ? parseResolutions(JSON.parse(json)) : [];
+    } catch {
+      found = [];
+    }
+    if (found.length === 0) console.log('Ignored a dispute comment with no valid resolutions.');
+    out.push(...found);
   }
   return out;
 }
@@ -391,9 +417,10 @@ function report(
   const settledRows = settled.map(
     ({ finding: f, by }) => `- \`${mdCell(f.file, 120)}:${f.line}\` ${f.severity}: settled by ${by.decided_by === 'neon' ? 'Neon' : 'a fresh Claude review'}. ${mdCell(by.reason, 400)}`,
   );
+  const settledSet = new Set(settled.map((x) => x.finding));
   const rows = j.verified
     .sort((a, b) => a.severity.localeCompare(b.severity))
-    .map((f) => `| ${f.severity} | ${mdCell(f.category)} | \`${mdCell(f.file, 120)}:${f.line}\` | ${mdCell(f.problem)} | ${mdCell(f.fix)} |`);
+    .map((f) => `| ${f.severity}${settledSet.has(f) ? ' (settled)' : ''} | ${mdCell(f.category)} | \`${mdCell(f.file, 120)}:${f.line}\` | ${mdCell(f.problem)} | ${mdCell(f.fix)} |`);
   return [
     `## ${MODES[mode].title} (${source})`,
     '',
@@ -404,6 +431,7 @@ function report(
     rows.length > 0 ? ['| Sev | Category | Where | Problem | Fix |', '| --- | --- | --- | --- | --- |', ...rows].join('\n') : 'No findings.',
     '',
     settledRows.length > 0 ? ['Settled disputes (docs/reviews/DISPUTES.md):', ...settledRows].join('\n') : '',
+    settled.some((x) => x.needsKalpit) ? `${NEEDS_KALPIT_MARKER}\nA dispute here was settled by Neon, so Kalpit merges this PR himself (the merge script refuses it).` : '',
     j.unverified.length > 0 ? `${j.unverified.length} finding(s) were ignored because their file, line or evidence did not match a line this PR ${mode === 'guard' ? 'adds or removes' : 'adds'}.` : '',
     `Reviewed commit \`${headSha.slice(0, 7)}\`. P2 and P3 findings do not block.`,
     '',
