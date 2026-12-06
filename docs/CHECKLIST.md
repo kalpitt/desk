@@ -72,5 +72,5 @@ Reply with the numbers and your answer, for example "1 A, 2 yes, 4 drop". "Rec" 
 
 ## Reviews
 
-- [ ] **14. Gemini 4 Neon review.** Clone the repo to your Mac, give Neon access to the folder in the Gemini app, and paste [reviews/phase-0-neon-pack.md](reviews/phase-0-neon-pack.md). Commit the answer as `docs/reviews/<date>-neon-phase-0.md`.
+- [ ] **14. Gemini 4 Neon review.** Clone the repo to your Mac, give Neon access to the folder in the Gemini app, and paste [reviews/REVIEW-PACK-NEON-PHASE0.md](reviews/REVIEW-PACK-NEON-PHASE0.md). Commit the answer as `docs/reviews/<date>-neon-phase0.md`.
 - [ ] **15. Say "go"** for Phase 1 after reading the summary and the Neon review.
