@@ -1,5 +1,8 @@
-# Per-PR Gemini 4 Hydrogen review (docs/reviews/HYDROGEN-PR-REVIEW.md).
-# pull_request only, never pull_request_target. Free API key only. Changing this file waits for Kalpit.
+# Per-PR AI reviews (docs/reviews/HYDROGEN-PR-REVIEW.md), two separate required checks:
+# - "Hydrogen review": every PR, the whole diff.
+# - "Protected files review": only when the PR changes a protected file (scripts/review/protected.ts); asks
+#   only "does this weaken a check, a secret or deploy permission, or the privacy promise?".
+# pull_request only, never pull_request_target. Free API key only. This file is protected.
 name: Review
 
 on:
@@ -14,10 +17,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  hydrogen:
-    name: Hydrogen review
+  review:
+    name: ${{ matrix.title }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      # One at a time: two large prompts in the same minute can hit the free per-minute token limit.
+      max-parallel: 1
+      matrix:
+        include:
+          - mode: full
+            title: Hydrogen review
+          - mode: guard
+            title: Protected files review
     permissions:
       contents: read
       pull-requests: write
@@ -30,20 +43,24 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      # The review code, prompt, schema and rules come from the base branch once they exist there,
+      # The review code, prompts, schema and rules come from the base branch wherever they exist there,
       # so a PR cannot weaken the review that judges it by editing those files.
       - name: Use the base branch's review code
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if git cat-file -e "$BASE_SHA:scripts/review/hydrogen.ts" 2>/dev/null; then
-            git checkout "$BASE_SHA" -- scripts/review docs/reviews/findings-schema.json docs/reviews/AUDIT-PROMPT.md AGENTS.md
-          else
-            echo "The base branch has no review code yet (first PR that adds it): using this PR's copy."
-          fi
+          for path in scripts/review docs/reviews/findings-schema.json docs/reviews/AUDIT-PROMPT.md docs/reviews/GUARD-PROMPT.md AGENTS.md; do
+            if git cat-file -e "$BASE_SHA:$path" 2>/dev/null; then
+              rm -rf -- "$path"   # drop files the PR added there, then take the base copy
+              git checkout "$BASE_SHA" -- "$path"
+            else
+              echo "The base branch has no $path yet: using this PR's copy."
+            fi
+          done
       # No npm install: the review script uses only Node's own modules.
       - run: node scripts/review/hydrogen.ts
         env:
+          REVIEW_MODE: ${{ matrix.mode }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}

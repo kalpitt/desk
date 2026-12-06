@@ -68,10 +68,12 @@ Neon disagreed with our recommendation on 1, 4, 5, 7, 8 and 16. Its answer and o
 - [ ] **6. Keep GitHub Pages off.** Repo → Settings → Pages should say it is not enabled. Check again after any settings change.
 - [ ] **7. Required checks (Phase 1).** In each ruleset: tick **Require status checks to pass**, then **Add checks** and type each name below (they appear once they have run on a PR). Leave "Require branches to be up to date" off.
   - Both `Protect develop` and `Protect Main`: `Build, types and unit tests`, `Browser tests (chromium)`, `Browser tests (firefox)`, `Browser tests (webkit)`, `Browser tests (mobile-chromium)`, `Browser tests (low-memory)`, `Lighthouse, Impeccable and Vale`, `Dependency audit`.
-  - `Protect develop` only: `Hydrogen review`, `Kalpit OK for protected files`.
+  - `Protect develop` only: `Hydrogen review`, `Protected files review`.
   - `Protect Main` only: `Comes from develop`.
   - The Claude review is a subagent review in each PR thread, not a CI check (decided 6 Dec).
-- **Letting a PR through that touches CI, headers, packages or AGENTS.md:** read the PR's plain summary, then add the label **`kalpit-ok`** on the PR page (right side, Labels). A new push removes it; add it again if you are still happy.
+  - If `Kalpit OK for protected files` is already in `Protect develop`, remove it when you add `Protected files review` (that label check is gone from PR 14 on).
+- **Nothing to do per PR** (decided 2026-12-06). Agents merge into `develop` themselves once checks and AI reviews pass; PRs that touch checks, deploy, headers, the privacy promise or AGENTS.md get a second AI review instead of a label from you. You approve checkpoints (`develop` → `main`) and deploys.
+  - One exception: a PR that changes `.github/workflows/**` (rare, CI changes only). The merge script refuses it, because such a PR could rewrite its own checks. The thread asks you to merge it (Squash) after reading its plain summary.
 
 Note: there is no bot account. Agents use your GitHub account, so GitHub cannot tell their actions from yours. Nothing on GitHub stops an agent from merging into `main`. What stops it is the rule in AGENTS.md, the deny list in `.claude/settings.json`, and the required checks.
 
@@ -80,7 +82,7 @@ Note: there is no bot account. Agents use your GitHub account, so GitHub cannot 
 - [ ] **8. Install agy (Antigravity CLI)** and sign in once by running `agy` in Terminal. Headless runs reuse that sign-in.
   - Run `agy models` and tell a thread the exact slug for Gemini 4 Hydrogen. `scripts/audit.sh` assumes `gemini-4-hydrogen`.
   - Check `jq` is installed (`jq --version`). It comes with macOS 15 and later.
-- [ ] **9. Set up a local thread** with your `kalpitt/desk` clone, so Claude can run `scripts/audit.sh` at each checkpoint and for PRs labelled `needs-agy-review`. The first run is a live test of the script.
+- [ ] **9. Set up a local thread** with your `kalpitt/desk` clone, so Claude can run `scripts/audit.sh` at each checkpoint and for PRs labelled `needs-agy-review` or `needs-agy-guard-review`. The first run is a live test of the script.
 - Terms note: Antigravity's terms (updated about 30 Nov 2026) allow running the unmodified agy in headless mode and "calling it as a tool or subagent from another harness". The audit uses your Antigravity quota.
 
 ## Cloudflare
@@ -92,7 +94,8 @@ Note: there is no bot account. Agents use your GitHub account, so GitHub cannot 
   - Add the account ID there too, as `CLOUDFLARE_ACCOUNT_ID`.
 - [ ] **13. Attach desk.kalpit.me.** Workers & Pages → desk → Settings → Domains & Routes → Add → Custom Domain → `desk.kalpit.me`. Cloudflare makes the DNS record and certificate. It fails if a `desk` CNAME already exists: delete that first. The agent token cannot do this, by design.
   - After the first deploy, check the domain is still attached (not verified yet).
-- [ ] **14. Web Analytics.** Dashboard → Web Analytics → add desk.kalpit.me. Cookie-free. Share only the site token (not a secret) so it can go in the page.
+- [ ] **14. Web Analytics.** Dashboard → Web Analytics → add desk.kalpit.me. Cookie-free. Copy the site token (32 characters, not a secret) into Repo → Settings → Secrets and variables → Actions → **Variables** tab → New repository variable `CF_BEACON_TOKEN`. Without it the site deploys with no counter.
+- **If a deploy breaks the site:** follow [ROLLBACK.md](ROLLBACK.md). Each deploy waits for your Approve click, then a live smoke test runs.
 
 ## kalpit.me
 

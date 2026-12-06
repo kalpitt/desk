@@ -6,6 +6,8 @@ export interface ChangedFile {
   path: string;
   /** New-side line number -> text, for added lines only. */
   added: Map<number, string>;
+  /** Old-side line number -> text, for removed lines only (the protected files review checks what a PR takes out). */
+  removed: Map<number, string>;
   deleted: boolean;
 }
 
@@ -55,11 +57,11 @@ export function parseDiff(diff: string): Map<string, ChangedFile> {
     if (raw.startsWith('+++ ') && !current) {
       const p = unquotePath(raw.slice(4).trim());
       if (p === '/dev/null') {
-        current = { path: oldPath, added: new Map(), deleted: true };
+        current = { path: oldPath, added: new Map(), removed: new Map(), deleted: true };
         files.set(oldPath, current);
       } else {
         const path = p.replace(/^b\//, '');
-        current = { path, added: new Map(), deleted: false };
+        current = { path, added: new Map(), removed: new Map(), deleted: false };
         files.set(path, current);
       }
       i++;
@@ -70,6 +72,7 @@ export function parseDiff(diff: string): Map<string, ChangedFile> {
       let oldLeft = hunk[1] === undefined ? 1 : Number(hunk[1]);
       let newLeft = hunk[3] === undefined ? 1 : Number(hunk[3]);
       let line = Number(hunk[2]);
+      let oldLine = Number(raw.match(/^@@ -(\d+)/)![1]);
       i++;
       while (i < lines.length && (oldLeft > 0 || newLeft > 0)) {
         const body = lines[i]!;
@@ -82,9 +85,11 @@ export function parseDiff(diff: string): Map<string, ChangedFile> {
           current.added.set(line++, body.slice(1));
           newLeft--;
         } else if (tag === '-') {
+          current.removed.set(oldLine++, body.slice(1));
           oldLeft--;
         } else {
           line++;
+          oldLine++;
           oldLeft--;
           newLeft--;
         }
@@ -99,14 +104,26 @@ export function parseDiff(diff: string): Map<string, ChangedFile> {
 
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
 
-/** A finding is verified when its file and line are an added line and its evidence matches that line. */
-export function verifyFinding(files: Map<string, ChangedFile>, f: { file: string; line: number; evidence: string }): boolean {
-  const changed = files.get(f.file.replace(/^\.?\//, ''));
-  if (!changed) return false;
-  const text = changed.added.get(f.line);
+const matches = (text: string | undefined, evidence: string) => {
   if (text === undefined) return false;
-  const ev = squash(f.evidence);
+  const ev = squash(evidence);
   const at = squash(text);
   if (ev.length === 0 || at.length === 0) return false;
   return at.includes(ev) || (ev.includes(at) && at.length >= 8);
+};
+
+/**
+ * A finding is verified when its file and line are an added line (new-side number) and its evidence matches
+ * that line. With allowRemoved, a removed line (old-side number) counts too: taking a check out is the main
+ * thing the protected files review looks for.
+ */
+export function verifyFinding(
+  files: Map<string, ChangedFile>,
+  f: { file: string; line: number; evidence: string },
+  opts: { allowRemoved?: boolean } = {},
+): boolean {
+  const changed = files.get(f.file.replace(/^\.?\//, ''));
+  if (!changed) return false;
+  if (matches(changed.added.get(f.line), f.evidence)) return true;
+  return opts.allowRemoved === true && matches(changed.removed.get(f.line), f.evidence);
 }

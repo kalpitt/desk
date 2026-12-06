@@ -19,12 +19,10 @@
       "Bash(gh api *pulls/*/merge*)",
       "Bash(gh api *auto_merge*)",
       "Bash(gh api *rulesets*)",
-      "Bash(gh api *branches/*/protection*)",
-      "Bash(gh pr edit *kalpit-ok*)",
-      "Bash(gh issue edit *kalpit-ok*)",
-      "Bash(gh api *kalpit-ok*)",
-      "Bash(gh label *kalpit-ok*)",
-      "Bash(curl *kalpit-ok*)"
+      "Bash(gh api *branches/*/protection*)"
+    ],
+    "allow": [
+      "Bash(scripts/merge-into-develop.sh *)"
     ]
   }
 }
