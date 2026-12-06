@@ -99,8 +99,16 @@ for page in $(seq 1 30); do
 done
 [[ -n "$FOUND" ]] || fail "no Claude subagent review verdict for ${HEAD_SHA:0:7}. Run the review and post a comment whose first line is: $MARK"
 
-# A review dispute settled by Neon: Kalpit merges that PR himself. The marker comes from the review
-# workflow's own comments (github-actions[bot]), which the agents' account cannot write.
+# A review dispute settled by Neon: Kalpit merges that PR himself. The review check leaves an annotation
+# titled desk-needs-kalpit-merge on its check run, which only GitHub Actions can write. The marker line in the
+# workflow's PR comment is checked too, but anyone with write access can edit a comment, so it is not enough.
+for id in $(jq -r '.check_runs[] | select(.app.slug == "github-actions") | .id' <<<"$RUNS"); do
+  NOTES="$(gh api "repos/$REPO/check-runs/$id/annotations?per_page=100" --jq '.[].title // empty')" \
+    || fail "could not read the annotations of check run $id."
+  if grep -qxF -- "desk-needs-kalpit-merge" <<<"$NOTES"; then
+    fail "a review dispute on PR #$PR was settled by Neon. Kalpit merges this one himself."
+  fi
+done
 for page in $(seq 1 30); do
   PAGE="$(gh api "repos/$REPO/issues/$PR/comments?per_page=100&page=$page")"
   [[ "$(jq 'length' <<<"$PAGE")" == "0" ]] && break

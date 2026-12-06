@@ -352,7 +352,7 @@ export type Settled = { finding: Finding; by: 'hydrogen' | 'neon'; reason: strin
 /**
  * Decides what still blocks after a re-run of the same commit.
  * - fresh: blocking findings of this run. earlier: blocking findings the check recorded for this commit
- *   before (read from its own comment, which only the workflow can write).
+ *   before (a signed record in its own comment; see CheckRecord).
  * - An earlier finding stays blocking unless the reviewer explicitly withdrew it after a dispute: a re-run
  *   that simply does not mention it again does not clear it.
  * - Withdrawn counts only for a disputed earlier finding that reviewerCanSettle, and only if this run did not
@@ -408,35 +408,40 @@ export function encodeRecord(record: CheckRecord, headSha: string, key: string |
   return `<!-- desk-record sha=${headSha} b64=${b64} mac=${mac(key, headSha, b64)} -->`;
 }
 
-export function decodeRecord(body: string, headSha: string, key: string | undefined): CheckRecord {
-  if (!key || !/^[0-9a-f]{40}$/.test(headSha)) return EMPTY_RECORD;
+/**
+ * Reads the record for this commit. A record that is there but cannot be verified (edited, signed with an
+ * old key, or no key in this run) comes back as tampered: the run then blocks instead of starting clean,
+ * because starting clean would let a re-run drop findings.
+ */
+export function decodeRecord(body: string, headSha: string, key: string | undefined): CheckRecord & { tampered: boolean } {
+  const none = { ...EMPTY_RECORD, tampered: false };
+  if (!/^[0-9a-f]{40}$/.test(headSha) || !body.includes(`<!-- desk-record sha=${headSha} `)) return none;
+  const tampered = { ...EMPTY_RECORD, tampered: true };
   const m = body.match(new RegExp(`<!-- desk-record sha=${headSha} b64=([A-Za-z0-9+/=]*) mac=([0-9a-f]{64}) -->`));
-  if (!m) return EMPTY_RECORD;
+  if (!key || !m) return tampered;
   const want = Buffer.from(mac(key, headSha, m[1]!), 'hex');
   const got = Buffer.from(m[2]!, 'hex');
-  if (want.length !== got.length || !timingSafeEqual(want, got)) {
-    console.log('Ignored a record in the check comment whose signature does not match.');
-    return EMPTY_RECORD;
-  }
+  if (want.length !== got.length || !timingSafeEqual(want, got)) return tampered;
   try {
     const raw = JSON.parse(Buffer.from(m[1]!, 'base64').toString('utf8')) as { blocking?: unknown; needsKalpit?: unknown };
     const review = parseReview({ verdict: 'block', summary: '', findings: raw.blocking });
-    return { blocking: review ? review.findings.filter(isBlocking) : [], needsKalpit: raw.needsKalpit === true };
+    if (!review) return tampered;
+    return { blocking: review.findings.filter(isBlocking), needsKalpit: raw.needsKalpit === true, tampered: false };
   } catch {
-    return EMPTY_RECORD;
+    return tampered;
   }
 }
 
 type Comment = { body?: string; user?: { login: string; type?: string } };
 
 /** This check's record for this commit, from its own comment. */
-function earlierRecord(comments: Comment[], marker: string, headSha: string): CheckRecord {
+function earlierRecord(comments: Comment[], marker: string, headSha: string): CheckRecord & { tampered: boolean } {
   const mine = comments.find((c) => c.user?.login === BOT_LOGIN && c.body?.includes(marker));
-  return mine?.body ? decodeRecord(mine.body, headSha, process.env.GEMINI_API_KEY) : EMPTY_RECORD;
+  return mine?.body ? decodeRecord(mine.body, headSha, process.env.GEMINI_API_KEY) : { ...EMPTY_RECORD, tampered: false };
 }
 
 /** The author's reason and earlier finding text go into the prompt as quoted data that cannot close the data block. */
-const quoted = (text: string) => JSON.stringify(text.replace(/(BEGIN|END) PULL REQUEST DATA/g, '[$1 marker removed]'));
+const quoted = (text: string) => JSON.stringify(text.replace(/(BEGIN|END)\s+PULL\s+REQUEST\s+DATA/gi, '[$1 marker removed]'));
 
 function readDisputes(comments: Comment[], headSha: string): Dispute[] {
   const allowed = (process.env.AGY_REVIEW_AUTHOR || 'kalpitt').toLowerCase();
@@ -581,6 +586,13 @@ async function main() {
   const uncitable = touched.filter((t) => isUncitable(t, files));
   const comments = await gh.all<Comment>(`/issues/${pr}/comments`);
   const record = earlierRecord(comments, marker, headSha);
+  if (record.tampered) {
+    // Never overwrite the comment here: Kalpit needs to see what changed.
+    console.error(
+      `::error::${title}: this check's record for commit ${headSha.slice(0, 7)} in its PR comment cannot be verified (edited, or the key changed). The check stays red. Kalpit looks at the comment's edit history and decides (docs/reviews/DISPUTES.md).`,
+    );
+    process.exit(1);
+  }
   const earlier = record.blocking;
   const disputes = readDisputes(comments, headSha);
   const disputed = disputesToRejudge(earlier, disputes, mode);
@@ -633,6 +645,9 @@ async function main() {
   const j = { ...judged, blocking: still };
   for (const f of j.unverified) console.log(`Ignored unverified ${f.severity} finding at ${f.file}:${f.line}`);
   const needsKalpit = record.needsKalpit || settled.some((x) => x.needsKalpit);
+  // The merge script reads this annotation from the check run, which only GitHub Actions can write. The marker
+  // in the PR comment is for people: anyone with write access can edit a comment.
+  if (needsKalpit) console.log('::notice title=desk-needs-kalpit-merge::A review dispute on this commit was settled by Neon, so Kalpit merges this PR himself.');
   await gh.upsertComment(pr, marker, report(mode, review, j, source, headSha, settled, held, needsKalpit));
   if (j.blocking.length > 0) {
     for (const f of j.blocking) console.error(`::error file=${f.file},line=${f.line}::${f.severity} ${f.problem.replace(/[\r\n]+/g, ' ')}`);
