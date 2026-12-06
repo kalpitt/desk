@@ -48,6 +48,17 @@ describe('parseDiff', () => {
     expect(verifyFinding(files, { ...ok, evidence: 'made up code' })).toBe(false);
     expect(verifyFinding(files, { ...ok, evidence: '' })).toBe(false);
   });
+
+  it('records removed lines by old-side number, and the protected files review may cite them', () => {
+    const a = files.get('src/a.ts')!;
+    expect(a.removed.get(2)).toBe('const old = 2;');
+    expect(files.get('gone.ts')?.removed.get(1)).toBe('x');
+    const removed = { file: 'src/a.ts', line: 2, evidence: 'const old = 2;' };
+    expect(verifyFinding(files, removed)).toBe(false); // the normal review cites added lines only
+    expect(verifyFinding(files, removed, { allowRemoved: true })).toBe(true);
+    expect(verifyFinding(files, { ...removed, line: 1 }, { allowRemoved: true })).toBe(false); // unchanged line
+    expect(verifyFinding(files, { ...removed, evidence: 'made up' }, { allowRemoved: true })).toBe(false);
+  });
 });
 
 describe('review results', () => {
@@ -75,6 +86,12 @@ describe('review results', () => {
     expect(judge(onlyMadeUp, files).blocking).toEqual([]);
   });
 
+  it('lets the protected files review block on a removed check line', () => {
+    const review = parseReview({ verdict: 'block', summary: 's', findings: [finding('P1', 2, 'const old = 2;')] })!;
+    expect(judge(review, files).blocking).toEqual([]);
+    expect(judge(review, files, 'guard').blocking.map((f) => f.line)).toEqual([2]);
+  });
+
   it('keeps model text from breaking tables or pinging people', () => {
     expect(mdCell('a | b\n@kalpitt <img src=x>')).toBe('a \\| b @​kalpitt &lt;img src=x>');
   });
@@ -86,7 +103,7 @@ describe('protected files', () => {
       '.github/workflows/ci.yml', 'public/_headers', 'wrangler.jsonc', 'package.json', 'AGENTS.md', 'src/shell/trusted.ts',
       'src/site/copy.ts', 'src/site/pages.ts', 'scripts/checks/voice.ts', 'scripts/review/hydrogen.ts', '.vale.ini',
       '.vale/styles/Desk/Rule.yml', '.vale/styles/config/vocabularies/Desk/accept.txt', 'playwright.config.ts',
-      'docs/reviews/findings-schema.json', '.claude/settings.json', 'scripts/build.ts', 'scripts/tools.ts', 'tsconfig.json',
+      'docs/reviews/findings-schema.json', 'docs/reviews/GUARD-PROMPT.md', 'scripts/merge-into-develop.sh', '.claude/settings.json', 'scripts/build.ts', 'scripts/tools.ts', 'tsconfig.json',
       'scripts/audit-render.jq', 'wrangler.toml', 'wrangler.json', 'src/site/tool-page.ts', 'src/site/layout.ts',
       'tests/e2e/headers.spec.ts', 'tests/unit/copy.test.ts', 'tests/unit/review.test.ts', 'tests/fixtures/hostile.ts',
       'package-lock.json',

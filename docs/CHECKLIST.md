@@ -68,10 +68,10 @@ Neon disagreed with our recommendation on 1, 4, 5, 7, 8 and 16. Its answer and o
 - [ ] **6. Keep GitHub Pages off.** Repo → Settings → Pages should say it is not enabled. Check again after any settings change.
 - [ ] **7. Required checks (Phase 1).** In each ruleset: tick **Require status checks to pass**, then **Add checks** and type each name below (they appear once they have run on a PR). Leave "Require branches to be up to date" off.
   - Both `Protect develop` and `Protect Main`: `Build, types and unit tests`, `Browser tests (chromium)`, `Browser tests (firefox)`, `Browser tests (webkit)`, `Browser tests (mobile-chromium)`, `Browser tests (low-memory)`, `Lighthouse, Impeccable and Vale`, `Dependency audit`.
-  - `Protect develop` only: `Hydrogen review`, `Kalpit OK for protected files`.
+  - `Protect develop` only: `Hydrogen review`, `Protected files review`.
   - `Protect Main` only: `Comes from develop`.
   - The Claude review is a subagent review in each PR thread, not a CI check (decided 6 Dec).
-- **Letting a PR through that touches checks, deploy, headers, the privacy promise or AGENTS.md:** agents merge everything else into `develop` themselves. Read the PR's plain summary, then add the label **`kalpit-ok`** on the PR page (right side, Labels). A new push removes it; add it again if you are still happy.
+- **Nothing to do per PR** (decided 2026-12-06). Agents merge into `develop` themselves once checks and AI reviews pass; PRs that touch checks, deploy, headers, the privacy promise or AGENTS.md get a second AI review instead of a label from you. You approve checkpoints (`develop` → `main`) and deploys.
 
 Note: there is no bot account. Agents use your GitHub account, so GitHub cannot tell their actions from yours. Nothing on GitHub stops an agent from merging into `main`. What stops it is the rule in AGENTS.md, the deny list in `.claude/settings.json`, and the required checks.
 

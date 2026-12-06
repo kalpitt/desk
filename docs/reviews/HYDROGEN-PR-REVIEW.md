@@ -1,6 +1,6 @@
 # Per-PR review: Gemini 4 Hydrogen
 
-Spec for the CI review job: `.github/workflows/review.yml`, code in `scripts/review/hydrogen.ts`.
+Spec for the CI review jobs "Hydrogen review" and "Protected files review": `.github/workflows/review.yml`, code in `scripts/review/hydrogen.ts`.
 
 ## How it runs
 
@@ -31,21 +31,26 @@ Spec for the CI review job: `.github/workflows/review.yml`, code in `scripts/rev
 
 Why this design: the check keeps one name and one meaning (this commit was reviewed and is clean), it needs no extra secret, and nothing can turn it green without a review of the exact code. Limit: agents use Kalpit's account, so an agent could post such a comment. AGENTS.md forbids it; this catches mistakes, not a determined agent.
 
-## How Kalpit lets through a PR that touches protected files (designed in Phase 1)
+## Protected files review (replaces the `kalpit-ok` label, decided 2026-12-06)
 
-- A separate required check, **"Kalpit OK for protected files"** (`.github/workflows/kalpit-ok.yml`), lists the files the PR changes. The protected list is in `scripts/review/protected.ts`, kept to what really needs Kalpit (decided 2026-12-06): CI workflows (`.github/workflows/**`, `.github/actions/**`, which also hold deploy and secrets), the checks and review code (`scripts/checks/**`, `scripts/review/**`, `scripts/audit.sh`, `scripts/audit-render.jq`, the build `scripts/build.ts`/`tools.ts`, `tsconfig.json`, Vale and test runner config, the review schema and prompt, `.claude/**`), the tests that guard them (`tests/e2e/headers.spec.ts`, the copy, review, checks and ignore-marker unit tests, `tests/fixtures/`), `AGENTS.md`, the security headers and hosting (`_headers`, `wrangler.json`/`jsonc`/`toml`, `src/shell/trusted.ts`) and the privacy promise and the pages that state it (`src/site/copy.ts`, `pages.ts`, `tool-page.ts`, `layout.ts`). `package.json` counts unless only `dependencies`/`devDependencies` change, each to a plain exact version (its scripts are what CI runs, and `npm:`, `file:`, git or URL specs could swap a check tool for a stub). `package-lock.json` counts unless every package comes from `registry.npmjs.org` under its own name with an sha512 hash. The diff is read with `--no-renames`, so moving a protected file counts. PR templates do not count.
+Kalpit is the product owner, not a code reviewer, so he is not a step in any single PR. A PR that changes a protected file gets a **second, separate AI review** instead.
+
+- Required check **"Protected files review"**: the second job in `.github/workflows/review.yml` (`scripts/review/hydrogen.ts` with `REVIEW_MODE=guard`).
+- Protected files (`scripts/review/protected.ts`): CI workflows (`.github/workflows/**`, `.github/actions/**`, which also hold deploy and secrets), the checks and review code (`scripts/checks/**`, `scripts/review/**`, `scripts/audit.sh`, `scripts/audit-render.jq`, the build `scripts/build.ts`/`tools.ts`, `tsconfig.json`, Vale and test runner config, the review schema and prompt, `.claude/**`), the tests that guard them (`tests/e2e/headers.spec.ts`, the copy, review, checks and ignore-marker unit tests, `tests/fixtures/`), `AGENTS.md`, the security headers and hosting (`_headers`, `wrangler.json`/`jsonc`/`toml`, `src/shell/trusted.ts`) and the privacy promise and the pages that state it (`src/site/copy.ts`, `pages.ts`, `tool-page.ts`, `layout.ts`). `package.json` counts unless only `dependencies`/`devDependencies` change, each to a plain exact version (its scripts are what CI runs, and `npm:`, `file:`, git or URL specs could swap a check tool for a stub). `package-lock.json` counts unless every package comes from `registry.npmjs.org` under its own name with an sha512 hash. The diff is read with `--no-renames`, so moving a protected file counts. PR templates do not count.
 - If none are touched, the check passes at once.
-- If any are touched, it stays red until **Kalpit adds the label `kalpit-ok`** to the PR. Adding the label re-runs the check.
-- Every new push, reopen or open removes the label, so the OK always covers exactly the commits Kalpit looked at. Only adding or removing a label can turn the check green, and only when the last `kalpit-ok` label was added by `kalpitt`. Runs are queued one at a time per PR, so a label run cannot overtake a later push. If the label cannot be removed (for example on a fork), the check fails.
-- Kalpit does not need to read code: the PR description says in plain words what the protected change does and why, and the Hydrogen and Claude reviews cover the code.
-- Agents must never add `kalpit-ok`. `.claude/settings.json` denies the commands for it. Same limit as above: GitHub cannot tell an agent from Kalpit.
+- If any are touched, a separate Hydrogen call with [GUARD-PROMPT.md](GUARD-PROMPT.md) answers only: does this weaken a check, a secret or deploy permission, or the privacy promise? It sees the diff, the whole files after the PR and the protected files before it. Findings may cite **removed** lines (old line number), because taking a check out is the main risk. Blocks on a verified P0/P1.
+- No key, API failure or quota out: the PR is labelled `needs-agy-guard-review` and waits for `scripts/audit.sh --pr <n> --post --guard` on Kalpit's Mac (comment marker `<!-- desk-agy-guard-review sha=<head> -->`). Never merges unreviewed.
+- When both reviews and all checks pass, the agent merges with `scripts/merge-into-develop.sh`. It refuses anything whose base is not `develop`, and merges only the exact head commit the checks ran on.
+- If the review says a change weakens something, the agent drops the change or asks Kalpit. Only Kalpit can accept a weaker check.
+- The hard gate before anything goes live stays the checkpoint: deep audit plus Kalpit's merge of `develop` → `main`, then his deploy approval.
 
 ## Hardening and known limits
 
-- The Hydrogen job and the Kalpit OK job run their scripts, prompt, schema and `AGENTS.md` **from the base branch** once those exist there, so a PR cannot weaken the review or the gate by editing `scripts/review/**`.
-- Findings are checked against a diff parsed by hunk line counts, with Unicode paths unquoted. Deleted, renamed and binary files still count as changes, so a deletion-only PR is reviewed too.
+- Both review jobs run their scripts, prompts, schema and `AGENTS.md` **from the base branch** wherever those exist there, so a PR cannot weaken a review by editing `scripts/review/**` or the prompts.
+- Findings are checked against a diff parsed by hunk line counts, with Unicode paths unquoted. Deleted, renamed and binary files still count as changes, so a deletion-only PR is reviewed too. Renames are listed under both paths, so moving a protected file counts.
 - If the diff or the changed files are too big for one review, the review counts as **not run** (the PR waits for agy or a split). It never passes on part of a PR.
-- **Limit:** GitHub runs `pull_request` workflows from the PR's own copy of `.github/workflows/`. A PR that edits `kalpit-ok.yml` or `review.yml` itself could make those checks pass. Such a PR changes protected files, so the reviews flag it, but the gate cannot stop it alone. The fix is to run the Kalpit OK gate on `pull_request_target` (it never runs PR code, only reads the file list and labels). That trigger always uses the workflow from `main`, so it only works after the Phase 1 checkpoint lands this on `main`. It is a decision for Kalpit at that checkpoint, because AGENTS.md says "never `pull_request_target`" (written for the Hydrogen job, which does run PR code).
+- **Limit:** GitHub runs `pull_request` workflows from the PR's own copy of `.github/workflows/`. A PR that edits `review.yml` itself could change what those checks do. Such a PR changes a protected file, and the reviews that judge it still run the base branch's code, but a PR that rewrites the workflow could skip them. Backstops: the Claude subagent review, the checkpoint deep audit (which reads every workflow), and Kalpit's checkpoint merge. A stronger fix is a guard job on `pull_request_target` (it would only read the file list, never run PR code; the workflow comes from `main`). Decision for Kalpit at the Phase 1 checkpoint, since AGENTS.md says "never `pull_request_target`".
+- The first PR that adds guard mode is reviewed by the base branch's older script, which does not know guard mode yet, so its "Protected files review" is a second full review.
 
 ## Severity scale
 

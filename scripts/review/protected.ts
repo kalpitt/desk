@@ -1,6 +1,7 @@
-// Files whose changes need Kalpit's OK (AGENTS.md "Reviews"). Kept to what really needs him (decided
-// 2026-12-06): anything that could weaken the checks that judge a PR, the rules, deploy and secrets,
-// the security headers, and the privacy promise. Everything else merges into develop on checks + reviews.
+// Protected files (AGENTS.md "Reviews"): anything that could weaken the checks that judge a PR, the rules,
+// deploy and secrets, the security headers, and the privacy promise. A PR that changes one gets a second,
+// separate AI review, the required check "Protected files review" (docs/reviews/GUARD-PROMPT.md), before
+// the agent may merge it into develop. Decided 2026-12-06: Kalpit is not in the loop per PR.
 export const PROTECTED: readonly RegExp[] = [
   // Checks, reviews, deploy and secrets: CI workflows and the code they run.
   /^\.github\/(workflows|actions)\//,
@@ -13,7 +14,8 @@ export const PROTECTED: readonly RegExp[] = [
   /^tsconfig\.json$/,
   /^playwright\.config\.ts$/,
   /^vitest\.config\.ts$/,
-  /^docs\/reviews\/(findings-schema\.json|AUDIT-PROMPT\.md)$/,
+  /^docs\/reviews\/(findings-schema\.json|AUDIT-PROMPT\.md|GUARD-PROMPT\.md)$/,
+  /^scripts\/merge-into-develop\.sh$/,
   /^\.claude\//,
   // Tests that guard the headers, the privacy copy, the gate and the checks.
   /^tests\/e2e\/headers\.spec\.ts$/,
