@@ -19,7 +19,7 @@ Spec for the CI review jobs "Hydrogen review" and "Protected files review": `.gi
 
 ## When it blocks
 
-Hydrogen is a second opinion, not the judge: see [DISPUTES.md](DISPUTES.md) for checking findings before fixing them and for settling a blocking finding that an agent disagrees with (a fresh Claude review first, Neon for protected files).
+Hydrogen is a second opinion, not the judge: see [DISPUTES.md](DISPUTES.md) for checking findings before fixing them and for settling a blocking finding that an agent disagrees with (Hydrogen re-judges the dispute and only its withdrawal clears a finding; Neon is the final judge, and the only one for protected files).
 
 - The check fails only on a **P0 or P1 finding with file and line evidence** that points at a real line in the diff.
 - P2 and P3 findings are posted as a comment and do not block.

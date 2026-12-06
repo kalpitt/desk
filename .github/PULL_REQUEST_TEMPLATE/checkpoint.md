@@ -11,7 +11,7 @@ Kalpit merges only when every row is GREEN. Agents never merge this PR.
 | 1 | All required checks pass on the head commit | | |
 | 2 | Claude subagent reviews: no open P0/P1 on any PR merged into develop since the last checkpoint | | |
 | 3 | Gemini 4 Hydrogen PR reviews and protected files reviews: no open P0/P1 on any PR merged into develop since the last checkpoint (including PRs reviewed by agy after quota ran out) | | |
-| 3b | Settled review disputes since the last checkpoint: each one listed with who settled it (Claude review or Neon) and a link ([DISPUTES.md](../../docs/reviews/DISPUTES.md)) | | |
+| 3b | Settled review disputes since the last checkpoint: each one listed with who settled it (Hydrogen withdrew it, or Neon) and a link ([DISPUTES.md](../../docs/reviews/DISPUTES.md)) | | |
 | 4 | Deep audit (`scripts/audit.sh`, `docs/reviews/<date>-audit.md`) on this head commit: no open P0/P1 | | |
 | 5 | Gemini 4 Neon review done (`docs/reviews/<date>-neon-<milestone>.md`) and each point answered | | |
 | 6 | Real-phone test done (device, browser, tools tried, result) | | |

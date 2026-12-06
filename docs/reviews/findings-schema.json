@@ -26,6 +26,19 @@
           "fix": { "type": "string" }
         }
       }
+    },
+    "withdrawn": {
+      "type": "array",
+      "description": "Only when the prompt lists earlier findings that the author disputes: each one you agree is not a real problem. Leave it empty otherwise.",
+      "items": {
+        "type": "object",
+        "required": ["file", "line", "why"],
+        "properties": {
+          "file": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "why": { "type": "string", "description": "Why the author is right, citing the code" }
+        }
+      }
     }
   }
 }
