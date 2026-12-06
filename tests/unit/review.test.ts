@@ -334,7 +334,7 @@ describe('disputes', () => {
     expect(settle({ fresh: [f('src/a.ts', 3)], earlier, disputes, withdrawn: w, mode: 'full' }).still).toHaveLength(1);
   });
 
-  it('the reviewer cannot settle the protected files review or a protected file: only Neon can, and then Kalpit merges', () => {
+  it('the reviewer cannot settle the protected files review or a protected file: only Neon can, and then it waits for Kalpit', () => {
     const disputes = parseDisputes({ disputes: [{ file: 'src/a.ts', line: 3, reason }, { file: 'AGENTS.md', line: 10, reason }] });
     const w = [{ file: 'src/a.ts', line: 3, why }, { file: 'AGENTS.md', line: 10, why }];
     expect(settle({ fresh: [], earlier: [f('src/a.ts', 3)], disputes, withdrawn: w, mode: 'guard' }).still).toHaveLength(1);

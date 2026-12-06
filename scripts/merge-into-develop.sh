@@ -14,7 +14,7 @@
 #     and no check run on that commit failed or is still running;
 #   - the Claude subagent review verdict for that head commit is posted on the PR as a comment starting with
 #     <!-- desk-claude-review sha=<head> verdict=pass -->;
-#   - no review dispute on it was settled by Neon (the review check's comment says so): Kalpit merges those.
+#   - no review dispute on it was settled by Neon (the review check's comment says so): those wait for Kalpit.
 # GitHub merges only that exact head commit (sha), so a push after the checks cannot slip in.
 #
 # This file is protected (scripts/review/protected.ts).
@@ -99,7 +99,7 @@ for page in $(seq 1 30); do
 done
 [[ -n "$FOUND" ]] || fail "no Claude subagent review verdict for ${HEAD_SHA:0:7}. Run the review and post a comment whose first line is: $MARK"
 
-# A review dispute settled by Neon: Kalpit merges that PR himself. The review check leaves an annotation
+# A review dispute settled by Neon: Kalpit decides how that PR merges (its check also stays red). The review check leaves an annotation
 # titled desk-needs-kalpit-merge on its check run, which only GitHub Actions can write. The marker line in the
 # workflow's PR comment is checked too, but anyone with write access can edit a comment, so it is not enough.
 # Every attempt of every check run on this commit (filter=all), not only the latest: once a run has said so,
@@ -115,14 +115,14 @@ for id in $ALL_IDS; do
   NOTES="$(gh api "repos/$REPO/check-runs/$id/annotations?per_page=100" --jq '.[].title // empty')" \
     || fail "could not read the annotations of check run $id."
   if grep -qxF -- "desk-needs-kalpit-merge" <<<"$NOTES"; then
-    fail "a review dispute on PR #$PR was settled by Neon. Kalpit merges this one himself."
+    fail "a review dispute on PR #$PR was settled by Neon. Kalpit decides how this one merges."
   fi
 done
 for page in $(seq 1 30); do
   PAGE="$(gh api "repos/$REPO/issues/$PR/comments?per_page=100&page=$page")"
   [[ "$(jq 'length' <<<"$PAGE")" == "0" ]] && break
   if jq -r '.[] | select(.user.login == "github-actions[bot]") | .body' <<<"$PAGE" | grep -qF -- "<!-- desk-needs-kalpit-merge -->"; then
-    fail "a review dispute on PR #$PR was settled by Neon. Kalpit merges this one himself."
+    fail "a review dispute on PR #$PR was settled by Neon. Kalpit decides how this one merges."
   fi
 done
 

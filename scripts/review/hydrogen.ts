@@ -357,7 +357,7 @@ export type Settled = { finding: Finding; by: 'hydrogen' | 'neon'; reason: strin
  *   that simply does not mention it again does not clear it.
  * - Withdrawn counts only for a disputed earlier finding that reviewerCanSettle, and only if this run did not
  *   report the same finding again.
- * - A Neon dispute settles any finding, in either review, and sets needsKalpit: the merge script then refuses
+ * - A Neon dispute settles any finding, in either review, and sets needsKalpit: the check then stays red and the merge script refuses
  *   the PR, because the check cannot tell who wrote "neon" (the agents share one account with Kalpit).
  */
 export function settle(input: { fresh: Finding[]; earlier: Finding[]; disputes: Dispute[]; withdrawn: Withdrawn[]; mode: Mode }) {
@@ -517,11 +517,11 @@ function report(
   const status =
     j.blocking.length > 0
       ? `**Blocked**: ${j.blocking.length} P0/P1 finding(s) with evidence.`
-      : settled.length > 0
-        ? needsKalpit
-          ? `**Waiting for Kalpit**: every P0/P1 finding was disputed and settled (${settled.length}, see below), at least one by Neon.`
-          : `**Pass**: every P0/P1 finding was disputed and settled (${settled.length}, see below).`
-        : '**Pass**: no P0/P1 finding with evidence.';
+      : needsKalpit
+        ? '**Waiting for Kalpit**: a dispute on this commit was settled by Neon, so this check stays red.'
+        : settled.length > 0
+          ? `**Pass**: every P0/P1 finding was disputed and settled (${settled.length}, see below).`
+          : '**Pass**: no P0/P1 finding with evidence.';
   const settledRows = settled.map(
     ({ finding: f, by, reason }) => `- \`${mdCell(f.file, 120)}:${f.line}\` ${f.severity}: ${by === 'neon' ? 'settled by Neon' : 'withdrawn by the reviewer after a dispute'}. ${mdCell(reason, 400)}`,
   );
