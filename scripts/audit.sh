@@ -114,12 +114,11 @@ if [[ -n "$POST" ]]; then
   } > "$BODY"
   gh pr comment "$PR" --body-file "$BODY"
   rm -f "$BODY"
-  RUN_ID="$(gh run list --workflow review.yml --commit "$HEAD_SHA" --limit 1 --json databaseId --jq '.[0].databaseId')"
-  if [[ -n "$RUN_ID" ]]; then
-    gh run rerun "$RUN_ID" --failed
+  RUN_ID="$(gh run list --workflow review.yml --commit "$HEAD_SHA" --status failure --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)"
+  if [[ -n "$RUN_ID" ]] && gh run rerun "$RUN_ID" --failed; then
     echo "Posted the review and re-ran the Hydrogen check (run $RUN_ID)."
   else
-    echo "Posted the review. No Review run found for $HEAD_SHA: push again or re-run it from the PR." >&2
+    echo "Posted the review, but could not re-run the Hydrogen check for $HEAD_SHA. Re-run it from the PR's Checks tab." >&2
   fi
 fi
 

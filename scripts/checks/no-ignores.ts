@@ -8,8 +8,8 @@ const MARKERS: [RegExp, string][] = [
   [/eslint-disable/, 'eslint-disable comment'],
   [/@ts-(ignore|expect-error|nocheck)/, 'TypeScript ignore comment'],
   [/impeccable-disable/, 'Impeccable ignore comment'],
-  [/stylelint-disable|prettier-ignore|biome-ignore|c8 ignore|istanbul ignore|lhci-ignore/, 'tool ignore comment'],
-  [/\b(test|it|describe)\.(skip|only|fixme|todo)\b/, 'skipped, focused or unfinished test'],
+  [/stylelint-disable|prettier-ignore|biome-ignore|[cv]8 ignore|istanbul ignore|lhci-ignore/, 'tool ignore comment'],
+  [/\b(test|it|describe|suite|bench)\.(skip|only|fixme|todo|skipIf|runIf|fails)\b/, 'skipped, focused or unfinished test'],
   [/\b(xit|xdescribe|fit|fdescribe)\s*\(/, 'skipped or focused test'],
   [/\btest\.fail\b/, 'test marked as expected to fail'],
 ];

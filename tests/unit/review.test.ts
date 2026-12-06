@@ -9,7 +9,7 @@ const DIFF = `diff --git a/src/a.ts b/src/a.ts
 index 1..2 100644
 --- a/src/a.ts
 +++ b/src/a.ts
-@@ -1,4 +1,5 @@
+@@ -1,3 +1,4 @@
  const keep = 1;
 -const old = 2;
 +const added = fetch('https://evil.example');
@@ -30,7 +30,8 @@ deleted file mode 100644
 describe('parseDiff', () => {
   const files = parseDiff(DIFF);
   it('maps added lines to new-side line numbers', () => {
-    expect([...files.keys()]).toEqual(['src/a.ts']);
+    expect([...files.keys()]).toEqual(['src/a.ts', 'gone.ts']);
+    expect(files.get('gone.ts')?.deleted).toBe(true);
     const a = files.get('src/a.ts')!;
     expect(a.added.get(2)).toBe("const added = fetch('https://evil.example');");
     expect(a.added.get(3)).toBe('const second = 3;');
@@ -88,5 +89,40 @@ describe('protected files', () => {
       ]),
     ).toHaveLength(11);
     expect(protectedFiles(['src/tools/merge-pdf/worker.ts', 'tests/e2e/shell.spec.ts', 'docs/PLAN.md', 'scripts/build.ts'])).toEqual([]);
+  });
+});
+
+describe('parseDiff edge cases', () => {
+  it('reads an added line that starts with "++ " as content, not a header', () => {
+    const diff = `diff --git a/notes.md b/notes.md
+--- a/notes.md
++++ b/notes.md
+@@ -1,1 +1,3 @@
+ keep
++++ looks like a header
++const leak = fetch('https://x.example');
+`;
+    const files = parseDiff(diff);
+    expect([...files.keys()]).toEqual(['notes.md']);
+    expect(verifyFinding(files, { file: 'notes.md', line: 3, evidence: "fetch('https://x.example')" })).toBe(true);
+  });
+
+  it('records deleted files, and reads quoted Unicode paths', () => {
+    const diff = `diff --git a/tests/e2e/shell.spec.ts b/tests/e2e/shell.spec.ts
+deleted file mode 100644
+--- a/tests/e2e/shell.spec.ts
++++ /dev/null
+@@ -1,2 +0,0 @@
+-test('x', () => {});
+-test('y', () => {});
+diff --git "a/docs/caf\\303\\251.md" "b/docs/caf\\303\\251.md"
+--- "a/docs/caf\\303\\251.md"
++++ "b/docs/caf\\303\\251.md"
+@@ -0,0 +1 @@
++₹ text
+`;
+    const files = parseDiff(diff);
+    expect(files.get('tests/e2e/shell.spec.ts')?.deleted).toBe(true);
+    expect(files.get('docs/café.md')?.added.get(1)).toBe('₹ text');
   });
 });

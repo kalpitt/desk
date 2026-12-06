@@ -36,9 +36,16 @@ Why this design: the check keeps one name and one meaning (this commit was revie
 - A separate required check, **"Kalpit OK for protected files"** (`.github/workflows/kalpit-ok.yml`), lists the files the PR changes. The protected list is in `scripts/review/protected.ts`: `.github/**`, `_headers`, `wrangler.jsonc`, `package.json`, `package-lock.json`, `AGENTS.md`, plus the checks and review code themselves (`scripts/checks/**`, `scripts/review/**`, `scripts/audit.sh`, Vale and test runner config, the review schema and prompt, `.claude/**`), so a PR cannot weaken the checks that judge it.
 - If none are touched, the check passes at once.
 - If any are touched, it stays red until **Kalpit adds the label `kalpit-ok`** to the PR. Adding the label re-runs the check.
-- Every new push removes the label, so the OK always covers exactly the commits Kalpit looked at.
+- Every new push, reopen or open removes the label, so the OK always covers exactly the commits Kalpit looked at. Only adding or removing a label can turn the check green, and only when the last `kalpit-ok` label was added by `kalpitt`. Runs are queued one at a time per PR, so a label run cannot overtake a later push. If the label cannot be removed (for example on a fork), the check fails.
 - Kalpit does not need to read code: the PR description says in plain words what the protected change does and why, and the Hydrogen and Claude reviews cover the code.
 - Agents must never add `kalpit-ok`. `.claude/settings.json` denies the commands for it. Same limit as above: GitHub cannot tell an agent from Kalpit.
+
+## Hardening and known limits
+
+- The Hydrogen job and the Kalpit OK job run their scripts, prompt, schema and `AGENTS.md` **from the base branch** once those exist there, so a PR cannot weaken the review or the gate by editing `scripts/review/**`.
+- Findings are checked against a diff parsed by hunk line counts, with Unicode paths unquoted. Deleted, renamed and binary files still count as changes, so a deletion-only PR is reviewed too.
+- If the diff or the changed files are too big for one review, the review counts as **not run** (the PR waits for agy or a split). It never passes on part of a PR.
+- **Limit:** GitHub runs `pull_request` workflows from the PR's own copy of `.github/workflows/`. A PR that edits `kalpit-ok.yml` or `review.yml` itself could make those checks pass. Such a PR changes protected files, so the reviews flag it, but the gate cannot stop it alone. The fix is to run the Kalpit OK gate on `pull_request_target` (it never runs PR code, only reads the file list and labels). That trigger always uses the workflow from `main`, so it only works after the Phase 1 checkpoint lands this on `main`. It is a decision for Kalpit at that checkpoint, because AGENTS.md says "never `pull_request_target`" (written for the Hydrogen job, which does run PR code).
 
 ## Severity scale
 

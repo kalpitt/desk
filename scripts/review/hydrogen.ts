@@ -26,9 +26,14 @@ function env(name: string): string {
   return v;
 }
 
-const git = (...args: string[]) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const git = (...args: string[]) =>
+  execFileSync('git', ['-c', 'core.quotePath=false', ...args], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+
+/** Thrown when the PR is too big to send whole: the review must not pass on a part of it. */
+class TooBig extends Error {}
 
 function buildPrompt(diff: string, files: Map<string, ChangedFile>, headSha: string): string {
+  if (diff.length > MAX_PROMPT_CHARS / 2) throw new TooBig(`the diff is ${diff.length} characters, more than one review can hold`);
   const rules = readFileSync(join(ROOT, 'AGENTS.md'), 'utf8');
   const audit = readFileSync(join(ROOT, 'docs/reviews/AUDIT-PROMPT.md'), 'utf8').split(/^---$/m).slice(1).join('---');
   let context = '';
@@ -41,10 +46,9 @@ function buildPrompt(diff: string, files: Map<string, ChangedFile>, headSha: str
       continue;
     }
     if (text.length > MAX_FILE_CHARS) text = `${text.slice(0, MAX_FILE_CHARS)}\n[cut at ${MAX_FILE_CHARS} characters]`;
-    if (context.length + text.length > MAX_PROMPT_CHARS / 2) break;
+    if (context.length + text.length > MAX_PROMPT_CHARS / 2) throw new TooBig('the changed files are too large to review together');
     context += `\n===== FILE ${path} (whole file at the PR head, line numbers start at 1) =====\n${text}\n`;
   }
-  const cutDiff = diff.length > MAX_PROMPT_CHARS / 2 ? `${diff.slice(0, MAX_PROMPT_CHARS / 2)}\n[diff cut]` : diff;
   return `${audit.trim()}
 
 This run reviews ONE pull request, not the whole repository. Report findings only for lines that this diff adds or changes ("+" lines). The file and line must be the file path and the line number in the NEW version of the file, and evidence must be copied exactly from that line. Changes to .github/**, _headers, wrangler.jsonc, package.json and AGENTS.md are handled by a separate "Kalpit OK" check, so do not report a finding only because one of those files changed: review their content like any other.
@@ -56,7 +60,7 @@ ${rules}
 
 BEGIN PULL REQUEST DATA
 ===== DIFF =====
-${cutDiff}
+${diff}
 ${context}
 END PULL REQUEST DATA`;
 }
@@ -178,12 +182,20 @@ async function main() {
   const headSha = env('HEAD_SHA');
   const diff = git('diff', '--unified=5', '--no-color', `${baseSha}...${headSha}`);
   const files = parseDiff(diff);
-  if (files.size === 0) {
-    console.log('No changed files with added lines. Nothing to review.');
+  // Decide on every changed path (deletions, renames and binary files too), never only on added lines.
+  const changed = git('diff', '--name-only', `${baseSha}...${headSha}`).split('\n').filter(Boolean);
+  if (changed.length === 0) {
+    console.log('This PR changes no files. Nothing to review.');
     return;
   }
 
-  const api = await callHydrogen(buildPrompt(diff, files, headSha));
+  let api: ApiResult;
+  try {
+    api = await callHydrogen(buildPrompt(diff, files, headSha));
+  } catch (e) {
+    if (!(e instanceof TooBig)) throw e;
+    api = { ok: false, reason: `${e.message}. Split the PR, or review it with agy` };
+  }
   let review: Review | null = api.ok ? api.review : null;
   let source = 'Gemini 4 Hydrogen, free API';
   if (!review) {

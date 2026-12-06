@@ -36,5 +36,8 @@ export async function serve(): Promise<() => void> {
 /** Pages listed in the built sitemap, as paths. */
 export function sitemapPaths(): string[] {
   const xml = readFileSync(join(ROOT, 'dist/sitemap.xml'), 'utf8');
-  return [...xml.matchAll(/<loc>https:\/\/desk\.kalpit\.me([^<]*)<\/loc>/g)].map((m) => m[1] || '/');
+  const paths = [...xml.matchAll(/<loc>https:\/\/desk\.kalpit\.me([^<]*)<\/loc>/g)].map((m) => m[1] || '/');
+  // An empty list would make every page check pass without checking anything.
+  if (paths.length < 3) throw new Error(`dist/sitemap.xml lists ${paths.length} page(s); expected at least home, privacy and licences`);
+  return paths;
 }

@@ -62,7 +62,7 @@ jobs:
       - name: Vale
         run: |
           scripts/install-vale.sh
-          .vale/bin/vale dist/*.html
+          node scripts/checks/vale.ts
 
   audit:
     name: Dependency audit

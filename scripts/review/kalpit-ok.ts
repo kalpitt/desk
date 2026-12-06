@@ -30,19 +30,27 @@ async function main() {
   }
   console.log(`Protected files changed:\n  ${touched.join('\n  ')}`);
 
-  if (action === 'synchronize') {
-    // New commits: any earlier OK does not cover them.
+  // Only adding or removing a label can pass this check. Opening, reopening or pushing always clears any
+  // earlier OK, because it may not cover the commits now in the PR (commits can arrive while a PR is closed).
+  if (action !== 'labeled' && action !== 'unlabeled') {
     await gh.removeLabel(pr, OK_LABEL);
-    console.error(`New commits were pushed, so the ${OK_LABEL} label was removed. Kalpit adds it again after looking.`);
+    await gh.ensureLabel(OK_LABEL, '0e8a16', 'Kalpit has looked at the protected files in this PR (removed on every push)');
+    console.error(`This PR changes protected files. It waits until Kalpit adds the ${OK_LABEL} label (any earlier one was removed).`);
     process.exit(1);
   }
   const labels = await gh.labels(pr);
   if (!labels.includes(OK_LABEL)) {
-    await gh.ensureLabel(OK_LABEL, '0e8a16', 'Kalpit has looked at the protected files in this PR (removed on every push)');
     console.error(`This PR changes protected files. It waits until Kalpit adds the ${OK_LABEL} label.`);
     process.exit(1);
   }
-  console.log(`Kalpit OK: the ${OK_LABEL} label is on this PR and no commits came after it.`);
+  const allowed = (process.env.OK_LABEL_ACTOR || 'kalpitt').toLowerCase();
+  const events = await gh.all<{ event: string; label?: { name: string }; actor?: { login: string } }>(`/issues/${pr}/events`);
+  const last = events.filter((e) => e.event === 'labeled' && e.label?.name === OK_LABEL).at(-1);
+  if (last?.actor?.login.toLowerCase() !== allowed) {
+    console.error(`The ${OK_LABEL} label was added by ${last?.actor?.login ?? 'someone unknown'}, not ${allowed}.`);
+    process.exit(1);
+  }
+  console.log(`Kalpit OK: ${allowed} added the ${OK_LABEL} label after the last push.`);
 }
 
 if (import.meta.main) await main();

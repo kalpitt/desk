@@ -65,11 +65,12 @@ export class GitHub {
     await this.call('POST', `/issues/${pr}/labels`, { labels: [name] });
   }
 
+  /** Remove a label. "Not there" is fine; any other failure throws, so a gate never passes by accident. */
   async removeLabel(pr: number, name: string): Promise<void> {
     try {
       await this.call('DELETE', `/issues/${pr}/labels/${encodeURIComponent(name)}`);
-    } catch {
-      /* not there */
+    } catch (e) {
+      if (!/: 404 /.test((e as Error).message)) throw e;
     }
   }
 }

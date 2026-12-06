@@ -30,6 +30,17 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+      # The review code, prompt, schema and rules come from the base branch once they exist there,
+      # so a PR cannot weaken the review that judges it by editing those files.
+      - name: Use the base branch's review code
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git cat-file -e "$BASE_SHA:scripts/review/hydrogen.ts" 2>/dev/null; then
+            git checkout "$BASE_SHA" -- scripts/review docs/reviews/findings-schema.json docs/reviews/AUDIT-PROMPT.md AGENTS.md
+          else
+            echo "The base branch has no review code yet (first PR that adds it): using this PR's copy."
+          fi
       # No npm install: the review script uses only Node's own modules.
       - run: node scripts/review/hydrogen.ts
         env:
