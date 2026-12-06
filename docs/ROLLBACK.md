@@ -13,6 +13,13 @@ Notes from [Cloudflare's rollback docs](https://developers.cloudflare.com/worker
 - You can go back to any of the last 100 versions, if they are less than 30 days old.
 - It takes a short while to reach every location. A page someone loaded just before may still ask for the newer files for a few minutes.
 
+## If desk.kalpit.me does not load at all
+
+If the browser shows a connection or "site can't be reached" error (not a broken page), the domain may have come off the Worker. A rollback does not fix that.
+
+1. Workers & Pages → **desk** → **Settings** → **Domains & Routes**.
+2. Check that `desk.kalpit.me` is listed. If not, **Add** → **Custom Domain** → `desk.kalpit.me` (as in [CHECKLIST.md](CHECKLIST.md) step 13).
+
 ## 2. Tell a thread
 
 In the Desk project chat, say "rolled back desk.kalpit.me" and paste the link to the failed Deploy run. A thread will:
@@ -33,10 +40,10 @@ A thread on your Mac can run `npx wrangler rollback` with your Cloudflare login.
 
 ## Checking it worked
 
-The smoke test can be run by anyone against the live site:
+Your own check is step 1.4: open the site in a private window. A thread (on your Mac, or in the cloud) can also run the smoke test, which needs the repo and Node 22.18 or later:
 
 ```sh
-node scripts/checks/smoke.ts https://desk.kalpit.me
+node scripts/checks/smoke.ts https://desk.kalpit.me <commit of the version you rolled back to>
 ```
 
-It checks the home page, privacy and licences pages, the security headers, a real 404, and that all assets load.
+It checks that this exact version is served, and the home page, privacy and licences pages, the security headers, a real 404, and that all assets load.

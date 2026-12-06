@@ -8,7 +8,7 @@ const commit = process.argv[3] ?? '';
 if (!/^https:\/\/|^http:\/\/127\.0\.0\.1:/.test(base)) throw new Error('usage: smoke.ts https://host <commit>');
 
 const problems: string[] = [];
-const get = (path: string) => fetch(`${base}${path}`, { redirect: 'manual', headers: { 'user-agent': 'desk-smoke-test' } });
+const get = (path: string) => fetch(`${base}${path}`, { redirect: 'manual', headers: { 'user-agent': 'desk-smoke-test' }, signal: AbortSignal.timeout(10_000) });
 
 // 1. The new version is live. Cloudflare can take a little while to reach every location.
 let home = '';
@@ -30,10 +30,7 @@ for (let attempt = 1; attempt <= 24; attempt++) {
   await new Promise((r) => setTimeout(r, 5000));
 }
 
-// 2. Pages answer 200 with the security headers.
-for (const path of ['/', '/privacy', '/licenses', '/sitemap.xml', '/robots.txt']) {
-  const res = await get(path);
-  if (res.status !== 200) problems.push(`${path}: status ${res.status}, expected 200`);
+function checkHeaders(path: string, res: Response) {
   const csp = res.headers.get('content-security-policy') ?? '';
   if (!csp.includes("default-src 'none'") || !csp.includes("frame-ancestors 'none'") || /unsafe-/.test(csp)) {
     problems.push(`${path}: CSP header missing or weaker than expected: "${csp}"`);
@@ -42,6 +39,13 @@ for (const path of ['/', '/privacy', '/licenses', '/sitemap.xml', '/robots.txt']
   if (res.headers.get('referrer-policy') !== 'no-referrer') problems.push(`${path}: no Referrer-Policy: no-referrer`);
   if (!(res.headers.get('permissions-policy') ?? '').includes('camera=()')) problems.push(`${path}: Permissions-Policy missing`);
   if (!/max-age=\d{8,}/.test(res.headers.get('strict-transport-security') ?? '')) problems.push(`${path}: HSTS missing`);
+}
+
+// 2. Pages answer 200 with the security headers.
+for (const path of ['/', '/privacy', '/licenses', '/sitemap.xml', '/robots.txt']) {
+  const res = await get(path);
+  if (res.status !== 200) problems.push(`${path}: status ${res.status}, expected 200`);
+  checkHeaders(path, res);
   await res.arrayBuffer();
 }
 
@@ -50,6 +54,7 @@ for (const path of ['/', '/privacy', '/licenses', '/sitemap.xml', '/robots.txt']
   const res = await get(`/no-such-page-${Date.now()}`);
   const text = await res.text();
   if (res.status !== 404) problems.push(`missing page: status ${res.status}, expected 404`);
+  checkHeaders('missing page', res);
   if (!text.includes('This page is not on the desk')) problems.push('missing page: the desk 404 page was not served');
 }
 
