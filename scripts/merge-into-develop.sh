@@ -30,18 +30,24 @@ BASE="$(field .base.ref)"; HEAD_REF="$(field .head.ref)"; HEAD_SHA="$(field .hea
 if [[ "$BASE" == "develop" ]]; then
   METHOD=squash
   [[ "$HEAD_REF" != "main" ]] || fail "main never merges into develop this way."
-  WORKFLOWS="$(gh api "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)' | grep -E '^\.github/workflows/' || true)"
+  FILES="$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)')" \
+    || fail "could not list the PR's files."
+  WORKFLOWS="$(grep -E '^\.github/workflows/' <<<"$FILES" || true)"
   [[ -z "$WORKFLOWS" ]] || fail "the PR changes workflow files. Kalpit merges this one: $WORKFLOWS"
 elif [[ "$BASE" == "main" ]]; then
   METHOD=merge
   [[ "$HEAD_REF" == "develop" ]] || fail "only the develop -> main checkpoint PR may merge into main."
-  APPROVED="$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" --jq "[.[] | select(.user.login == \"$OWNER\" and .state == \"APPROVED\" and .commit_id == \"$HEAD_SHA\")] | length")"
-  [[ "$APPROVED" -ge 1 ]] || fail "Kalpit has not approved this checkpoint at ${HEAD_SHA:0:7}."
+  # Kalpit's latest review must be an approval of this exact commit. (While agents still use his account he is
+  # the PR author and cannot approve, so this refuses and he merges the checkpoint himself.)
+  LAST="$(gh api --paginate "repos/$REPO/pulls/$PR/reviews?per_page=100" --jq ".[] | select(.user.login == \"$OWNER\" and .state != \"COMMENTED\") | \"\(.state) \(.commit_id)\"" | tail -1)" \
+    || fail "could not read the reviews."
+  [[ "$LAST" == "APPROVED $HEAD_SHA" ]] || fail "Kalpit has not approved this checkpoint at ${HEAD_SHA:0:7}."
 else
   fail "PR #$PR goes into '$BASE'."
 fi
 
-BAD="$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" --jq '.check_runs[] | select(.status != "completed" or (.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")) | .name')"
+BAD="$(gh api --paginate "repos/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" --jq '.check_runs[] | select(.status != "completed" or (.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")) | .name')" \
+  || fail "could not read the checks."
 [[ -z "$BAD" ]] || fail "these checks on ${HEAD_SHA:0:7} are not green: $BAD"
 
 gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method="$METHOD" -f sha="$HEAD_SHA" \

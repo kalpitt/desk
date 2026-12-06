@@ -76,7 +76,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           blocking="$(jq '[.findings[] | select(.severity == "P0" or .severity == "P1")] | length' <<<"$OUTPUT")"
           if [ "$(jq -r .verdict <<<"$OUTPUT")" != "pass" ] || [ "$blocking" != "0" ]; then
-            jq -r '.findings[] | select(.severity == "P0" or .severity == "P1") | "::error file=\(.file),line=\(.line)::\(.severity) \(.problem)"' <<<"$OUTPUT"
+            jq -r '.findings[] | select(.severity == "P0" or .severity == "P1") | "::error file=\(.file | gsub("[\r\n,:]"; " ")),line=\(.line)::\(.severity) \(.problem | gsub("[\r\n]"; " "))"' <<<"$OUTPUT"
             exit 1
           fi
           echo "Claude review passed."

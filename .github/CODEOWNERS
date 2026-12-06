@@ -1,8 +1,11 @@
 # Changes to these need Kalpit's approval ("Require review from Code Owners" on Protect develop):
 # anything that could weaken the checks, the rules, deploy and secrets, the security headers or the privacy promise.
+# package.json and the lockfile are left out on purpose, so adding a package does not wait for Kalpit; the Claude
+# review treats a change to package.json scripts as P1, and the dependency audit and licence check judge packages.
 /.github/ @kalpitt
 /.claude/ @kalpitt
 /AGENTS.md @kalpitt
+/.npmrc @kalpitt
 /scripts/checks/ @kalpitt
 /scripts/audit.sh @kalpitt
 /scripts/audit-render.jq @kalpitt

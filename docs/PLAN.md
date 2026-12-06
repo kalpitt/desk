@@ -69,15 +69,7 @@ Working rules for agents are in [AGENTS.md](../AGENTS.md).
 
 ## 2. Rules for every thread
 
-The 7 rules are in [AGENTS.md](../AGENTS.md#the-7-rules). Short version:
-
-1. Stopping and escalating is success. Never weaken, skip or delete a test or check; no "ignore this rule" comments.
-2. Tests check real outcomes, not just "a file came out".
-3. Test files are made up. No real personal data.
-4. No secrets in code or logs.
-5. One ToolShell owns layout, buttons, wording and errors.
-6. Heavy work in a background worker with Cancel, memory caps, zip-bomb and regex limits, sanitised previews.
-7. Agents merge their own PRs into `develop` once every required check passes. Nothing reaches `main` without Kalpit's approval of a checkpoint PR.
+The rules are in [AGENTS.md](../AGENTS.md#rules) (one source).
 
 ## 3. Phases
 
