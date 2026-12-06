@@ -89,7 +89,11 @@ Tests: the output opens in pdf.js and qpdf `--check`, it is actually smaller, th
 **Known problems**
 
 - **jSquash has had no npm release in 12 months** (the last was January 2026), with 12 pull requests waiting. The codec builds are old: libavif 1.0.1 is from 2023.
-- **libavif before 1.3.0** has integer overflows in the RGB-to-YUV step, which runs when encoding ([CVE-2025-48175](https://osv.dev/vulnerability/CVE-2025-48175) and [CVE-2025-48174](https://osv.dev/vulnerability/CVE-2025-48174), medium severity). Inside a WASM sandbox, running on the user's own image, the risk is low, but it is still a known bug. **Option:** build the jSquash AVIF codec ourselves with libavif 1.3 or later. Question Q3.
+- **libavif before 1.3.0** has two known bugs, both fixed in 1.3.0 (corrected 6 Dec 2026 after the Neon review):
+  - [CVE-2025-48174](https://osv.dev/vulnerability/CVE-2025-48174): integer overflow and **buffer overflow in `makeRoom` (stream.c)**. NVD rates it **9.1 Critical**; MITRE (the CNA) rates it 4.5 Medium.
+  - [CVE-2025-48175](https://osv.dev/vulnerability/CVE-2025-48175): integer overflows in `avifImageRGBToYUV` (reformat.c), 4.5 Medium.
+  - Inside a WASM sandbox, running on the user's own image, the real risk is low. But shipping a library with an NVD-Critical CVE undercuts the "safe" claim.
+  - **Decided 6 Dec 2026:** no AVIF encoding until we build libavif 1.3+ ourselves; qpdf pinned and hash-checked now. **Option:** build the jSquash AVIF codec ourselves with libavif 1.3 or later. Question Q3.
 - WASM codecs need memory caps and size limits (rule 6). The AVIF encoder can use hundreds of MB on a 48 MP photo.
 
 ### HEIC: no permissive option yet (gap)
@@ -147,6 +151,7 @@ Checked by reading each font's character map with fontTools, using the `@fontsou
 |---|---|---|---|---|
 | Inter | Yes, **in the `latin-ext` subset only** | No | OFL-1.1 | Loading only `latin` loses ₹. Load `latin-ext`, or make our own subset with ₹ in it. |
 | Bricolage Grotesque | Yes, `latin-ext` only | No | OFL-1.1 | Same as Inter |
+| IBM Plex Sans (body font, decided 6 Dec 2026) | Yes, `latin-ext` only (checked in `@fontsource/ibm-plex-sans` 5.3.0) | No | OFL-1.1 | No `tnum` feature in the Fontsource files; numbers use system monospace anyway |
 | Noto Sans Devanagari | Yes | Yes | OFL-1.1 | **Pick for Hindi**, on screen and embedded in PDFs |
 | Mukta | Yes | Yes | OFL-1.1 | Backup choice |
 
