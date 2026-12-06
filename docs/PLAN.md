@@ -77,7 +77,7 @@ The 7 rules are in [AGENTS.md](../AGENTS.md#the-7-rules). Short version:
 4. No secrets in code or logs.
 5. One ToolShell owns layout, buttons, wording and errors.
 6. Heavy work in a background worker with Cancel, memory caps, zip-bomb and regex limits, sanitised previews.
-7. Agents never merge into `main`. Agent PRs merge into `develop` after every check, the Claude review and the Hydrogen review pass. Only Kalpit merges `develop` → `main`.
+7. Agents never merge into `main`. Agent PRs merge into `develop` after every check, the Claude subagent review and the Hydrogen review pass. Only Kalpit merges `develop` → `main`.
 
 ## 3. Phases
 
@@ -115,7 +115,7 @@ Then wait for Kalpit to say **"go"**.
 
 ### Branches, merging and reviews (all phases, decided 2026-12-06)
 - `main` = the live site. `develop` = integration branch. Both protected: PRs only, required checks, no force-push.
-- Agent PRs go into `develop` and merge once every required check, the Claude review and the Gemini 4 Hydrogen review pass.
+- Agent PRs go into `develop` and merge once every required check, the Claude subagent review (run in the PR's thread, not in CI; decided 2026-12-06) and the Gemini 4 Hydrogen review pass.
 - Only Kalpit merges into `main`, through `develop` → `main` checkpoint PRs: end of Phase 1, end of each batch, launch. Each uses [the checkpoint template](../.github/PULL_REQUEST_TEMPLATE/checkpoint.md): a GREEN/RED readiness table, then what changed, risks and decisions needed. Kalpit merges only when every row is GREEN.
 - Agents never weaken, skip or delete a check or test, on any branch. `.claude/settings.json` denies merging or pushing to `main`.
 - After launch, tool-only PRs may reach `main` through a `GITHUB_TOKEN` merge workflow that then triggers the deploy explicitly. Anything shared still goes through `develop`.

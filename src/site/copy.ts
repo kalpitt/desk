@@ -1,0 +1,112 @@
+// Every shared word on the site lives here (AGENTS.md rule 5 and "Voice").
+// Plain, short, specific. No exclamation marks, no emoji, no "Oops", no fake numbers.
+import { formatBytes, formatNumber } from '../shell/format.ts';
+import type { ErrorCode, FileInput, FileKind, NoticeCode, TextInput } from '../shell/types.ts';
+
+export const KIND_LABEL: Record<FileKind, string> = {
+  pdf: 'PDF',
+  png: 'PNG',
+  jpeg: 'JPG',
+  webp: 'WebP',
+  gif: 'GIF',
+  zip: 'ZIP',
+  svg: 'SVG',
+  text: 'text',
+};
+
+export function listKinds(kinds: readonly FileKind[]): string {
+  const labels = kinds.map((k) => KIND_LABEL[k]);
+  if (labels.length <= 1) return labels.join('');
+  return `${labels.slice(0, -1).join(', ')} or ${labels.at(-1)}`;
+}
+
+export const copy = {
+  siteName: 'Desk',
+  promise: 'Your files never leave your device.',
+  runsHere: 'Runs on this device. Nothing is uploaded.',
+  homeLine: 'Drop a file on the desk.',
+  footerLine: 'Built by Kalpit at his desk in Bengaluru',
+  homeMatch: (kind: FileKind) => `Tools that can open this ${KIND_LABEL[kind]} file are shown below.`,
+  homeNoMatch: 'No tool here can open that file yet. All tools are shown below.',
+
+  chooseFiles: (input: FileInput) => (input.multiple ? 'Choose files' : 'Choose a file'),
+  dropHint: (input: FileInput) =>
+    `${input.multiple ? 'or drop them here' : 'or drop it here'}. ${listKinds(input.accepts)} only.`,
+  fileLimits: (input: FileInput) => {
+    const parts = [`up to ${formatBytes(input.maxFileBytes)} per file`];
+    if (input.multiple) {
+      parts.unshift(`up to ${formatNumber(input.maxFiles)} files`);
+      parts.push(`${formatBytes(input.maxTotalBytes)} in total`);
+    }
+    return `Limits on this tool: ${parts.join(', ')}.`;
+  },
+  textLimits: (input: TextInput) => `Limit on this tool: ${formatNumber(input.maxChars)} characters.`,
+  remove: (name: string) => `Remove ${name}`,
+  selected: (n: number) => (n === 1 ? '1 file chosen.' : `${formatNumber(n)} files chosen.`),
+  working: 'Working on it.',
+  workingPct: (pct: number) => `Working on it: ${pct}%.`,
+  cancel: 'Cancel',
+  cancelled: 'Stopped. Nothing was saved.',
+  done: 'Done.',
+  download: 'Download',
+  startAgain: 'Start again',
+  resultHeading: 'Your result',
+  sizes: (before: number, after: number, saving: string) =>
+    `${formatBytes(before)} before, ${formatBytes(after)} after${saving ? `, ${saving}` : ''}.`,
+
+  notice: {
+    'not-smaller': 'This file could not be made smaller, so you get the original back, unchanged.',
+  } satisfies Record<NoticeCode, string>,
+
+  error(code: ErrorCode, ctx: ErrorContext): string {
+    const file = ctx.fileName ?? 'This file';
+    switch (code) {
+      case 'no-input':
+        return ctx.input?.kind === 'text' ? 'Paste or type some text first.' : 'Choose a file first.';
+      case 'empty-file':
+        return `${file} is empty (0 bytes). Choose another file.`;
+      case 'empty-text':
+        return 'Paste or type some text first.';
+      case 'wrong-type':
+        return ctx.input?.kind === 'files'
+          ? `${file} is not a ${listKinds(ctx.input.accepts)} file, whatever its name says.`
+          : `${file} is not a file this tool can open.`;
+      case 'too-big':
+        return ctx.input?.kind === 'files'
+          ? `${file} is too big. The limit here is ${formatBytes(ctx.input.maxFileBytes)} per file.`
+          : `${file} is too big for this tool.`;
+      case 'too-big-total':
+        return ctx.input?.kind === 'files'
+          ? `These files add up to more than ${formatBytes(ctx.input.maxTotalBytes)}, the limit here. Remove some and try again.`
+          : 'These files are too big together.';
+      case 'too-many':
+        return ctx.input?.kind === 'files'
+          ? `That is more than ${formatNumber(ctx.input.maxFiles)} files, the limit here. Remove some and try again.`
+          : 'That is too many files.';
+      case 'too-long':
+        return ctx.input?.kind === 'text'
+          ? `That text is longer than ${formatNumber(ctx.input.maxChars)} characters, the limit here.`
+          : 'That text is too long.';
+      case 'damaged':
+        return `${file} looks damaged, so it could not be read. Try another copy of it.`;
+      case 'locked':
+        return `${file} is password-protected. Unlock it first, then try again.`;
+      case 'too-complex':
+        return `${file} is too complex to handle safely in a browser. Try a smaller or simpler file.`;
+      case 'timeout':
+        return `This took longer than ${Math.round((ctx.timeoutMs ?? 0) / 1000)} seconds, so it was stopped. Try a smaller file.`;
+      case 'cancelled':
+        return 'Stopped. Nothing was saved.';
+      case 'out-of-memory':
+        return 'This needs more memory than your browser allows. Try a smaller file, or a computer instead of a phone.';
+      case 'failed':
+        return 'Something went wrong, and nothing was saved. Your file did not leave your device. Try again or try another file.';
+    }
+  },
+};
+
+export interface ErrorContext {
+  input?: FileInput | TextInput;
+  fileName?: string;
+  timeoutMs?: number;
+}

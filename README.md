@@ -8,7 +8,19 @@ Desk is built by Kalpit Tiwari with AI agents. The goal is 100+ tools, every one
 
 ## Status
 
-Phase 0: research and setup. No app code yet.
+Phase 1: foundations (ToolShell, checks, hosting). No tools live yet.
+
+## Run it
+
+Needs Node 22.18 or newer.
+
+```sh
+npm ci --ignore-scripts   # never run package install scripts
+npm run build             # builds the site into dist/
+npm run serve             # serves dist/ at http://127.0.0.1:8788 with the real headers
+npm test                  # unit tests
+npm run test:e2e          # browser tests (builds the test pages first)
+```
 
 ## Where things are
 
@@ -16,9 +28,10 @@ Phase 0: research and setup. No app code yet.
 | --- | --- |
 | [AGENTS.md](AGENTS.md) | Rules every agent (and human) follows in this repo |
 | [docs/PLAN.md](docs/PLAN.md) | The plan: decisions, launch tools, phases |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the code fits together and how to add a tool |
 | [docs/CHECKLIST.md](docs/CHECKLIST.md) | Setup steps only Kalpit can do |
 | [docs/research/](docs/research/) | Phase 0 research reports |
 
 ## Licence
 
-[MIT](LICENSE). Third-party libraries used by Desk must be MIT, Apache-2.0, BSD or ISC.
+[MIT](LICENSE). Third-party code shipped by Desk must be MIT, Apache-2.0, BSD, ISC or 0BSD; fonts may be OFL-1.1. The list is on the site at [/licenses](https://desk.kalpit.me/licenses).

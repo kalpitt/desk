@@ -9,7 +9,7 @@ Kalpit merges only when every row is GREEN. Agents never merge this PR.
 | # | Check | Status (GREEN / RED) | Evidence (link) |
 | --- | --- | --- | --- |
 | 1 | All required checks pass on the head commit | | |
-| 2 | Claude review: no open P0/P1 | | |
+| 2 | Claude subagent reviews: no open P0/P1 on any PR merged into develop since the last checkpoint | | |
 | 3 | Gemini 4 Hydrogen PR reviews: no open P0/P1 on any PR merged into develop since the last checkpoint (including PRs reviewed by agy after quota ran out) | | |
 | 4 | Deep audit (`scripts/audit.sh`, `docs/reviews/<date>-audit.md`) on this head commit: no open P0/P1 | | |
 | 5 | Gemini 4 Neon review done (`docs/reviews/<date>-neon-<milestone>.md`) and each point answered | | |

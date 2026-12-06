@@ -1,0 +1,4 @@
+{
+  "$comment": "Shipped third-party files that do not come from an npm package's own folder (WASM builds, vendored files). Each entry needs a licence text in licenses/ and a sha256 of the shipped file. npm packages in package.json dependencies are read from node_modules automatically.",
+  "entries": []
+}

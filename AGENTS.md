@@ -14,7 +14,7 @@ Free everyday browser tools at desk.kalpit.me. Portfolio proof: "100+ tools buil
 4. **No secrets in code or logs.** Kalpit enters all keys himself. Never print, commit or echo a token, even a partial one.
 5. **One tool frame.** A single shared ToolShell owns layout, buttons, wording and errors. Each tool supplies only its name, options and processing code. Do not build custom layout or error text inside a tool.
 6. **Heavy work runs safely.** Heavy work runs in a background worker with a Cancel button, memory caps, zip-bomb and regex time limits, and cleaned (sanitised) SVG/HTML previews.
-7. **Agents never merge into `main`.** Agent PRs go into `develop` and merge only after every required check, the Claude review and the Gemini 4 Hydrogen review pass. Only Kalpit merges `develop` → `main`, through checkpoint PRs. Never weaken, skip or delete a check or test on any branch. See [Branches and merging](#branches-and-merging).
+7. **Agents never merge into `main`.** Agent PRs go into `develop` and merge only after every required check, the Claude subagent review and the Gemini 4 Hydrogen review pass. Only Kalpit merges `develop` → `main`, through checkpoint PRs. Never weaken, skip or delete a check or test on any branch. See [Branches and merging](#branches-and-merging).
 
 ## Fixed decisions you must not change
 
@@ -39,6 +39,8 @@ Ask Kalpit before going against any of these.
 
 - Work on a branch and open a pull request **into `develop`**. Never into `main`.
 - One tool per PR where possible, kept inside that tool's folder.
+- How the code fits together, and how to add a tool: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- Before you push: `npm ci --ignore-scripts`, `npm run typecheck`, `npm test`, `npm run test:e2e`. Never install with scripts enabled.
 - If a rule here blocks you, stop and ask Kalpit. Do not work around it.
 
 ## Branches and merging
@@ -46,12 +48,12 @@ Ask Kalpit before going against any of these.
 | Branch | What it is | Who merges into it |
 | --- | --- | --- |
 | `main` | The live site. Every push deploys desk.kalpit.me. | **Kalpit only**, through checkpoint PRs from `develop` |
-| `develop` | Integration branch. All agent work lands here first. | Merged once every required check, the Claude review and the Hydrogen review pass |
+| `develop` | Integration branch. All agent work lands here first. | Merged once every required check, the Claude subagent review and the Hydrogen review pass |
 | your branch | One PR's work | You |
 
 - **Never merge, push or force-push to `main`.** Never open a PR into `main` except a checkpoint PR, and never merge one. `.claude/settings.json` denies the commands for this. Those deny rules are a guardrail, not the real limit: agents use Kalpit's GitHub account, so GitHub cannot tell an agent from Kalpit. Treat the rule as absolute.
 - **Never change branch protection, rulesets, required checks or CI to get a PR through**, on any branch. If a check blocks you, stop and tell Kalpit.
-- **Merging into `develop`:** a PR merges only when every required check is green, including the Claude review and the Hydrogen review. If a review could not run (API error, quota used up), the PR waits. It never merges unreviewed.
+- **Merging into `develop`:** a PR merges only when every required check is green, including the Hydrogen review, and the Claude subagent review found no open P0/P1. If a review could not run (API error, quota used up), the PR waits. It never merges unreviewed.
 - **Checkpoints** (end of Phase 1, end of each batch, launch): an agent opens a `develop` → `main` PR with [the checkpoint template](.github/PULL_REQUEST_TEMPLATE/checkpoint.md), fills every readiness row with GREEN or RED and evidence, and stops. Kalpit merges only when every row is GREEN.
 - **After launch only:** PRs that stay inside one tool's folder may reach `main` through a merge workflow that uses `GITHUB_TOKEN` and then starts the deploy explicitly (a `GITHUB_TOKEN` merge does not trigger other workflows by itself). The workflow then merges `main` back into `develop` so the two stay in step. Anything that touches shared code, tests, checks, headers, packages, CI, design, hosting or public copy still goes through `develop` and a checkpoint.
 
@@ -61,7 +63,7 @@ Kalpit is not a code reviewer. The AI review layers carry the technical review, 
 
 | Layer | When | How | Blocks on |
 | --- | --- | --- | --- |
-| Claude review | Every PR | CI | P0/P1 |
+| Claude subagent review | Every PR | The thread that opens the PR runs a separate reviewer subagent on the diff with the [findings schema](docs/reviews/findings-schema.json) and posts its verdict on the PR. Not in CI (decided 2026-12-06: no API cost) | P0/P1 |
 | Gemini 4 Hydrogen | Every PR into `develop` | Gemini API with a fixed JSON schema: [docs/reviews/HYDROGEN-PR-REVIEW.md](docs/reviews/HYDROGEN-PR-REVIEW.md) | P0/P1 with file and line evidence |
 | Deep audit | Every checkpoint | `scripts/audit.sh` (Hydrogen through agy) run by a local thread on Kalpit's Mac, prompt in [docs/reviews/AUDIT-PROMPT.md](docs/reviews/AUDIT-PROMPT.md), output `docs/reviews/<date>-audit.md` | P0/P1 at the checkpoint |
 | Gemini 4 Neon | Every milestone | Kalpit, in the Gemini app (below) | Kalpit decides |

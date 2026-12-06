@@ -1,0 +1,31 @@
+{
+  "name": "desk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Free everyday browser tools at desk.kalpit.me. Your files never leave your device.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "build:test": "DESK_TEST_TOOLS=1 node scripts/build.ts",
+    "serve": "wrangler dev --port 8788 --ip 127.0.0.1 --local",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "5.3.0",
+    "@fontsource/ibm-plex-sans": "5.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "22.20.7",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.171.0"
+  }
+}
