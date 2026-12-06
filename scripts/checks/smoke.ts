@@ -87,7 +87,12 @@ async function checkOldAddress(): Promise<string[]> {
     }
     const location = res.headers.get('location');
     if (res.status >= 300 && res.status < 400 && location) {
-      const next = new URL(location, url);
+      let next: URL;
+      try {
+        next = new URL(location, url);
+      } catch {
+        return [`kalpit.me/desk: invalid redirect target (${location.slice(0, 200)})`];
+      }
       await res.arrayBuffer();
       if (next.origin === 'https://desk.kalpit.me') return [];
       if (next.protocol !== 'https:') return [`kalpit.me/desk: redirects over plain http (${next.origin})`];
