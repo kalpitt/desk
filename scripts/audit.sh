@@ -92,7 +92,8 @@ $DIFF"
     COMMENTS="$(gh api "repos/{owner}/{repo}/issues/$PR/comments?per_page=100")"
     EARLIER="$(jq -r --arg sha "$HEAD_SHA" '
       [.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- desk-hydrogen-review -->")))
-           | .body | capture("<!-- desk-blocking sha=" + $sha + " b64=(?<b>[A-Za-z0-9+/=]*) -->").b] | first // empty' <<<"$COMMENTS" | { base64 -d 2>/dev/null || true; })"
+           | .body | capture("<!-- desk-record sha=" + $sha + " b64=(?<b>[A-Za-z0-9+/=]*) mac=").b] | first // empty' <<<"$COMMENTS" \
+      | { base64 -d 2>/dev/null || true; } | jq -c '.blocking // empty | select(length > 0)' 2>/dev/null || true)"
     DISPUTES="$(jq --arg sha "$HEAD_SHA" '
       [.[] | select(.user.login == "kalpitt") | .body | ltrimstr("\ufeff")
            | select(startswith("<!-- desk-dispute sha=" + $sha + " -->"))

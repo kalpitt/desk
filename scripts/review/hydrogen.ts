@@ -15,6 +15,7 @@
 //   recorded in its own comment, sends disputed ones back to the reviewer, and clears one only if the
 //   reviewer withdraws it (normal review, files that are not protected) or Neon settled it (then Kalpit merges).
 import { execFileSync } from 'node:child_process';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { numberDiff, parseDiff, verifyFinding, type ChangedFile } from './diff.ts';
@@ -167,7 +168,7 @@ export function buildPrompt(mode: Mode, diff: string, touched: string[], dispute
   const disputeData =
     disputed.length > 0
       ? `\n===== EARLIER FINDINGS THE AUTHOR DISPUTES =====\n${disputed
-          .map(({ finding: f, reason }) => `- ${f.file}:${f.line} ${f.severity} ${f.category}: ${f.problem}\n  Evidence: ${f.evidence}\n  Author's reason: ${reason}`)
+          .map(({ finding: f, reason }) => `- ${quoted(f.file)} line ${f.line}, ${f.severity} ${f.category}: ${quoted(f.problem)}\n  Evidence: ${quoted(f.evidence)}\n  Author's reason: ${quoted(reason)}`)
           .join('\n')}\n`
       : '';
   return `${audit.trim()}
@@ -388,29 +389,54 @@ export function settle(input: { fresh: Finding[]; earlier: Finding[]; disputes: 
 export const NEEDS_KALPIT_MARKER = '<!-- desk-needs-kalpit-merge -->';
 const BOT_LOGIN = 'github-actions[bot]';
 
-/** The blocking findings this check recorded for one commit, hidden in its own PR comment. */
-export function encodeBlocking(findings: readonly Finding[], headSha: string): string {
-  return `<!-- desk-blocking sha=${headSha} b64=${Buffer.from(JSON.stringify(findings)).toString('base64')} -->`;
+/**
+ * What this check recorded for one commit, hidden in its own PR comment: the findings still blocking, and
+ * whether Neon settled one (then Kalpit merges, for every later run of this commit too). Anyone with write
+ * access can edit a bot's comment, so the record is signed with an HMAC keyed by a secret only the CI job has
+ * (GEMINI_API_KEY). A record that is missing, edited or unsigned counts as no record.
+ */
+export interface CheckRecord {
+  blocking: Finding[];
+  needsKalpit: boolean;
+}
+const EMPTY_RECORD: CheckRecord = { blocking: [], needsKalpit: false };
+const mac = (key: string, headSha: string, b64: string) => createHmac('sha256', key).update(`desk-record\n${headSha}\n${b64}`).digest('hex');
+
+export function encodeRecord(record: CheckRecord, headSha: string, key: string | undefined): string {
+  if (!key || (record.blocking.length === 0 && !record.needsKalpit)) return '';
+  const b64 = Buffer.from(JSON.stringify(record)).toString('base64');
+  return `<!-- desk-record sha=${headSha} b64=${b64} mac=${mac(key, headSha, b64)} -->`;
 }
 
-export function decodeBlocking(body: string, headSha: string): Finding[] {
-  const m = body.match(new RegExp(`<!-- desk-blocking sha=${headSha} b64=([A-Za-z0-9+/=]*) -->`));
-  if (!m) return [];
+export function decodeRecord(body: string, headSha: string, key: string | undefined): CheckRecord {
+  if (!key || !/^[0-9a-f]{40}$/.test(headSha)) return EMPTY_RECORD;
+  const m = body.match(new RegExp(`<!-- desk-record sha=${headSha} b64=([A-Za-z0-9+/=]*) mac=([0-9a-f]{64}) -->`));
+  if (!m) return EMPTY_RECORD;
+  const want = Buffer.from(mac(key, headSha, m[1]!), 'hex');
+  const got = Buffer.from(m[2]!, 'hex');
+  if (want.length !== got.length || !timingSafeEqual(want, got)) {
+    console.log('Ignored a record in the check comment whose signature does not match.');
+    return EMPTY_RECORD;
+  }
   try {
-    const review = parseReview({ verdict: 'block', summary: '', findings: JSON.parse(Buffer.from(m[1]!, 'base64').toString('utf8')) as unknown });
-    return review ? review.findings.filter(isBlocking) : [];
+    const raw = JSON.parse(Buffer.from(m[1]!, 'base64').toString('utf8')) as { blocking?: unknown; needsKalpit?: unknown };
+    const review = parseReview({ verdict: 'block', summary: '', findings: raw.blocking });
+    return { blocking: review ? review.findings.filter(isBlocking) : [], needsKalpit: raw.needsKalpit === true };
   } catch {
-    return [];
+    return EMPTY_RECORD;
   }
 }
 
 type Comment = { body?: string; user?: { login: string; type?: string } };
 
-/** Earlier blocking findings for this commit, from this check's own comment (only the workflow's bot writes it). */
-function earlierBlocking(comments: Comment[], marker: string, headSha: string): Finding[] {
+/** This check's record for this commit, from its own comment. */
+function earlierRecord(comments: Comment[], marker: string, headSha: string): CheckRecord {
   const mine = comments.find((c) => c.user?.login === BOT_LOGIN && c.body?.includes(marker));
-  return mine?.body ? decodeBlocking(mine.body, headSha) : [];
+  return mine?.body ? decodeRecord(mine.body, headSha, process.env.GEMINI_API_KEY) : EMPTY_RECORD;
 }
+
+/** The author's reason and earlier finding text go into the prompt as quoted data that cannot close the data block. */
+const quoted = (text: string) => JSON.stringify(text.replace(/(BEGIN|END) PULL REQUEST DATA/g, '[$1 marker removed]'));
 
 function readDisputes(comments: Comment[], headSha: string): Dispute[] {
   const allowed = (process.env.AGY_REVIEW_AUTHOR || 'kalpitt').toLowerCase();
@@ -480,6 +506,7 @@ function report(
   headSha: string,
   settled: Settled[] = [],
   held: Finding[] = [],
+  needsKalpit = false,
 ): string {
   const status =
     j.blocking.length > 0
@@ -508,10 +535,10 @@ function report(
     '',
     settledRows.length > 0 ? ['Settled disputes (docs/reviews/DISPUTES.md):', ...settledRows].join('\n') : '',
     heldRows.length > 0 ? ['Disputes the reviewer did not accept:', ...heldRows].join('\n') : '',
-    settled.some((x) => x.needsKalpit) ? `${NEEDS_KALPIT_MARKER}\nA dispute here was settled by Neon, so Kalpit merges this PR himself (the merge script refuses it).` : '',
+    needsKalpit ? `${NEEDS_KALPIT_MARKER}\nA dispute on this commit was settled by Neon, so Kalpit merges this PR himself (the merge script refuses it).` : '',
     j.unverified.length > 0 ? `${j.unverified.length} finding(s) were ignored because their file, line or evidence did not match a line this PR ${mode === 'guard' ? 'adds or removes' : 'adds'}.` : '',
     `Reviewed commit \`${headSha.slice(0, 7)}\`. P2 and P3 findings do not block. A re-run of this commit keeps every blocking finding above unless the reviewer withdraws it after a dispute.`,
-    j.blocking.length > 0 ? encodeBlocking(j.blocking, headSha) : '',
+    encodeRecord({ blocking: j.blocking, needsKalpit }, headSha, process.env.GEMINI_API_KEY),
     '',
     '---',
     '_Generated by the Desk review workflow_',
@@ -553,7 +580,8 @@ async function main() {
   // waits instead of passing unseen.
   const uncitable = touched.filter((t) => isUncitable(t, files));
   const comments = await gh.all<Comment>(`/issues/${pr}/comments`);
-  const earlier = earlierBlocking(comments, marker, headSha);
+  const record = earlierRecord(comments, marker, headSha);
+  const earlier = record.blocking;
   const disputes = readDisputes(comments, headSha);
   const disputed = disputesToRejudge(earlier, disputes, mode);
   if (disputed.length > 0) console.log(`Asking the reviewer to re-judge ${disputed.length} disputed finding(s).`);
@@ -587,6 +615,9 @@ async function main() {
         `The review could not run because ${api.ok ? 'of an unknown problem' : api.reason}. **This PR waits. It never merges unreviewed.**`,
         '',
         `It is labelled \`${label}\`. A local thread on Kalpit's Mac reviews it with \`scripts/audit.sh --pr ${pr} --post${MODES[mode].auditFlag}\`, which posts the result for commit \`${headSha.slice(0, 7)}\` and re-runs this check.`,
+        record.needsKalpit ? `${NEEDS_KALPIT_MARKER}\nA dispute on this commit was settled by Neon, so Kalpit merges this PR himself.` : '',
+        // Keep the record: a run that could not review must not forget what an earlier run of this commit found.
+        encodeRecord(record, headSha, process.env.GEMINI_API_KEY),
         '',
         '---',
         '_Generated by the Desk review workflow_',
@@ -601,7 +632,8 @@ async function main() {
   const { still, settled, held } = settle({ fresh: judged.blocking, earlier, disputes, withdrawn: review.withdrawn, mode });
   const j = { ...judged, blocking: still };
   for (const f of j.unverified) console.log(`Ignored unverified ${f.severity} finding at ${f.file}:${f.line}`);
-  await gh.upsertComment(pr, marker, report(mode, review, j, source, headSha, settled, held));
+  const needsKalpit = record.needsKalpit || settled.some((x) => x.needsKalpit);
+  await gh.upsertComment(pr, marker, report(mode, review, j, source, headSha, settled, held, needsKalpit));
   if (j.blocking.length > 0) {
     for (const f of j.blocking) console.error(`::error file=${f.file},line=${f.line}::${f.severity} ${f.problem.replace(/[\r\n]+/g, ' ')}`);
     process.exit(1);

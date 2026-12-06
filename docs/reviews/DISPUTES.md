@@ -13,7 +13,7 @@ Decided by Kalpit on 6 Dec 2026. Hydrogen (API or agy) is a **second opinion, no
 A P0/P1 finding keeps its check red. If you believe it is wrong:
 
 1. **Check it with a fresh Claude review first.** Start a new reviewer subagent that has not seen your reasoning. Give it the finding and the code, and ask: "Is this a real problem? Answer yes, no or unsure, with evidence." If it says yes or unsure, fix the finding. This step only stops weak disputes: it turns nothing green, because a subagent posts from the same account as you and the check cannot tell who wrote what.
-2. **The reviewer re-judges.** Post the dispute comment below, then re-run the failed check (`gh api -X POST repos/kalpitt/desk/actions/jobs/<job id>/rerun`). The check sends the finding, your reason and the code back to Hydrogen. The finding clears only if Hydrogen withdraws it. That answer comes from inside the CI run, so no agent can write it. If the API has no quota, the PR is queued for agy on the Mac, which re-judges the same way.
+2. **The reviewer re-judges.** Post the dispute comment below, then re-run the failed check (`gh api -X POST repos/kalpitt/desk/actions/jobs/<job id>/rerun`). The check sends the finding, your reason and the code back to Hydrogen. The finding clears only if Hydrogen withdraws it. Through the API, that answer comes from inside the CI run, so no agent can write it. If the API has no quota, the PR is queued for agy on the Mac, which re-judges the same way; its answer is posted from the shared account, so it is trusted exactly as much as any agy review (see the limits below).
 3. **Neon is the final judge** when Hydrogen keeps the finding and you still think it is wrong, and for every dispute in the "Protected files review" or on a protected file (there the reviewer's withdrawal does not count).
    - Write a short dispute pack: `docs/reviews/dispute-pr-<number>.md`, using the template below. Commit it to the PR's branch (a docs-only change) and tell Kalpit in the thread.
    - Kalpit pastes it into the Gemini app (Neon) and pastes Neon's answer back on the PR as a comment.
@@ -23,15 +23,16 @@ A P0/P1 finding keeps its check red. If you believe it is wrong:
 4. **Only that PR waits.** Other work carries on. One dispute round with Hydrogen per finding: if it keeps the finding, go to Neon or fix it, do not dispute again.
 
 What the check enforces:
-- A dispute on its own changes nothing. A re-run of the same commit keeps every blocking finding it recorded before (they are stored in the check's own comment, which only the workflow's bot writes), unless the reviewer explicitly withdraws a disputed one. Re-running until the finding is simply not mentioned does not work.
+- A dispute on its own changes nothing. A re-run of the same commit keeps every blocking finding it recorded before, unless the reviewer explicitly withdraws a disputed one. Re-running until the finding is simply not mentioned does not work, and neither does re-running until the quota runs out: a run that cannot review keeps the record.
+- The record sits in the check's own PR comment, signed with a key only the CI job has. Editing it breaks the signature, and a broken record counts as none. Once Neon settles a dispute, the record keeps "Kalpit merges" for every later run of that commit, even if the dispute comment is deleted.
 - The reviewer can withdraw only findings in the normal "Hydrogen review" on files that are not protected, and only ones that were disputed. If the same run reports the finding again, it stays.
 - A finding on a protected file, or in the protected files review, clears only with `"decided_by": "neon"`.
 - Each dispute matches one finding: same file, the exact line first, else the nearest within 2 lines.
 
 **What it cannot enforce:**
 - Every comment comes from the one GitHub account the agents share with Kalpit, so the check cannot tell who wrote `"neon"`, and it does not open the link. Writing `"neon"` without a real Neon answer is forbidden. The backstop: an agent never merges a Neon-settled PR (the merge script refuses it), and every settled dispute is listed in the checkpoint readiness table.
-- agy reviews are posted from the same account, so an agy re-judgement is trusted as much as any agy review: only the Mac thread posts them.
-- A new commit gets a new review. Never push only to get a different answer: fix the code, or dispute as above.
+- agy reviews are posted from the same account, so an agy re-judgement is trusted as much as any agy review: only the Mac thread posts them. This is the same trust the whole agy fallback already rests on (a forged agy review of a new commit would pass too).
+- Deleting the check's comment, or pushing a new commit, gets a fresh review. Both are forbidden as ways to get a different answer: fix the code, or dispute as above.
 
 ## The dispute comment
 
