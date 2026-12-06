@@ -281,10 +281,26 @@ async function agyReview(gh: GitHub, pr: number, headSha: string, mode: Mode): P
   return null;
 }
 
-export function judge(review: Review, files: Map<string, ChangedFile>, mode: Mode = 'full') {
+/** Changed paths with no added or removed line to cite: file mode changes, binary files. */
+export function uncitablePaths(changed: readonly string[], files: Map<string, ChangedFile>): Set<string> {
+  return new Set(changed.filter((p) => {
+    const f = files.get(p);
+    return !f || (f.added.size === 0 && f.removed.size === 0);
+  }));
+}
+
+/**
+ * Sorts findings into verified (they cite a real changed line) and unverified (ignored). A finding about a
+ * changed path that has no line to cite (a file mode change, a binary file) counts as verified: otherwise a
+ * reviewer that blocks such a change could never turn the check red.
+ */
+export function judge(review: Review, files: Map<string, ChangedFile>, mode: Mode = 'full', uncitable: ReadonlySet<string> = new Set()) {
   const verified: Finding[] = [];
   const unverified: Finding[] = [];
-  for (const f of review.findings) (verifyFinding(files, f, { allowRemoved: mode === 'guard' }) ? verified : unverified).push(f);
+  for (const f of review.findings) {
+    const ok = verifyFinding(files, f, { allowRemoved: mode === 'guard' }) || uncitable.has(f.file.replace(/^\.?\//, ''));
+    (ok ? verified : unverified).push(f);
+  }
   const blocking = verified.filter(isBlocking);
   return { verified, unverified, blocking };
 }
@@ -389,7 +405,7 @@ async function main() {
   }
 
   await gh.removeLabel(pr, label);
-  const j = judge(review, files, mode);
+  const j = judge(review, files, mode, uncitablePaths(changed, files));
   for (const f of j.unverified) console.log(`Ignored unverified ${f.severity} finding at ${f.file}:${f.line}`);
   await gh.upsertComment(pr, marker, report(mode, review, j, source, headSha));
   if (j.blocking.length > 0) {

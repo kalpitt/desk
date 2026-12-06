@@ -17,7 +17,7 @@
 
 set -euo pipefail
 
-MODEL="${AUDIT_MODEL:-gemini-4-hydrogen}"   # check the exact slug with: agy models
+MODEL="${AUDIT_MODEL:-gemini-4-hydrogen-high}"   # agy's slug (agy models); the API model is gemini-4-hydrogen
 TIMEOUT="${AUDIT_TIMEOUT:-60m}"
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
@@ -139,9 +139,14 @@ if [[ -n "$POST" ]]; then
   } > "$BODY"
   gh pr comment "$PR" --body-file "$BODY"
   rm -f "$BODY"
-  RUN_ID="$(gh run list --workflow review.yml --commit "$HEAD_SHA" --status failure --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)"
-  if [[ -n "$RUN_ID" ]] && gh run rerun "$RUN_ID" --failed; then
-    echo "Posted the review and re-ran the failed review checks (run $RUN_ID)."
+  # Re-run only this review's own job, so the other review's job is not re-run before its agy comment exists.
+  RUN_ID="$(gh run list --workflow review.yml --commit "$HEAD_SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)"
+  JOB_ID=""
+  if [[ -n "$RUN_ID" ]]; then
+    JOB_ID="$(gh run view "$RUN_ID" --json jobs 2>/dev/null | jq -r --arg c "$CHECK" '.jobs[] | select(.name == $c) | .databaseId' | head -1 || true)"
+  fi
+  if [[ -n "$JOB_ID" ]] && gh run rerun --job "$JOB_ID"; then
+    echo "Posted the review and re-ran the \"${CHECK}\" check (run $RUN_ID, job $JOB_ID)."
   else
     echo "Posted the review, but could not re-run the \"${CHECK}\" check for $HEAD_SHA. Re-run it from the PR's Checks tab." >&2
   fi

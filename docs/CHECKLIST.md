@@ -88,13 +88,13 @@ Note: there is no bot account. Agents use your GitHub account, so GitHub cannot 
 ## Cloudflare
 
 - [ ] **10. Account.** Use the Cloudflare account that holds the kalpit.me zone.
-- [ ] **11. Create the Desk Worker** in the dashboard: Workers & Pages → Create → name it `desk`.
-- [ ] **12. Deploy token for agents.** My Profile → API Tokens → Create token → scope it to the **`desk` Worker only**, role **Editor** (can deploy, cannot delete). **No zone rights, no Workers Routes, no DNS.**
+- [x] **11. No need to create the Worker by hand.** The first `wrangler deploy` creates the `desk` Worker (corrected 6 Dec).
+- [x] **12. Deploy token** (done 6 Dec). Cloudflare API tokens cannot be limited to one Worker: the narrowest is **Account → Workers Scripts → Edit** on your account only (corrected 6 Dec). **No zone rights, no Workers Routes, no DNS.** So the token can change any Worker on the account; that is why it lives only in the `production` Environment, which waits for your Approve click.
   - Add it as `CLOUDFLARE_API_TOKEN` under Repo → Settings → Environments → `production` → **Environment secrets** (not repo secrets), so only the deploy job you approve can read it.
   - Add the account ID there too, as `CLOUDFLARE_ACCOUNT_ID`.
-- [ ] **13. Attach desk.kalpit.me.** Workers & Pages → desk → Settings → Domains & Routes → Add → Custom Domain → `desk.kalpit.me`. Cloudflare makes the DNS record and certificate. It fails if a `desk` CNAME already exists: delete that first. The agent token cannot do this, by design.
-  - After the first deploy, check the domain is still attached (not verified yet).
-- [ ] **14. Web Analytics.** Dashboard → Web Analytics → add desk.kalpit.me. Cookie-free. Copy the site token (32 characters, not a secret) into Repo → Settings → Secrets and variables → Actions → **Variables** tab → New repository variable `CF_BEACON_TOKEN`. Without it the site deploys with no counter.
+- [ ] **13. Attach desk.kalpit.me** (an agent does it after the first deploy, from your Mac session in your signed-in Chrome; the deploy token gets no zone rights). Workers & Pages → desk → Settings → Domains & Routes → Add → Custom Domain → `desk.kalpit.me`. Cloudflare makes the DNS record and certificate. Delete any existing `desk` CNAME first.
+  - Until then the live smoke test fails on the domain checks; that is expected for the very first deploy only.
+- [ ] **14. Web Analytics** (can wait until after launch, decided 6 Dec). Dashboard → Web Analytics → add desk.kalpit.me. Cookie-free. Copy the site token (32 characters, not a secret) into Repo → Settings → Secrets and variables → Actions → **Variables** tab → New repository variable `CF_BEACON_TOKEN`. Without it the site deploys with no counter.
 - **If a deploy breaks the site:** follow [ROLLBACK.md](ROLLBACK.md). Each deploy waits for your Approve click, then a live smoke test runs.
 
 ## kalpit.me

@@ -126,7 +126,7 @@ Then wait for Kalpit to say **"go"**.
 ### Phase 1: foundations and 3 example tools (after "go")
 - Foundations (ToolShell, workers, tests, checks, CI, deploy), including everything Kalpit approved on 2026-12-06 ([CHECKLIST.md](CHECKLIST.md) 16 and N1–N4):
   - Checks: no requests to other hosts (allow only the Cloudflare Web Analytics beacon); tool-specific text not over ~50% the same as another tool page (ToolShell and shared privacy text excluded, tuned after 10 pages); Lighthouse budgets; no `vale off` comments.
-  - Deploy job behind the `production` Environment; rollback steps for Kalpit; live smoke test after each deploy (200, CSP header, real 404, domain attached).
+  - Deploy job behind the `production` Environment; rollback steps for Kalpit; live smoke test after each deploy (200, CSP header, real 404, domain attached, kalpit.me/desk redirects to desk.kalpit.me).
   - Headers: CSP plus `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `frame-ancestors 'none'`, `Permissions-Policy` (camera only on the QR scanner).
   - Supply chain: actions pinned to full commit SHAs, `npm ci --ignore-scripts`, audit gate on high/critical CVEs, `/licenses` checked against the lockfile plus a manifest for WASM codecs and fonts.
   - Tests: Chromium, WebKit and Firefox; keyboard-only flows and `aria-live` messages; broken and hostile files (truncated, locked, 0 bytes, renamed, huge images, zip bombs, ReDoS strings); memory-capped runs; golden PDF files (CMYK, soft masks, JBIG2, श्री, ₹).

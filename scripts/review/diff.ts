@@ -107,7 +107,7 @@ const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
 const matches = (text: string | undefined, evidence: string) => {
   if (text === undefined) return false;
   // The prompt numbers lines ("+ 13: ", "- old 9: "); a model may copy that prefix into the evidence.
-  const ev = squash(evidence.replace(/^\s*[+-]?\s*(old\s+)?\d+:\s?/, ''));
+  const ev = squash(evidence.trimStart().replace(/^(?:[+-]\s*)?(?:old\s+)?\d+:\s?/, ''));
   const at = squash(text);
   if (ev.length === 0 || at.length === 0) return false;
   return at.includes(ev) || (ev.includes(at) && at.length >= 8);

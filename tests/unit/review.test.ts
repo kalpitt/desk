@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { numberDiff, parseDiff, verifyFinding } from '../../scripts/review/diff.ts';
 import { parseReview } from '../../scripts/review/findings.ts';
-import { describeApiError, judge, lockfileSummary, reviewRules } from '../../scripts/review/hydrogen.ts';
+import { describeApiError, judge, lockfileSummary, reviewRules, uncitablePaths } from '../../scripts/review/hydrogen.ts';
 import { mdCell } from '../../scripts/review/github.ts';
 import { lockfileNeedsOk, packageJsonNeedsOk, protectedFiles } from '../../scripts/review/protected.ts';
 
@@ -255,5 +255,26 @@ describe('smaller review prompt', () => {
     // Never cut the list: too many changes means the review counts as not run.
     const many = JSON.stringify({ packages: Object.fromEntries([['', {}], ...Array.from({ length: 301 }, (_, i) => [`node_modules/p${i}`, { version: '1.0.0' }])]) });
     expect(() => lockfileSummary(base, many)).toThrow(/more than one review can list/);
+  });
+});
+
+describe('changes with no line to cite', () => {
+  const MODE_ONLY = `diff --git a/scripts/audit.sh b/scripts/audit.sh
+old mode 100755
+new mode 100644
+`;
+  it('lets a blocking finding on a file mode change turn the check red', () => {
+    const files = parseDiff(MODE_ONLY + DIFF);
+    const changed = ['scripts/audit.sh', 'src/a.ts', 'gone.ts'];
+    const uncitable = uncitablePaths(changed, files);
+    expect([...uncitable]).toEqual(['scripts/audit.sh']);
+    const review = parseReview({
+      verdict: 'block',
+      summary: 's',
+      findings: [{ severity: 'P1', category: 'rule-violation', file: 'scripts/audit.sh', line: 1, evidence: 'old mode 100755', problem: 'p', fix: 'f' }],
+    })!;
+    expect(judge(review, files, 'guard').blocking).toEqual([]); // without the uncitable list it could never block
+    expect(judge(review, files, 'guard', uncitable).blocking).toHaveLength(1);
+    expect(judge(review, files, 'full', uncitable).blocking).toHaveLength(1);
   });
 });

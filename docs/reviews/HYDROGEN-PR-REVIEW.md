@@ -32,8 +32,8 @@ Spec for the CI review jobs "Hydrogen review" and "Protected files review": `.gi
 
 1. A local thread on Kalpit's Mac picks up PRs labelled `needs-agy-review` and runs `scripts/audit.sh --pr <number> --post` (for `needs-agy-guard-review`: add `--guard`).
 2. The script reviews the PR diff with Hydrogen through agy (prompt and schema read from `origin/develop`, never the checked-out branch), then posts a PR comment that starts with `<!-- desk-agy-review sha=<head commit> -->` (guard: `desk-agy-guard-review`) and holds the findings as a JSON block.
-3. It re-runs the failed review jobs for that commit (`gh run rerun --failed`).
-4. On the re-run the API usually still fails, so the job reads the agy comment. It accepts the comment only if it was posted by `kalpitt` (the Mac thread's account), names **this exact head commit**, and matches the schema. Every finding is checked against the diff exactly like an API review: P0/P1 with evidence on a real added line blocks.
+3. It re-runs only that review's own job for the commit (`gh run rerun --job`), so the other review's job is not re-run before its own agy comment exists. agy's model slug is `gemini-4-hydrogen-high` (the API's is `gemini-4-hydrogen`).
+4. On the re-run the API usually still fails, so the job reads the agy comment. It accepts the comment only if it was posted by `kalpitt` (the Mac thread's account), names **this exact head commit**, and matches the schema. Every finding is checked against the diff exactly like an API review: P0/P1 with evidence on a real changed line blocks. A P0/P1 about a changed file that has no line to cite (a file mode change, a binary file) blocks too, so agy can block such a change.
 5. Any new push changes the head commit, so the old agy review no longer counts and the PR needs a fresh review.
 
 Why this design: the check keeps one name and one meaning (this commit was reviewed and is clean), it needs no extra secret, and nothing can turn it green without a review of the exact code. Limit: agents use Kalpit's account, so an agent could post such a comment. AGENTS.md forbids it; this catches mistakes, not a determined agent.
