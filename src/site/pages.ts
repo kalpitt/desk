@@ -30,7 +30,7 @@ export function homeBody(tools: readonly ToolDefinition[]): Safe {
   const groups = grouped(tools);
   return html`<div class="home-hero">
 <h1>Everyday tools that run in your browser</h1>
-<p class="lead">${copy.promise} Free, no sign-up, no cookies.</p>
+<p class="lead">${copy.promise} Free to use, and you don't need an account.</p>
 ${
   tools.length > 0
     ? html`<div class="dropzone home-drop" data-home-drop>
@@ -86,15 +86,15 @@ export function privacyBody(): Safe {
 <p class="lead">${copy.promise}</p>
 <section class="about">
 <h2>Your files and text</h2>
-<p>Every tool on Desk runs inside your browser, on your own device. Files and text you open here are never uploaded, stored or sent anywhere. When you close the tab, they are gone.</p>
+<p>Every tool on Desk runs inside your browser, on your own device. Files and text you open here stay on that device. When you close the tab, they are gone.</p>
 <h2>Cookies and tracking</h2>
-<p>Desk sets no cookies and uses no trackers or advertising. It does not use local storage for your files.</p>
-<h2>The one counter</h2>
-<p>Desk counts page views with Cloudflare Web Analytics, which sets no cookies and does not follow you across sites. It sees which page was opened, not what you did with your files.</p>
-<h2>What the browser fetches</h2>
-<p>Every script, font and library comes from desk.kalpit.me itself. The site's security settings (its Content Security Policy) block requests to any other server, apart from that one counter.</p>
+<p>Desk doesn't set cookies, show adverts or use trackers. It doesn't keep your files in browser storage either.</p>
+<h2>The page counter</h2>
+<p>Desk uses Cloudflare Web Analytics to count how often each page is opened. It doesn't set cookies or follow you to other sites, and it can't see your files.</p>
+<h2>Scripts and fonts</h2>
+<p>Every script, font and library loads from desk.kalpit.me itself. The site's security policy tells your browser to refuse requests to any other server, apart from that counter.</p>
 <h2>Check it yourself</h2>
-<p>The code is public on <a href="${REPO_URL}">GitHub</a>. You can also open your browser's developer tools, choose the Network tab, and watch: no file you use leaves the page.</p>
+<p>The code is public on <a href="${REPO_URL}">GitHub</a>. To watch it work, open your browser's developer tools and look at the Network tab while you use a tool.</p>
 </section>`;
 }
 

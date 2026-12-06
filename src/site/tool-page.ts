@@ -67,8 +67,8 @@ function limitItems(t: ToolDefinition): Safe {
 <li>Each run stops after ${Math.round(t.timeoutMs / 1000)} seconds, so a slow job cannot freeze your browser.</li>`;
   }
   const i = t.input;
-  return html`<li>File types: ${i.accepts.map((k) => KIND_LABEL[k]).join(', ')}. Files are checked by their contents, not their names.</li>
-<li>Up to ${formatBytes(i.maxFileBytes)} per file${i.multiple ? html`, ${formatNumber(i.maxFiles)} files and ${formatBytes(i.maxTotalBytes)} in total` : ''}.</li>
+  return html`<li>File types: ${i.accepts.map((k) => KIND_LABEL[k]).join(', ')}. Desk reads the first bytes of each file to check its type, so a renamed file is caught.</li>
+<li>Each file can be up to ${formatBytes(i.maxFileBytes)}.${i.multiple ? html` You can add ${formatNumber(i.maxFiles)} files, up to ${formatBytes(i.maxTotalBytes)} together.` : ''}</li>
 <li>Each run stops after ${Math.round(t.timeoutMs / 1000)} seconds, so a slow job cannot freeze your browser.</li>`;
 }
 
@@ -103,21 +103,29 @@ ${t.options.length > 0 ? html`<fieldset class="options" data-options><legend>Opt
 <p class="error" role="alert" data-error></p>
 </section>
 
-<section class="about">
+<div class="about">
+<section data-tool-text>
 <h2>How to use ${t.name}</h2>
 <ol>${t.howTo.map((s) => html`<li>${s}</li>`)}</ol>
 <h2>What happens to your file</h2>
 <ul>${t.whatHappens.map((s) => html`<li>${s}</li>`)}</ul>
+</section>
+<section data-shared-text>
 <h2>Limits</h2>
 <ul>${limitItems(t)}</ul>
 <h2>Privacy</h2>
-<p>${copy.promise} ${t.name} runs in your browser, on this device. Nothing is uploaded, and there are no cookies. ${t.privacyNote}</p>
+<p>${copy.promise} ${t.name} runs in your browser, on this device, and Desk doesn't set cookies. <span data-tool-text>${t.privacyNote}</span></p>
+</section>
+<section data-tool-text>
 <h2>Questions</h2>
 ${t.questions.map((q) => html`<h3>${q.q}</h3>
 <p>${q.a}</p>
-`)}${related.length > 0 ? html`<h2>Related tools</h2>
-<ul class="related">${related.map((r) => html`<li><a href="/${r.slug}">${r.name}</a></li>`)}</ul>` : ''}
-</section>`;
+`)}</section>
+${related.length > 0 ? html`<section>
+<h2>Related tools</h2>
+<ul class="related">${related.map((r) => html`<li><a href="/${r.slug}">${r.name}</a></li>`)}</ul>
+</section>` : ''}
+</div>`;
 }
 
 export function toolBreadcrumbLd(t: ToolDefinition): unknown {

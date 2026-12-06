@@ -23,7 +23,7 @@ export function listKinds(kinds: readonly FileKind[]): string {
 export const copy = {
   siteName: 'Desk',
   promise: 'Your files never leave your device.',
-  runsHere: 'Runs on this device. Nothing is uploaded.',
+  runsHere: 'Runs on this device. Your files stay here.',
   homeLine: 'Drop a file on the desk.',
   footerLine: 'Built by Kalpit at his desk in Bengaluru',
   homeMatch: (kind: FileKind) => `Tools that can open this ${KIND_LABEL[kind]} file are shown below.`,
@@ -32,14 +32,10 @@ export const copy = {
   chooseFiles: (input: FileInput) => (input.multiple ? 'Choose files' : 'Choose a file'),
   dropHint: (input: FileInput) =>
     `${input.multiple ? 'or drop them here' : 'or drop it here'}. ${listKinds(input.accepts)} only.`,
-  fileLimits: (input: FileInput) => {
-    const parts = [`up to ${formatBytes(input.maxFileBytes)} per file`];
-    if (input.multiple) {
-      parts.unshift(`up to ${formatNumber(input.maxFiles)} files`);
-      parts.push(`${formatBytes(input.maxTotalBytes)} in total`);
-    }
-    return `Limits on this tool: ${parts.join(', ')}.`;
-  },
+  fileLimits: (input: FileInput) =>
+    input.multiple
+      ? `Limits on this tool: ${formatNumber(input.maxFiles)} files at most, each up to ${formatBytes(input.maxFileBytes)} and ${formatBytes(input.maxTotalBytes)} together.`
+      : `Limit on this tool: ${formatBytes(input.maxFileBytes)} per file.`,
   textLimits: (input: TextInput) => `Limit on this tool: ${formatNumber(input.maxChars)} characters.`,
   remove: (name: string) => `Remove ${name}`,
   selected: (n: number) => (n === 1 ? '1 file chosen.' : `${formatNumber(n)} files chosen.`),

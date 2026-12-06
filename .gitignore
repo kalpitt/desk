@@ -6,3 +6,5 @@ test-results/
 playwright-report/
 lhci/
 *.tmp.*
+.vale/bin/
+.vale/styles/ai-tells/

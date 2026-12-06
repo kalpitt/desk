@@ -1,0 +1,16 @@
+(?i)desk
+(?i)kalpit
+Bengaluru
+(?i)bricolage
+(?i)grotesque
+(?i)plex
+(?i)licences?
+Cloudflare
+GitHub
+WebP
+JPG
+PNG
+PDFs?
+SVG
+ZIP
+(?i)fontsource

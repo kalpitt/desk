@@ -1,6 +1,6 @@
 # Per-PR review: Gemini 4 Hydrogen
 
-Spec for the CI review job. The job itself is built in Phase 1 (CI changes wait for Kalpit).
+Spec for the CI review job: `.github/workflows/review.yml`, code in `scripts/review/hydrogen.ts`.
 
 ## How it runs
 
@@ -18,13 +18,27 @@ Spec for the CI review job. The job itself is built in Phase 1 (CI changes wait 
 
 ## When it cannot run
 
-- If the API fails, times out or the free quota is used up, the check **fails with "review not run"**. The PR waits. It never merges unreviewed.
-- The job adds the label `needs-agy-review`. A local thread on Kalpit's Mac picks up labelled PRs and reviews them with `scripts/audit.sh --pr <number>` (same prompt rules, same schema). The thread posts the result on the PR. Phase 1 decides how that result clears the check.
+- If there is no key (fork PRs never get one), the API fails or times out, or the free quota is used up (HTTP 429), the job looks for an **agy review of this exact head commit** (below). If there is none, the check **fails with "review not run"**, the job adds the label `needs-agy-review` and posts a comment. The PR waits. It never merges unreviewed.
+- The error body from the API is never printed, because it can echo the request.
 
-## Left for Phase 1 to design
+## How an agy review clears the check (designed in Phase 1)
 
-- How a finished agy review clears the failed required check. Options: a scheduled re-run of the Hydrogen job once the free quota resets, or the Mac thread posting a commit status under the check's name. Either way the PR never merges unreviewed.
-- How Kalpit clears a P1 raised only because a PR touches `.github/**`, `_headers`, `wrangler.jsonc`, `package.json` or `AGENTS.md` (he cannot approve PRs opened under his own account).
+1. A local thread on Kalpit's Mac picks up PRs labelled `needs-agy-review` and runs `scripts/audit.sh --pr <number> --post`.
+2. The script reviews the PR diff with Hydrogen through agy (same prompt rules, same schema), then posts a PR comment that starts with `<!-- desk-agy-review sha=<head commit> -->` and holds the findings as a JSON block.
+3. It re-runs the failed "Hydrogen review" job for that commit (`gh run rerun --failed`).
+4. On the re-run the API usually still fails, so the job reads the agy comment. It accepts the comment only if it was posted by `kalpitt` (the Mac thread's account), names **this exact head commit**, and matches the schema. Every finding is checked against the diff exactly like an API review: P0/P1 with evidence on a real added line blocks.
+5. Any new push changes the head commit, so the old agy review no longer counts and the PR needs a fresh review.
+
+Why this design: the check keeps one name and one meaning (this commit was reviewed and is clean), it needs no extra secret, and nothing can turn it green without a review of the exact code. Limit: agents use Kalpit's account, so an agent could post such a comment. AGENTS.md forbids it; this catches mistakes, not a determined agent.
+
+## How Kalpit lets through a PR that touches protected files (designed in Phase 1)
+
+- A separate required check, **"Kalpit OK for protected files"** (`.github/workflows/kalpit-ok.yml`), lists the files the PR changes. The protected list is in `scripts/review/protected.ts`: `.github/**`, `_headers`, `wrangler.jsonc`, `package.json`, `package-lock.json`, `AGENTS.md`, plus the checks and review code themselves (`scripts/checks/**`, `scripts/review/**`, `scripts/audit.sh`, Vale and test runner config, the review schema and prompt, `.claude/**`), so a PR cannot weaken the checks that judge it.
+- If none are touched, the check passes at once.
+- If any are touched, it stays red until **Kalpit adds the label `kalpit-ok`** to the PR. Adding the label re-runs the check.
+- Every new push removes the label, so the OK always covers exactly the commits Kalpit looked at.
+- Kalpit does not need to read code: the PR description says in plain words what the protected change does and why, and the Hydrogen and Claude reviews cover the code.
+- Agents must never add `kalpit-ok`. `.claude/settings.json` denies the commands for it. Same limit as above: GitHub cannot tell an agent from Kalpit.
 
 ## Severity scale
 
