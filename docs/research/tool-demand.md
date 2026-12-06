@@ -68,6 +68,8 @@ What this says: PDF sites are 10–100x bigger than text or developer sites. Ind
 
 ## The proposed 50
 
+**Decided list:** [LAUNCH-50.md](../LAUNCH-50.md) (6 Dec 2026). This report is the research it started from.
+
 Confidence: **High** = direct volume or usage data above. **Medium** = related keyword data or on every competitor. **Low** = competitor menus only.
 
 ### PDF (14)
