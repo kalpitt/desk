@@ -13,7 +13,7 @@
 //   needs-agy-guard-review), the PR waits.
 // - Disputes (docs/reviews/DISPUTES.md): a re-run of the same commit keeps the blocking findings this check
 //   recorded in its own comment, sends disputed ones back to the reviewer, and clears one only if the
-//   reviewer withdraws it (normal review, files that are not protected) or Neon settled it (then Kalpit merges).
+//   reviewer withdraws it (normal review, files that are not protected) or Neon settled it (then the check stays red and Kalpit decides).
 import { execFileSync } from 'node:child_process';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -391,7 +391,7 @@ const BOT_LOGIN = 'github-actions[bot]';
 
 /**
  * What this check recorded for one commit, hidden in its own PR comment: the findings still blocking, and
- * whether Neon settled one (then Kalpit merges, for every later run of this commit too). Anyone with write
+ * whether Neon settled one (then the check stays red for Kalpit, on every later run of this commit too). Anyone with write
  * access can edit a bot's comment, so the record is signed with an HMAC keyed by a secret only the CI job has
  * (GEMINI_API_KEY). A record that is missing, edited or unsigned counts as no record.
  */
@@ -518,7 +518,9 @@ function report(
     j.blocking.length > 0
       ? `**Blocked**: ${j.blocking.length} P0/P1 finding(s) with evidence.`
       : settled.length > 0
-        ? `**Pass**: every P0/P1 finding was disputed and settled (${settled.length}, see below).`
+        ? needsKalpit
+          ? `**Waiting for Kalpit**: every P0/P1 finding was disputed and settled (${settled.length}, see below), at least one by Neon.`
+          : `**Pass**: every P0/P1 finding was disputed and settled (${settled.length}, see below).`
         : '**Pass**: no P0/P1 finding with evidence.';
   const settledRows = settled.map(
     ({ finding: f, by, reason }) => `- \`${mdCell(f.file, 120)}:${f.line}\` ${f.severity}: ${by === 'neon' ? 'settled by Neon' : 'withdrawn by the reviewer after a dispute'}. ${mdCell(reason, 400)}`,
@@ -541,7 +543,7 @@ function report(
     '',
     settledRows.length > 0 ? ['Settled disputes (docs/reviews/DISPUTES.md):', ...settledRows].join('\n') : '',
     heldRows.length > 0 ? ['Disputes the reviewer did not accept:', ...heldRows].join('\n') : '',
-    needsKalpit ? `${NEEDS_KALPIT_MARKER}\nA dispute on this commit was settled by Neon, so Kalpit merges this PR himself (the merge script refuses it).` : '',
+    needsKalpit ? `${NEEDS_KALPIT_MARKER}\nA dispute on this commit was settled by Neon. This check stays red, because it cannot prove the verdict came from Kalpit: Kalpit decides how this PR merges.` : '',
     j.unverified.length > 0 ? `${j.unverified.length} finding(s) were ignored because their file, line or evidence did not match a line this PR ${mode === 'guard' ? 'adds or removes' : 'adds'}.` : '',
     `Reviewed commit \`${headSha.slice(0, 7)}\`. P2 and P3 findings do not block. A re-run of this commit keeps every blocking finding above unless the reviewer withdraws it after a dispute.`,
     encodeRecord({ blocking: j.blocking, needsKalpit }, headSha, process.env.GEMINI_API_KEY, mode),
@@ -628,7 +630,7 @@ async function main() {
         `The review could not run because ${api.ok ? 'of an unknown problem' : api.reason}. **This PR waits. It never merges unreviewed.**`,
         '',
         `It is labelled \`${label}\`. A local thread on Kalpit's Mac reviews it with \`scripts/audit.sh --pr ${pr} --post${MODES[mode].auditFlag}\`, which posts the result for commit \`${headSha.slice(0, 7)}\` and re-runs this check.`,
-        record.needsKalpit ? `${NEEDS_KALPIT_MARKER}\nA dispute on this commit was settled by Neon, so Kalpit merges this PR himself.` : '',
+        record.needsKalpit ? `${NEEDS_KALPIT_MARKER}\nA dispute on this commit was settled by Neon: this check stays red and Kalpit decides how this PR merges.` : '',
         // Keep the record: a run that could not review must not forget what an earlier run of this commit found.
         encodeRecord(record, headSha, process.env.GEMINI_API_KEY, mode),
         '',
@@ -648,10 +650,16 @@ async function main() {
   const needsKalpit = record.needsKalpit || settled.some((x) => x.needsKalpit);
   // The merge script reads this annotation from the check run, which only GitHub Actions can write. The marker
   // in the PR comment is for people: anyone with write access can edit a comment.
-  if (needsKalpit) console.log('::notice title=desk-needs-kalpit-merge::A review dispute on this commit was settled by Neon, so Kalpit merges this PR himself.');
+  if (needsKalpit) console.log('::notice title=desk-needs-kalpit-merge::A review dispute on this commit was settled by Neon: Kalpit decides how this PR merges.');
   await gh.upsertComment(pr, marker, report(mode, review, j, source, headSha, settled, held, needsKalpit));
   if (j.blocking.length > 0) {
     for (const f of j.blocking) console.error(`::error file=${f.file},line=${f.line}::${f.severity} ${f.problem.replace(/[\r\n]+/g, ' ')}`);
+    process.exit(1);
+  }
+  if (needsKalpit) {
+    // The check cannot prove that "neon" came from Kalpit (the agents share his account), so a Neon-settled
+    // dispute never turns a required check green. The PR waits for Kalpit (docs/reviews/DISPUTES.md).
+    console.error(`::error::${title}: a dispute on this commit was settled by Neon. The check stays red: Kalpit decides how this PR merges.`);
     process.exit(1);
   }
   console.log(`${title} passed.`);

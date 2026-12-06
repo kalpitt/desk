@@ -89,7 +89,7 @@ $DIFF"
   # prompt, so agy can withdraw a finding it agrees is wrong. The check re-matches everything; the normal
   # review only (the protected files review is settled by Neon).
   if [[ -z "$GUARD" ]]; then
-    COMMENTS="$(gh api "repos/{owner}/{repo}/issues/$PR/comments?per_page=100")"
+    COMMENTS="$(gh api --paginate "repos/{owner}/{repo}/issues/$PR/comments?per_page=100" | jq -s 'add // []')"
     EARLIER="$(jq -r --arg sha "$HEAD_SHA" '
       [.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- desk-hydrogen-review -->")))
            | .body | capture("<!-- desk-record sha=" + $sha + " b64=(?<b>[A-Za-z0-9+/=]*) mac=").b] | first // empty' <<<"$COMMENTS" \
@@ -97,8 +97,8 @@ $DIFF"
     DISPUTES="$(jq --arg sha "$HEAD_SHA" --arg author "${AGY_REVIEW_AUTHOR:-kalpitt}" '
       [.[] | select(.user.login == ($author | ascii_downcase)) | .body | ltrimstr("\ufeff")
            | select(startswith("<!-- desk-dispute sha=" + $sha + " -->"))
-           | (capture("```json\r?\n(?<j>[\\s\\S]*?)\r?\n```").j | fromjson? | .disputes // [])[]
-           | select(.decided_by == null)]' <<<"$COMMENTS")"
+           | (capture("```json\r?\n(?<j>[\\s\\S]*?)\r?\n```").j | fromjson? | objects | .disputes | arrays)[]
+           | objects | select(.decided_by == null)]' <<<"$COMMENTS")"
     if [[ -n "$EARLIER" && "$DISPUTES" != "[]" ]]; then
       PROMPT="$PROMPT
 
