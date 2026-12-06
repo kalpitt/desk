@@ -9,7 +9,8 @@
 // - Reviewed, no verified P0/P1 finding: green.
 // - Reviewed, at least one P0/P1 finding that points at a real added line with matching evidence: red.
 // - Not reviewed (no key, API error, free quota used up): falls back to an agy review that a local thread on
-//   Kalpit's Mac posted for this exact head commit. Without one: red, label needs-agy-review, the PR waits.
+//   Kalpit's Mac posted for this exact head commit. Without one: red, label needs-agy-review (guard mode:
+//   needs-agy-guard-review), the PR waits.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -223,10 +224,13 @@ async function main() {
   const pr = Number(env('PR_NUMBER'));
   const baseSha = env('BASE_SHA');
   const headSha = env('HEAD_SHA');
-  const diff = git('diff', '--unified=5', '--no-color', `${baseSha}...${headSha}`);
+  // --text/--no-ext-diff/--no-textconv: a .gitattributes file cannot hide a change as "binary".
+  // --no-renames: a moved file shows its removed and added lines, so findings can cite them.
+  const DIFF_FLAGS = ['--text', '--no-ext-diff', '--no-textconv', '--no-renames'];
+  const diff = git('diff', ...DIFF_FLAGS, '--unified=5', '--no-color', `${baseSha}...${headSha}`);
   const files = parseDiff(diff);
   // Decide on every changed path (deletions, renames and binary files too), never only on added lines.
-  const changed = git('diff', '--name-only', '--no-renames', `${baseSha}...${headSha}`).split('\n').filter(Boolean);
+  const changed = git('diff', ...DIFF_FLAGS, '--name-only', `${baseSha}...${headSha}`).split('\n').filter(Boolean);
   if (changed.length === 0) {
     console.log('This PR changes no files. Nothing to review.');
     return;
@@ -240,12 +244,22 @@ async function main() {
     console.log(`Protected files changed:\n  ${touched.join('\n  ')}`);
   }
 
+  // A protected change with no line a finding could cite (a mode change, a binary file) cannot be judged
+  // by this review: it counts as not run, so it waits for agy instead of passing unseen.
+  const uncitable = touched.filter((t) => {
+    const f = files.get(t);
+    return !f || (f.added.size === 0 && f.removed.size === 0);
+  });
   let api: ApiResult;
-  try {
-    api = await callHydrogen(buildPrompt(mode, diff, files, baseSha, headSha, touched));
-  } catch (e) {
-    if (!(e instanceof TooBig)) throw e;
-    api = { ok: false, reason: `${e.message}. Split the PR, or review it with agy` };
+  if (uncitable.length > 0) {
+    api = { ok: false, reason: `these protected changes have no lines to review: ${uncitable.join(', ')}` };
+  } else {
+    try {
+      api = await callHydrogen(buildPrompt(mode, diff, files, baseSha, headSha, touched));
+    } catch (e) {
+      if (!(e instanceof TooBig)) throw e;
+      api = { ok: false, reason: `${e.message}. Split the PR, or review it with agy` };
+    }
   }
   let review: Review | null = api.ok ? api.review : null;
   let source = 'Gemini 4 Hydrogen, free API';

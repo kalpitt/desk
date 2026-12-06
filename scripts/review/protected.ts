@@ -17,6 +17,7 @@ export const PROTECTED: readonly RegExp[] = [
   /^docs\/reviews\/(findings-schema\.json|AUDIT-PROMPT\.md|GUARD-PROMPT\.md)$/,
   /^scripts\/merge-into-develop\.sh$/,
   /^\.claude\//,
+  /(^|\/)\.gitattributes$/, // could make git show a change as "binary", hiding it from the reviews
   // Tests that guard the headers, the privacy copy, the gate and the checks.
   /^tests\/e2e\/headers\.spec\.ts$/,
   /^tests\/unit\/(copy|review|checks|no-ignores)\.test\.ts$/,

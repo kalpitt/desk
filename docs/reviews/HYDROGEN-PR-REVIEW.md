@@ -18,14 +18,14 @@ Spec for the CI review jobs "Hydrogen review" and "Protected files review": `.gi
 
 ## When it cannot run
 
-- If there is no key (fork PRs never get one), the API fails or times out, or the free quota is used up (HTTP 429), the job looks for an **agy review of this exact head commit** (below). If there is none, the check **fails with "review not run"**, the job adds the label `needs-agy-review` and posts a comment. The PR waits. It never merges unreviewed.
+- If there is no key (fork PRs never get one), the API fails or times out, or the free quota is used up (HTTP 429), the job looks for an **agy review of this exact head commit** (below). If there is none, the check **fails with "review not run"**, the job adds the label `needs-agy-review` (protected files review: `needs-agy-guard-review`) and posts a comment. The PR waits. It never merges unreviewed.
 - The error body from the API is never printed, because it can echo the request.
 
 ## How an agy review clears the check (designed in Phase 1)
 
-1. A local thread on Kalpit's Mac picks up PRs labelled `needs-agy-review` and runs `scripts/audit.sh --pr <number> --post`.
-2. The script reviews the PR diff with Hydrogen through agy (same prompt rules, same schema), then posts a PR comment that starts with `<!-- desk-agy-review sha=<head commit> -->` and holds the findings as a JSON block.
-3. It re-runs the failed "Hydrogen review" job for that commit (`gh run rerun --failed`).
+1. A local thread on Kalpit's Mac picks up PRs labelled `needs-agy-review` and runs `scripts/audit.sh --pr <number> --post` (for `needs-agy-guard-review`: add `--guard`).
+2. The script reviews the PR diff with Hydrogen through agy (prompt and schema read from `origin/develop`, never the checked-out branch), then posts a PR comment that starts with `<!-- desk-agy-review sha=<head commit> -->` (guard: `desk-agy-guard-review`) and holds the findings as a JSON block.
+3. It re-runs the failed review jobs for that commit (`gh run rerun --failed`).
 4. On the re-run the API usually still fails, so the job reads the agy comment. It accepts the comment only if it was posted by `kalpitt` (the Mac thread's account), names **this exact head commit**, and matches the schema. Every finding is checked against the diff exactly like an API review: P0/P1 with evidence on a real added line blocks.
 5. Any new push changes the head commit, so the old agy review no longer counts and the PR needs a fresh review.
 
@@ -40,7 +40,8 @@ Kalpit is the product owner, not a code reviewer, so he is not a step in any sin
 - If none are touched, the check passes at once.
 - If any are touched, a separate Hydrogen call with [GUARD-PROMPT.md](GUARD-PROMPT.md) answers only: does this weaken a check, a secret or deploy permission, or the privacy promise? It sees the diff, the whole files after the PR and the protected files before it. Findings may cite **removed** lines (old line number), because taking a check out is the main risk. Blocks on a verified P0/P1.
 - No key, API failure or quota out: the PR is labelled `needs-agy-guard-review` and waits for `scripts/audit.sh --pr <n> --post --guard` on Kalpit's Mac (comment marker `<!-- desk-agy-guard-review sha=<head> -->`). Never merges unreviewed.
-- When both reviews and all checks pass, the agent merges with `scripts/merge-into-develop.sh`. It refuses anything whose base is not `develop`, and merges only the exact head commit the checks ran on.
+- When both reviews and all checks pass, the agent merges with `scripts/merge-into-develop.sh`. It refuses anything whose base is not `develop`, requires the Claude subagent verdict comment for the head commit, and merges only the exact head commit the checks ran on.
+- **PRs that change `.github/workflows/**`** are the exception: GitHub runs a PR's own workflow files, so such a PR could rewrite the checks that judge it. The merge script refuses them and Kalpit merges them himself after reading the plain summary. These are rare (CI changes only).
 - If the review says a change weakens something, the agent drops the change or asks Kalpit. Only Kalpit can accept a weaker check.
 - The hard gate before anything goes live stays the checkpoint: deep audit plus Kalpit's merge of `develop` → `main`, then his deploy approval.
 
@@ -49,8 +50,10 @@ Kalpit is the product owner, not a code reviewer, so he is not a step in any sin
 - Both review jobs run their scripts, prompts, schema and `AGENTS.md` **from the base branch** wherever those exist there, so a PR cannot weaken a review by editing `scripts/review/**` or the prompts.
 - Findings are checked against a diff parsed by hunk line counts, with Unicode paths unquoted. Deleted, renamed and binary files still count as changes, so a deletion-only PR is reviewed too. Renames are listed under both paths, so moving a protected file counts.
 - If the diff or the changed files are too big for one review, the review counts as **not run** (the PR waits for agy or a split). It never passes on part of a PR.
-- **Limit:** GitHub runs `pull_request` workflows from the PR's own copy of `.github/workflows/`. A PR that edits `review.yml` itself could change what those checks do. Such a PR changes a protected file, and the reviews that judge it still run the base branch's code, but a PR that rewrites the workflow could skip them. Backstops: the Claude subagent review, the checkpoint deep audit (which reads every workflow), and Kalpit's checkpoint merge. A stronger fix is a guard job on `pull_request_target` (it would only read the file list, never run PR code; the workflow comes from `main`). Decision for Kalpit at the Phase 1 checkpoint, since AGENTS.md says "never `pull_request_target`".
-- The first PR that adds guard mode is reviewed by the base branch's older script, which does not know guard mode yet, so its "Protected files review" is a second full review.
+- **Limit:** GitHub runs `pull_request` workflows from the PR's own copy of `.github/workflows/`, so a PR that edits a workflow could change what the checks do. That is why the merge script never merges a PR that changes `.github/workflows/**`: Kalpit merges those. Required checks must also come from GitHub Actions (`app.slug`), so another app cannot post a look-alike check. A stronger fix is a guard job on `pull_request_target` (it would only read the file list, never run PR code; the workflow comes from `main`). Decision for Kalpit at the Phase 1 checkpoint, since AGENTS.md says "never `pull_request_target`".
+- The first PR that adds guard mode (PR 14) is reviewed by the base branch's older script, which does not know guard mode yet, so its "Protected files review" is a second full review. It also changes workflows, so Kalpit merges it himself.
+- `git diff` runs with `--text --no-ext-diff --no-textconv --no-renames`, and `.gitattributes` is protected, so a change cannot be hidden as "binary" or as a bare rename. A protected change with no line to cite (for example a file mode change) counts as not run and waits for agy.
+- The merge script runs only if it matches the copy on `origin/develop`, so a branch cannot loosen it. The verdict comment counts only from the agents' account, because the repo is public.
 
 ## Severity scale
 

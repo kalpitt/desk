@@ -71,7 +71,9 @@ Neon disagreed with our recommendation on 1, 4, 5, 7, 8 and 16. Its answer and o
   - `Protect develop` only: `Hydrogen review`, `Protected files review`.
   - `Protect Main` only: `Comes from develop`.
   - The Claude review is a subagent review in each PR thread, not a CI check (decided 6 Dec).
+  - If `Kalpit OK for protected files` is already in `Protect develop`, remove it when you add `Protected files review` (that label check is gone from PR 14 on).
 - **Nothing to do per PR** (decided 2026-12-06). Agents merge into `develop` themselves once checks and AI reviews pass; PRs that touch checks, deploy, headers, the privacy promise or AGENTS.md get a second AI review instead of a label from you. You approve checkpoints (`develop` → `main`) and deploys.
+  - One exception: a PR that changes `.github/workflows/**` (rare, CI changes only). The merge script refuses it, because such a PR could rewrite its own checks. The thread asks you to merge it (Squash) after reading its plain summary.
 
 Note: there is no bot account. Agents use your GitHub account, so GitHub cannot tell their actions from yours. Nothing on GitHub stops an agent from merging into `main`. What stops it is the rule in AGENTS.md, the deny list in `.claude/settings.json`, and the required checks.
 
@@ -80,7 +82,7 @@ Note: there is no bot account. Agents use your GitHub account, so GitHub cannot 
 - [ ] **8. Install agy (Antigravity CLI)** and sign in once by running `agy` in Terminal. Headless runs reuse that sign-in.
   - Run `agy models` and tell a thread the exact slug for Gemini 4 Hydrogen. `scripts/audit.sh` assumes `gemini-4-hydrogen`.
   - Check `jq` is installed (`jq --version`). It comes with macOS 15 and later.
-- [ ] **9. Set up a local thread** with your `kalpitt/desk` clone, so Claude can run `scripts/audit.sh` at each checkpoint and for PRs labelled `needs-agy-review`. The first run is a live test of the script.
+- [ ] **9. Set up a local thread** with your `kalpitt/desk` clone, so Claude can run `scripts/audit.sh` at each checkpoint and for PRs labelled `needs-agy-review` or `needs-agy-guard-review`. The first run is a live test of the script.
 - Terms note: Antigravity's terms (updated about 30 Nov 2026) allow running the unmodified agy in headless mode and "calling it as a tool or subagent from another harness". The audit uses your Antigravity quota.
 
 ## Cloudflare

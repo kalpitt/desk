@@ -49,6 +49,7 @@ jobs:
         run: |
           for path in scripts/review docs/reviews/findings-schema.json docs/reviews/AUDIT-PROMPT.md docs/reviews/GUARD-PROMPT.md AGENTS.md; do
             if git cat-file -e "$BASE_SHA:$path" 2>/dev/null; then
+              rm -rf -- "$path"   # drop files the PR added there, then take the base copy
               git checkout "$BASE_SHA" -- "$path"
             else
               echo "The base branch has no $path yet: using this PR's copy."

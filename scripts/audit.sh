@@ -31,6 +31,10 @@ GUARD=""
 TAG="desk-agy-review"
 CHECK="Hydrogen review"
 
+if [[ $# -gt 0 && "${1:-}" != "--pr" ]]; then
+  echo "Unknown option: $1 (options after --pr <number> only: --post, --guard)" >&2
+  exit 1
+fi
 if [[ "${1:-}" == "--pr" ]]; then
   PR="${2:?usage: scripts/audit.sh --pr <number> [--post] [--guard]}"
   [[ "$PR" =~ ^[0-9]+$ ]] || { echo "PR must be a number" >&2; exit 1; }
@@ -51,7 +55,13 @@ fi
 for cmd in agy jq git; do
   command -v "$cmd" >/dev/null || { echo "Missing: $cmd" >&2; exit 1; }
 done
-[[ -f "$PROMPT_FILE" && -f "$SCHEMA_FILE" ]] || { echo "Missing $PROMPT_FILE or $SCHEMA_FILE" >&2; exit 1; }
+# The prompt and schema come from origin/develop, never from the checked-out branch, so a PR under review
+# cannot judge itself with its own prompt.
+git fetch -q origin develop || { echo "Could not fetch origin/develop" >&2; exit 1; }
+PROMPT_SRC="$(git show "origin/develop:$PROMPT_FILE" 2>/dev/null)" || { echo "origin/develop has no $PROMPT_FILE" >&2; exit 1; }
+SCHEMA_TMP="$(mktemp)"
+git show "origin/develop:$SCHEMA_FILE" > "$SCHEMA_TMP" 2>/dev/null || { echo "origin/develop has no $SCHEMA_FILE" >&2; exit 1; }
+SCHEMA_FILE="$SCHEMA_TMP"
 
 if [[ -n "$(git status --porcelain)" ]]; then
   echo "Working tree has uncommitted changes. Commit or stash them first, so the audit matches a real commit." >&2
@@ -61,7 +71,7 @@ fi
 COMMIT="$(git rev-parse --short HEAD)"
 
 # The prompt is everything after the first '---' line of AUDIT-PROMPT.md.
-PROMPT="$(awk 'f{print} /^---$/{f=1}' "$PROMPT_FILE")"
+PROMPT="$(awk 'f{print} /^---$/{f=1}' <<<"$PROMPT_SRC")"
 [[ -n "$PROMPT" ]] || { echo "Prompt is empty: check the '---' line in $PROMPT_FILE" >&2; exit 1; }
 
 if [[ -n "$PR" ]]; then
@@ -82,7 +92,7 @@ else
 fi
 
 RAW="$(mktemp)"
-trap 'rm -f "$RAW"' EXIT
+trap 'rm -f "$RAW" "$SCHEMA_TMP"' EXIT
 
 # Headless, read-only. No --dangerously-skip-permissions: tool requests that need approval are soft-denied.
 # stdin is closed: agy waits for input otherwise and the run hangs (agy issues #76 and #318).
