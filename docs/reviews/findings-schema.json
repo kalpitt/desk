@@ -1,0 +1,31 @@
+{
+  "type": "object",
+  "required": ["verdict", "summary", "findings"],
+  "properties": {
+    "verdict": {
+      "type": "string",
+      "enum": ["pass", "block"],
+      "description": "block only if at least one finding is P0 or P1 with file and line evidence"
+    },
+    "summary": { "type": "string", "description": "Two or three plain sentences" },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["severity", "category", "file", "line", "evidence", "problem", "fix"],
+        "properties": {
+          "severity": { "type": "string", "enum": ["P0", "P1", "P2", "P3"] },
+          "category": {
+            "type": "string",
+            "enum": ["security", "privacy-egress", "memory-phone-limits", "weak-test", "pattern-drift", "licence", "rule-violation", "correctness", "other"]
+          },
+          "file": { "type": "string", "description": "Repo-relative path" },
+          "line": { "type": "integer", "minimum": 1 },
+          "evidence": { "type": "string", "description": "The exact code or text at file:line" },
+          "problem": { "type": "string" },
+          "fix": { "type": "string" }
+        }
+      }
+    }
+  }
+}

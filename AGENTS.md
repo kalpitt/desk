@@ -14,7 +14,7 @@ Free everyday browser tools at desk.kalpit.me. Portfolio proof: "100+ tools buil
 4. **No secrets in code or logs.** Kalpit enters all keys himself. Never print, commit or echo a token, even a partial one.
 5. **One tool frame.** A single shared ToolShell owns layout, buttons, wording and errors. Each tool supplies only its name, options and processing code. Do not build custom layout or error text inside a tool.
 6. **Heavy work runs safely.** Heavy work runs in a background worker with a Cancel button, memory caps, zip-bomb and regex time limits, and cleaned (sanitised) SVG/HTML previews.
-7. **Auto-merge is narrow.** Auto-merge only for PRs that stay inside one tool's folder and pass every check plus the Claude and Gemini 4 Hydrogen reviews. Anything touching shared code, tests, checks, security headers, packages, CI, design, hosting or public copy waits for Kalpit.
+7. **Agents never merge into `main`.** Agent PRs go into `develop` and merge only after every required check, the Claude review and the Gemini 4 Hydrogen review pass. Only Kalpit merges `develop` → `main`, through checkpoint PRs. Never weaken, skip or delete a check or test on any branch. See [Branches and merging](#branches-and-merging).
 
 ## Fixed decisions you must not change
 
@@ -22,24 +22,54 @@ Ask Kalpit before going against any of these.
 
 - **Repo:** public, `kalpitt/desk`, written from scratch. Do not reuse code or patterns from Kalpit's other repos (Switch Karle, kalpit.me, etc.).
 - **NEVER turn on GitHub Pages** for this repo. It would take over kalpit.me/desk, which must stay a redirect page on kalpit.me.
-- **Hosting:** Cloudflare Workers Static Assets at desk.kalpit.me. Deploy only from `main`. The agent Cloudflare token can deploy Desk only: no DNS or zone rights.
+- **Hosting:** Cloudflare Workers Static Assets at desk.kalpit.me. Deploy only from `main`, through the GitHub `production` Environment: every deploy waits for Kalpit's Approve click. Never approve a deployment yourself. The agent Cloudflare token can deploy Desk only: no DNS or zone rights.
 - **Privacy promise:** "Your files never leave your device."
   - Files and text are processed only in the browser. No uploads, no server-side processing.
   - No cookies, no trackers. One cookie-free counter: Cloudflare Web Analytics.
   - All libraries are self-hosted. No CDNs, no third-party fonts or scripts at runtime.
   - Strict Content-Security-Policy header.
-- **Licences:** dependencies must be MIT, Apache-2.0, BSD or ISC. Specifically never use MuPDF, Ghostscript WASM builds or heic2any.
-- **Scope:** no India finance calculators (they belong to Switch Karle), no audio/video tools, no AI tools at launch.
-- **Design: "Paper desk".** Warm grid-paper edges. Tools are index cards in the directory only. The work area is clean, flat and white. A rubber stamp appears on finish (MERGED, COMPRESSED...). Fonts: Bricolage Grotesque for headings, Inter for body, system monospace for numbers. No glass, gradients, glows or heavy shadows.
+- **Licences:** dependencies must be MIT, Apache-2.0, BSD, ISC or 0BSD. Fonts may be OFL-1.1 (ship the licence in `/licenses`). Specifically never use MuPDF, Ghostscript WASM builds, heic2any, or libavif before 1.3.0 (so not the npm `@jsquash/avif` build).
+- **Scope:** the launch tools are in [docs/LAUNCH-50.md](docs/LAUNCH-50.md). No India finance calculators (they belong to Switch Karle), no audio/video tools, no AI tools at launch. Not at launch: HEIC, AVIF output, OCR, Word ↔ PDF. Tool URLs are flat (`/merge-pdf`).
+- **Design: "Paper desk".** Warm grid-paper edges. Tools are index cards in the directory only. The work area is clean, flat and white. A rubber stamp appears on finish (MERGED, COMPRESSED...). Fonts: Bricolage Grotesque for headings, IBM Plex Sans for body (`latin-ext` subset, for ₹), system monospace for numbers. No glass, gradients, glows or heavy shadows.
 - **Voice:** plain, short, specific.
   - The desk metaphor appears only in signature spots: home ("Drop a file on the desk."), empty state, 404, footer ("Built by Kalpit at his desk in Bengaluru").
   - Banned words and patterns: seamless, effortless, powerful, supercharge, elevate, "Oops", exclamation marks, emoji in the interface, fake numbers.
 
 ## How to work
 
-- Work on a branch and open a pull request. `main` is protected: no direct pushes, no force-pushes.
+- Work on a branch and open a pull request **into `develop`**. Never into `main`.
 - One tool per PR where possible, kept inside that tool's folder.
 - If a rule here blocks you, stop and ask Kalpit. Do not work around it.
+
+## Branches and merging
+
+| Branch | What it is | Who merges into it |
+| --- | --- | --- |
+| `main` | The live site. Every push deploys desk.kalpit.me. | **Kalpit only**, through checkpoint PRs from `develop` |
+| `develop` | Integration branch. All agent work lands here first. | Merged once every required check, the Claude review and the Hydrogen review pass |
+| your branch | One PR's work | You |
+
+- **Never merge, push or force-push to `main`.** Never open a PR into `main` except a checkpoint PR, and never merge one. `.claude/settings.json` denies the commands for this. Those deny rules are a guardrail, not the real limit: agents use Kalpit's GitHub account, so GitHub cannot tell an agent from Kalpit. Treat the rule as absolute.
+- **Never change branch protection, rulesets, required checks or CI to get a PR through**, on any branch. If a check blocks you, stop and tell Kalpit.
+- **Merging into `develop`:** a PR merges only when every required check is green, including the Claude review and the Hydrogen review. If a review could not run (API error, quota used up), the PR waits. It never merges unreviewed.
+- **Checkpoints** (end of Phase 1, end of each batch, launch): an agent opens a `develop` → `main` PR with [the checkpoint template](.github/PULL_REQUEST_TEMPLATE/checkpoint.md), fills every readiness row with GREEN or RED and evidence, and stops. Kalpit merges only when every row is GREEN.
+- **After launch only:** PRs that stay inside one tool's folder may reach `main` through a merge workflow that uses `GITHUB_TOKEN` and then starts the deploy explicitly (a `GITHUB_TOKEN` merge does not trigger other workflows by itself). The workflow then merges `main` back into `develop` so the two stay in step. Anything that touches shared code, tests, checks, headers, packages, CI, design, hosting or public copy still goes through `develop` and a checkpoint.
+
+## Reviews
+
+Kalpit is not a code reviewer. The AI review layers carry the technical review, so take their findings seriously and never work around them.
+
+| Layer | When | How | Blocks on |
+| --- | --- | --- | --- |
+| Claude review | Every PR | CI | P0/P1 |
+| Gemini 4 Hydrogen | Every PR into `develop` | Gemini API with a fixed JSON schema: [docs/reviews/HYDROGEN-PR-REVIEW.md](docs/reviews/HYDROGEN-PR-REVIEW.md) | P0/P1 with file and line evidence |
+| Deep audit | Every checkpoint | `scripts/audit.sh` (Hydrogen through agy) run by a local thread on Kalpit's Mac, prompt in [docs/reviews/AUDIT-PROMPT.md](docs/reviews/AUDIT-PROMPT.md), output `docs/reviews/<date>-audit.md` | P0/P1 at the checkpoint |
+| Gemini 4 Neon | Every milestone | Kalpit, in the Gemini app (below) | Kalpit decides |
+
+- The Hydrogen job runs on `pull_request` only, never `pull_request_target`, with `contents: read`, `pull-requests: write` and `issues: write`. Free tier only.
+- Any change to `.github/**`, `_headers`, `wrangler.jsonc`, `package.json` or `AGENTS.md` is a P1 finding: such a PR waits for Kalpit.
+- If the free Gemini API quota runs out, the PR is labelled `needs-agy-review` and waits. A local thread on Kalpit's Mac reviews it with `scripts/audit.sh --pr <number>`. Never skip the review.
+- Severity: P0 breaks the privacy promise or can harm the user; P1 wrong result, crash or broken rule; P2 real problem, limited harm; P3 small improvement.
 
 ## Neon reviews
 
