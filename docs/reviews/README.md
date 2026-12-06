@@ -7,4 +7,4 @@
 | `AUDIT-PROMPT.md`, `findings-schema.json` | Prompt and schema for the checkpoint deep audit (`scripts/audit.sh`, agy on Kalpit's Mac) | Agents |
 | `<date>-audit.md`, `<date>-pr-<n>-review.md` | Deep audit and advisory PR reviews from `scripts/audit.sh` | Mac thread |
 
-The required per-PR review is the "Claude review" check (`.github/workflows/claude-review.yml`).
+The required per-PR review is the "Claude review" check (`.github/workflows/claude-review.yml`), with a Gemini Hydrogen second opinion (`scripts/hydrogen.ts`) that Claude rules on.
