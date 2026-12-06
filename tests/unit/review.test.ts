@@ -252,5 +252,8 @@ describe('smaller review prompt', () => {
     const gpl = JSON.stringify({ packages: { '': {}, 'node_modules/e': { version: '1.0.0', license: 'GPL-3.0', hasInstallScript: true } } });
     expect(lockfileSummary(base, gpl)).toContain('+ e 1.0.0 [GPL-3.0, install script]');
     expect(lockfileSummary(base, JSON.stringify({ lockfileVersion: 1, dependencies: {} }))).toContain('no "packages" map');
+    // Never cut the list: too many changes means the review counts as not run.
+    const many = JSON.stringify({ packages: Object.fromEntries([['', {}], ...Array.from({ length: 301 }, (_, i) => [`node_modules/p${i}`, { version: '1.0.0' }])]) });
+    expect(() => lockfileSummary(base, many)).toThrow(/more than one review can list/);
   });
 });

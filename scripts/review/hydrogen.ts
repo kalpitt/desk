@@ -115,8 +115,10 @@ export function lockfileSummary(base: string | null, head: string | null): strin
   }
   for (const [name, v] of before) if (!after.has(name)) lines.push(`- ${name} ${v}`);
   if (lines.length === 0) return 'No package versions changed.';
+  // Never cut the list: a review must not pass on part of a PR.
   const MAX = 300;
-  return lines.length > MAX ? [...lines.slice(0, MAX), `[${lines.length - MAX} more lines]`].join('\n') : lines.join('\n');
+  if (lines.length > MAX) throw new TooBig(`package-lock.json changes ${lines.length} packages, more than one review can list`);
+  return lines.join('\n');
 }
 
 /**
@@ -150,7 +152,7 @@ export function buildPrompt(mode: Mode, diff: string, touched: string[]): string
   const promptFile = mode === 'guard' ? 'docs/reviews/GUARD-PROMPT.md' : 'docs/reviews/AUDIT-PROMPT.md';
   const audit = readFileSync(join(ROOT, promptFile), 'utf8').split(/^---$/m).slice(1).join('---');
   const numbering =
-    'Every diff line starts with its line number: "+ 13: ..." is added line 13 of the new file, "  13: ..." is unchanged line 13 of the new file, "- old 9: ..." is removed line 9 of the old file. Use these numbers for "line", and copy "evidence" from the text after the number.';
+    'Every diff line starts with its line number: "+ 13: ..." is added line 13 of the new file, "  13: ..." is unchanged line 13 of the new file, "- old 9: ..." is removed line 9 of the old file. Use these numbers for "line", and copy "evidence" from the text after the number. package-lock.json is shown only as a package list without line numbers: report a problem with a package against the package.json line that adds or changes it.';
   const scope =
     mode === 'guard'
       ? `This run reviews ONE pull request. It changes these protected files:\n${touched.map((t) => `- ${t}`).join('\n')}\nCite an added line by its new number and a removed line by its old number.`
