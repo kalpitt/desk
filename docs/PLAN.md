@@ -129,7 +129,7 @@ Then wait for Kalpit to say **"go"**.
   - Headers: CSP plus `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `frame-ancestors 'none'`, `Permissions-Policy` (camera only on the QR scanner).
   - Supply chain: actions pinned to full commit SHAs, `npm ci --ignore-scripts`, audit gate on high/critical CVEs, `/licenses` checked against the lockfile plus a manifest for WASM codecs and fonts.
   - Tests: Chromium, WebKit and Firefox; keyboard-only flows and `aria-live` messages; broken and hostile files (truncated, locked, 0 bytes, renamed, huge images, zip bombs, ReDoS strings); memory-capped runs; golden PDF files (CMYK, soft masks, JBIG2, श्री, ₹).
-  - Reviews treat any change to `.github/**`, `_headers`, `wrangler.jsonc`, `package.json` or `AGENTS.md` as P1, so such PRs wait for Kalpit.
+  - Changes to the protected list in `scripts/review/protected.ts` (checks and CI, deploy and secrets, security headers and hosting, the privacy promise, `AGENTS.md`) wait for Kalpit's `kalpit-ok` label. Reviews flag any such change that the PR description does not explain. Everything else, including adding a package at an exact version, merges into `develop` on checks and reviews alone.
   - Hydrogen job gets `pull-requests: write` and `issues: write`. `scripts/audit.sh` closes stdin and is live-tested from a Claude thread on the Mac.
   - No "works offline" claims (no Service Worker at launch).
 - Three example tools, built one at a time: **Merge PDF**, **Compress image**, **Word counter**.

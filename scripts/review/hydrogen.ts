@@ -183,7 +183,7 @@ async function main() {
   const diff = git('diff', '--unified=5', '--no-color', `${baseSha}...${headSha}`);
   const files = parseDiff(diff);
   // Decide on every changed path (deletions, renames and binary files too), never only on added lines.
-  const changed = git('diff', '--name-only', `${baseSha}...${headSha}`).split('\n').filter(Boolean);
+  const changed = git('diff', '--name-only', '--no-renames', `${baseSha}...${headSha}`).split('\n').filter(Boolean);
   if (changed.length === 0) {
     console.log('This PR changes no files. Nothing to review.');
     return;

@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { GitHub } from './github.ts';
-import { protectedFiles } from './protected.ts';
+import { type PackageFiles, protectedFiles } from './protected.ts';
 
 export const OK_LABEL = 'kalpit-ok';
 const ROOT = join(import.meta.dirname, '../..');
@@ -20,18 +20,29 @@ async function main() {
   const gh = new GitHub(env('GITHUB_REPOSITORY'), env('GITHUB_TOKEN'));
   const pr = Number(env('PR_NUMBER'));
   const action = env('EVENT_ACTION');
-  const changed = execFileSync('git', ['diff', '--name-only', `${env('BASE_SHA')}...${env('HEAD_SHA')}`], { cwd: ROOT, encoding: 'utf8' })
+  // --no-renames lists a moved file under its old path too, so moving a protected file out of the list counts.
+  const changed = execFileSync('git', ['diff', '--name-only', '--no-renames', `${env('BASE_SHA')}...${env('HEAD_SHA')}`], { cwd: ROOT, encoding: 'utf8' })
     .split('\n')
     .filter(Boolean);
-  const show = (sha: string): string | null => {
+  const show = (sha: string, file: string): string | null => {
     try {
-      return execFileSync('git', ['show', `${sha}:package.json`], { cwd: ROOT, encoding: 'utf8' });
+      return execFileSync('git', ['show', `${sha}:${file}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     } catch {
       return null;
     }
   };
-  const base = execFileSync('git', ['merge-base', env('BASE_SHA'), env('HEAD_SHA')], { cwd: ROOT, encoding: 'utf8' }).trim();
-  const touched = protectedFiles(changed, changed.includes('package.json') ? { base: show(base), head: show(env('HEAD_SHA')) } : undefined);
+  let pkg: PackageFiles | undefined;
+  if (changed.includes('package.json') || changed.includes('package-lock.json')) {
+    let base: string;
+    try {
+      base = execFileSync('git', ['merge-base', env('BASE_SHA'), env('HEAD_SHA')], { cwd: ROOT, encoding: 'utf8' }).trim();
+    } catch {
+      console.error('Could not find where this PR branched from develop, so package.json cannot be compared. Kalpit OK is needed.');
+      process.exit(1);
+    }
+    pkg = { base: show(base, 'package.json'), head: show(env('HEAD_SHA'), 'package.json'), lockHead: show(env('HEAD_SHA'), 'package-lock.json') };
+  }
+  const touched = protectedFiles(changed, pkg);
   if (touched.length === 0) {
     console.log('No protected files changed. Kalpit OK is not needed.');
     return;
