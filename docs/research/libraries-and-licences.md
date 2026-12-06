@@ -89,7 +89,10 @@ Tests: the output opens in pdf.js and qpdf `--check`, it is actually smaller, th
 **Known problems**
 
 - **jSquash has had no npm release in 12 months** (the last was January 2026), with 12 pull requests waiting. The codec builds are old: libavif 1.0.1 is from 2023.
-- **libavif before 1.3.0** has integer overflows in the RGB-to-YUV step, which runs when encoding ([CVE-2025-48175](https://osv.dev/vulnerability/CVE-2025-48175) and [CVE-2025-48174](https://osv.dev/vulnerability/CVE-2025-48174), medium severity). Inside a WASM sandbox, running on the user's own image, the risk is low, but it is still a known bug. **Option:** build the jSquash AVIF codec ourselves with libavif 1.3 or later. Question Q3.
+- **libavif before 1.3.0** has two known bugs, both fixed in 1.3.0 (corrected 6 Dec 2026 after the Neon review):
+  - [CVE-2025-48174](https://osv.dev/vulnerability/CVE-2025-48174): integer overflow and **buffer overflow in `makeRoom` (stream.c)**. NVD rates it **9.1 Critical**; MITRE (the CNA) rates it 4.5 Medium.
+  - [CVE-2025-48175](https://osv.dev/vulnerability/CVE-2025-48175): integer overflows in `avifImageRGBToYUV` (reformat.c), 4.5 Medium.
+  - Inside a WASM sandbox, running on the user's own image, the real risk is low. But shipping a library with an NVD-Critical CVE undercuts the "safe" claim. **Option:** build the jSquash AVIF codec ourselves with libavif 1.3 or later. Question Q3.
 - WASM codecs need memory caps and size limits (rule 6). The AVIF encoder can use hundreds of MB on a 48 MP photo.
 
 ### HEIC: no permissive option yet (gap)

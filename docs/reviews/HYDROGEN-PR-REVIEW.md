@@ -20,6 +20,13 @@ Spec for the CI review job. The job itself is built in Phase 1 (CI changes wait 
 - If the API fails, times out or the free quota is used up, the check **fails with "review not run"**. The PR waits. It never merges unreviewed.
 - The job adds the label `needs-agy-review`. A local thread on Kalpit's Mac picks up labelled PRs and reviews them with `scripts/audit.sh --pr <number>` (same prompt rules, same schema). The thread posts the result on the PR. Phase 1 decides how that result clears the check.
 
+## Open gaps (Neon review, 6 Dec 2026)
+
+Not fixed yet; they wait for Kalpit's answers to N2 and N3 in [CHECKLIST.md](../CHECKLIST.md).
+
+- A read-only `GITHUB_TOKEN` cannot add the `needs-agy-review` label or post comments. The job needs `pull-requests: write` and `issues: write`.
+- If the quota runs out, nothing above can turn the failed required check green, so the PR is stuck.
+
 ## Severity scale
 
 | Level | Meaning | Example |

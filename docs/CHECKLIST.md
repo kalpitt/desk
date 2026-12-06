@@ -3,7 +3,7 @@
 Things only Kalpit can do. Agents must not do these, and must never see the secret values.
 Updated 6 Dec 2026: no bot account; `develop` + checkpoint merge model; deep audits on your Mac. Background: [research/SUMMARY.md](research/SUMMARY.md).
 
-Order: merge the two open PRs, then GitHub, then your Mac, then Cloudflare. Then run the Neon review, make the 17 decisions and say "go". Phase 1 waits for all three.
+Order: merge the two open PRs, then GitHub, then your Mac, then Cloudflare. The Neon review is done. Make the 17 decisions, answer N1–N4 and say "go". Phase 1 waits for all three.
 
 ## Decisions for Kalpit
 
@@ -11,11 +11,11 @@ Reply with the numbers and your answer, for example "1 A, 2 yes, 4 drop". "Rec" 
 
 | # | Question | Options | Rec | Source |
 | --- | --- | --- | --- | --- |
-| 1 | Impeccable flags **Inter** as an overused font, so every page fails CI. | A: keep Inter, turn off only `overused-font` in `.impeccable/config.json` (visible, reviewed config, not an inline ignore). B: pick another body font. | A: the font was a design decision; the config change is one reviewed line | platform-checks (d) |
+| 1 | Impeccable flags **Inter** as an overused font, so every page fails CI. *(Updated 6 Dec after Neon: the rule does not need to be turned off.)* | A: keep Inter and allowlist **only Inter** (`impeccable ignores add-value overused-font Inter`, saved in `.impeccable/config.json`); other overused fonts still fail. B: pick another body font with ₹ (IBM Plex Sans passes; Plus Jakarta Sans fails too). | A: the font was a design decision; the waiver covers one font, in reviewed config | platform-checks (d) |
 | 2 | Allow **OFL-1.1** for fonts only? Inter, Bricolage and Noto Sans Devanagari are all OFL. | Yes / No | Yes, ship the OFL text in `/licenses` | libraries Q1 |
 | 3 | Accept **0BSD** (tslib, pulled in by @cantoo/pdf-lib)? It is more permissive than MIT. | Yes, add to allowed list / No | Yes | libraries Q4 |
 | 4 | **HEIC to JPG**: no permissive decoder exists. | A: launch with browser decoder + WebCodecs + a plain message on other browsers. B: drop HEIC until a decoder matures. | A | libraries Q2 |
-| 5 | **Own builds** of qpdf and the AVIF encoder? The npm AVIF build uses libavif 1.0.1, which has 2 medium CVEs (fixed in 1.3.0). | A: pin and hash-check now, build from source after launch. B: build both before launch. | A (risk is low inside the WASM sandbox on the user's own image) | libraries Q3 |
+| 5 | **Own builds** of qpdf and the AVIF encoder? The npm AVIF build uses libavif 1.0.1, which has 2 CVEs fixed in 1.3.0: one **rated 9.1 Critical by NVD** (buffer overflow; MITRE says 4.5 Medium) and one medium. *(Updated 6 Dec after Neon: we had both as medium.)* | A: pin and hash-check now, build from source after launch. B: build both before launch. C: qpdf as A; launch without AVIF encoding until we build libavif 1.3+. | *Updated:* qpdf as A; for AVIF, B or C. Real risk is low inside the WASM sandbox, but a known Critical CVE undercuts "safe" | libraries Q3 |
 | 6 | Does **OCR** (tesseract.js, Apache-2.0, machine learning but not generative) count as "AI"? | Not AI: add in a weekly batch after launch / Counts as AI: leave out | Not AI, add after launch | tool-demand Q2, libraries Q5 |
 | 7 | **Word ↔ PDF** (5M and 3.35M searches/month in India) | A: 1-day feasibility spike after Phase 1, ship only if layouts survive a test set. B: leave out until 100+. | A | tool-demand Q1 |
 | 8 | Add **Sign PDF** and **Edit PDF (add text and shapes)** to the 50? Protect and Unlock PDF move to Security. | Yes / No | Yes | tool-demand |
@@ -28,6 +28,17 @@ Reply with the numbers and your answer, for example "1 A, 2 yes, 4 drop". "Rec" 
 | 15 | Add plain `WebApplication` markup (no ratings, so no rich result)? | Skip / Add | Skip | search-pages Q3 |
 | 16 | **New CI checks** (each touches CI, so each needs your yes): a) fail if a built page requests any other host; b) fail if a tool page's text is over ~50% the same as another; c) Lighthouse budgets: performance 95+, SEO 100, accessibility 100, initial JS under ~50 KB; d) fail on `vale off` comments in source. | Yes or no for each letter | Yes to all four | competitor-teardown, search-pages, platform-checks (c) |
 | 17 | **Gemini Hydrogen reviews**: call the Gemini API directly with a fixed JSON schema, instead of Gemini CLI. | API call / CLI | API call: the CLI cannot force a schema, and a plain call gives the review no tools | platform-checks (b) |
+
+Neon disagreed with our recommendation on 1, 4, 5, 7, 8 and 16. Its answer and our check of it: [reviews/2026-12-06-neon-phase0-response.md](reviews/2026-12-06-neon-phase0-response.md).
+
+### New questions from the Neon review (6 Dec)
+
+| # | Question | Options | Rec | Source |
+| --- | --- | --- | --- | --- |
+| N1 | **Deploy gate.** Agents use your account, so GitHub cannot stop one merging into `main`. Add a `production` Environment on the deploy job? | A: yes, you as required reviewer, deploys from `main` only, "prevent self-review" off. B: no. C: A, and also bring back a separate agent GitHub account (the only real fix for agents editing CI in their own PRs; dropped on 6 Dec). | A: one click per deploy, free on public repos. Catches mistakes, not a determined agent | response §4 a1–a2 |
+| N2 | **Hydrogen quota.** When the free quota runs out, the required check fails and nothing can turn it green, so PRs get stuck. | A: paid tier with a monthly project spend cap in AI Studio (about 7 cents per review; Google stops using the prompts). B: stay free; the Mac thread posts a status under the check's name. | A: simplest, and fixes the free-tier data use too | response §4 b2 |
+| N3 | **Hydrogen job permissions.** Our spec says read-only token but the job must add a label and post comments. | Give it `pull-requests: write` + `issues: write` (still `pull_request`, never `pull_request_target`) / Drop the label and comments | Give the permissions | response §4 b1 |
+| N4 | **Fixes and checks Neon found missing**: `audit.sh` stdin/hang fix; reviews treat changes to CI, `_headers`, `wrangler.jsonc`, `package.json`, `AGENTS.md` as P1; rollback steps; live smoke test after deploy; extra security headers; keyboard tests; SHA-pinned actions + `npm ci --ignore-scripts` + audit; 3-browser tests; broken-file tests; `/licenses` check; cut the "works offline" line; drop `jose`. | Yes to all / list the ones you want | Yes to all, built in Phase 1 | response §4–5 |
 
 ## GitHub
 
@@ -83,5 +94,5 @@ Note: there is no bot account. Agents use your GitHub account, so GitHub cannot 
 
 ## Reviews
 
-- [ ] **17. Gemini 4 Neon review.** Clone the repo to your Mac, give Neon access to the folder in the Gemini app, and paste [reviews/REVIEW-PACK-NEON-PHASE0.md](reviews/REVIEW-PACK-NEON-PHASE0.md). Commit the answer as `docs/reviews/<date>-neon-phase0.md`.
-- [ ] **18. Say "go"** for Phase 1, after you have shared the Neon review and made the 17 decisions.
+- [x] **17. Gemini 4 Neon review.** Done 6 Dec 2026: [answer](reviews/2026-12-06-neon-phase0.md), [our check of it](reviews/2026-12-06-neon-phase0-response.md).
+- [ ] **18. Say "go"** for Phase 1, after you have made the 17 decisions and answered N1–N4.
