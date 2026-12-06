@@ -56,5 +56,5 @@ Written 5 Dec 2026 from the five Phase 0 reports. One page. Decisions for Kalpit
 ## Next
 
 1. Kalpit works through [CHECKLIST.md](../CHECKLIST.md): decisions first, then the bot account.
-2. Kalpit pastes [REVIEW-PACK-NEON.md](REVIEW-PACK-NEON.md) into Gemini 4 Neon and shares the answer.
+2. Kalpit pastes [docs/reviews/phase-0-neon-pack.md](../reviews/phase-0-neon-pack.md) into Gemini 4 Neon (with the repo folder shared) and commits the answer to `docs/reviews/`.
 3. Kalpit says "go" for Phase 1: foundations, then Merge PDF, Compress image, Word counter, one at a time.

@@ -41,10 +41,9 @@ Reply with the numbers and your answer, for example "1 A, 2 yes, 4 drop". "Rec" 
   - Name `Protect main`, Enforcement **Active**, Bypass list **empty**.
   - Target branches → Add target → **Include default branch**.
   - Tick: **Restrict deletions**, **Block force pushes**, **Require linear history**.
-  - Tick **Require a pull request before merging**: required approvals **0**, **Require review from Code Owners**, "Dismiss stale approvals", "Require conversation resolution". Allowed merge methods: **Squash** only.
+  - Tick **Require a pull request before merging**: required approvals **0**, "Dismiss stale approvals", "Require conversation resolution". Allowed merge methods: **Squash** only.
   - Leave **Require status checks** off until CI exists (Phase 1).
-  - Repo → Settings → General → tick **Allow auto-merge**.
-  - Note: code owner review does nothing until a `CODEOWNERS` file exists. Phase 1 adds one (`* @kalpitt`, tool folders without an owner), as a PR for you to review.
+  - **Not yet:** "Require review from Code Owners" and "Allow auto-merge". Turn these on only after agent PRs come from the bot account (item 1). Phase 1 will add a `CODEOWNERS` file (`* @kalpitt`, tool folders without an owner) as a PR for you to review.
 - [ ] **3. `GEMINI_API_KEY` secret.** Make a free key in Google AI Studio for Desk only. Repo → Settings → Secrets and variables → Actions → New repository secret.
   - Then open aistudio.google.com/rate-limit and note the `gemini-4-hydrogen` limits (Google doesn't publish them).
   - Free-tier prompts may be read by Google reviewers. Reviews will send only the diff, never secrets or personal data.
@@ -73,5 +72,5 @@ Reply with the numbers and your answer, for example "1 A, 2 yes, 4 drop". "Rec" 
 
 ## Reviews
 
-- [ ] **14. Gemini 4 Neon review.** Paste [research/REVIEW-PACK-NEON.md](research/REVIEW-PACK-NEON.md) into the Gemini app with Neon selected (Neon has no free API). Paste the answer back into the project chat.
+- [ ] **14. Gemini 4 Neon review.** Clone the repo to your Mac, give Neon access to the folder in the Gemini app, and paste [reviews/phase-0-neon-pack.md](reviews/phase-0-neon-pack.md). Commit the answer as `docs/reviews/<date>-neon-phase-0.md`.
 - [ ] **15. Say "go"** for Phase 1 after reading the summary and the Neon review.
