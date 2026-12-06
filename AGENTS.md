@@ -69,8 +69,8 @@ Kalpit is not a code reviewer. The AI review layers carry the technical review, 
 | Gemini 4 Neon | Every milestone | Kalpit, in the Gemini app (below) | Kalpit decides |
 
 - The Hydrogen job runs on `pull_request` only, never `pull_request_target`, with `contents: read`, `pull-requests: write` and `issues: write`. Free tier only.
-- Any change to `.github/**`, `_headers`, `wrangler.jsonc`, `package.json` or `AGENTS.md` is a P1 finding: such a PR waits for Kalpit.
-- If the free Gemini API quota runs out, the PR is labelled `needs-agy-review` and waits. A local thread on Kalpit's Mac reviews it with `scripts/audit.sh --pr <number>`. Never skip the review.
+- Any change to `.github/**`, `_headers`, `wrangler.jsonc`, `package.json` or `AGENTS.md` (and the checks and review code, full list in `scripts/review/protected.ts`) waits for Kalpit: the required check "Kalpit OK for protected files" stays red until **Kalpit** adds the label `kalpit-ok`. Every push removes it. **Agents never add `kalpit-ok`.** Say in the PR description, in plain words, what the protected change does and why.
+- If the free Gemini API quota runs out, the PR is labelled `needs-agy-review` and waits. A local thread on Kalpit's Mac reviews it with `scripts/audit.sh --pr <number> --post`, which posts the result for the PR's head commit and re-runs the check. Only that Mac thread posts `desk-agy-review` comments. Never skip the review. Details: [docs/reviews/HYDROGEN-PR-REVIEW.md](docs/reviews/HYDROGEN-PR-REVIEW.md).
 - Severity: P0 breaks the privacy promise or can harm the user; P1 wrong result, crash or broken rule; P2 real problem, limited harm; P3 small improvement.
 
 ## Neon reviews

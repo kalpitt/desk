@@ -1,0 +1,50 @@
+# "Kalpit OK" gate: a PR that changes protected files (scripts/review/protected.ts) waits until Kalpit adds
+# the kalpit-ok label. Every push removes the label. Changing this file waits for Kalpit.
+name: Kalpit OK
+
+on:
+  pull_request:
+    branches: [develop]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions: {}
+
+# Runs one at a time per PR, in order, so a "labeled" run cannot overtake a later push.
+concurrency:
+  group: kalpit-ok-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Kalpit OK for protected files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # The gate's code and protected-file list come from the base branch once they exist there.
+      - name: Use the base branch's gate code
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git cat-file -e "$BASE_SHA:scripts/review/kalpit-ok.ts" 2>/dev/null; then
+            git checkout "$BASE_SHA" -- scripts/review
+          else
+            echo "The base branch has no gate code yet (first PR that adds it): using this PR's copy."
+          fi
+      - run: node scripts/review/kalpit-ok.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EVENT_ACTION: ${{ github.event.action }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}

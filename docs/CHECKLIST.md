@@ -66,7 +66,12 @@ Neon disagreed with our recommendation on 1, 4, 5, 7, 8 and 16. Its answer and o
   - Free-tier prompts may be read by Google reviewers. Reviews send only the diff, never secrets or personal data.
 - [ ] **5. Security features (free on public repos).** Repo → Settings → Advanced Security: Dependabot alerts, secret scanning, push protection.
 - [ ] **6. Keep GitHub Pages off.** Repo → Settings → Pages should say it is not enabled. Check again after any settings change.
-- [ ] **7. Required checks (Phase 1).** Once CI exists, add each check name to both rulesets, including the Claude review and the Hydrogen review. An agent will list the exact names. On `main`, also add the check that fails unless the PR comes from `develop` (Phase 1 builds it).
+- [ ] **7. Required checks (Phase 1).** In each ruleset: tick **Require status checks to pass**, then **Add checks** and type each name below (they appear once they have run on a PR). Leave "Require branches to be up to date" off.
+  - Both `Protect develop` and `Protect Main`: `Build, types and unit tests`, `Browser tests (chromium)`, `Browser tests (firefox)`, `Browser tests (webkit)`, `Browser tests (mobile-chromium)`, `Browser tests (low-memory)`, `Lighthouse, Impeccable and Vale`, `Dependency audit`.
+  - `Protect develop` only: `Hydrogen review`, `Kalpit OK for protected files`.
+  - `Protect Main` only: `Comes from develop`.
+  - The Claude review is a subagent review in each PR thread, not a CI check (decided 6 Dec).
+- **Letting a PR through that touches CI, headers, packages or AGENTS.md:** read the PR's plain summary, then add the label **`kalpit-ok`** on the PR page (right side, Labels). A new push removes it; add it again if you are still happy.
 
 Note: there is no bot account. Agents use your GitHub account, so GitHub cannot tell their actions from yours. Nothing on GitHub stops an agent from merging into `main`. What stops it is the rule in AGENTS.md, the deny list in `.claude/settings.json`, and the required checks.
 

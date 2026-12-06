@@ -138,7 +138,7 @@ async function main() {
     renderDocument({
       path: '/',
       title: 'Desk: free everyday tools that run in your browser',
-      description: 'Free PDF, image, text and developer tools that run in your browser. Your files never leave your device. No sign-up, no cookies.',
+      description: 'Free PDF, image, text and developer tools that run in your browser. Your files never leave your device, and you don\'t need an account.',
       body: homeBody(visible),
       scripts: visible.length > 0 ? [outputFor(pages.metafile, pageEntries.home!)] : [],
       jsonLd: [homeLd()],
@@ -189,7 +189,7 @@ async function main() {
     renderDocument({
       path: '/privacy',
       title: 'Privacy: your files never leave your device | Desk',
-      description: 'How Desk handles your files: processed in your browser only, never uploaded. No cookies, no trackers, one cookie-free page counter.',
+      description: 'How Desk handles your files: they are processed in your browser and stay on your device. Desk doesn\'t set cookies or use trackers.',
       body: privacyBody(),
       assets,
       beaconToken,
