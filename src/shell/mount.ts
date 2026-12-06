@@ -1,0 +1,279 @@
+// The live half of ToolShell. It owns every button, message and state change on a tool page.
+// Tools never touch the DOM: they give a definition and a worker.
+import { copy, type ErrorContext } from '../site/copy.ts';
+import { ToolError } from './errors.ts';
+import { formatBytes, formatNumber, formatSaving } from './format.ts';
+import { runJob } from './runner.ts';
+import type { ErrorCode, JobInput, OptionValues, ToolDefinition, ToolResult } from './types.ts';
+import { validateFiles, validateText } from './validate.ts';
+
+type Stage = 'input' | 'busy' | 'result';
+
+function q<T extends Element>(root: ParentNode, sel: string): T {
+  const el = root.querySelector<T>(sel);
+  if (!el) throw new Error(`ToolShell markup is missing ${sel}`);
+  return el;
+}
+
+function opt<T extends Element>(root: ParentNode, sel: string): T | null {
+  return root.querySelector<T>(sel);
+}
+
+export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(document, '[data-tool-shell]')): void {
+  const workerUrl = root.dataset.worker;
+  if (!workerUrl) throw new Error('ToolShell markup is missing data-worker');
+
+  const stages = {
+    input: q<HTMLElement>(root, '[data-stage="input"]'),
+    busy: q<HTMLElement>(root, '[data-stage="busy"]'),
+    result: q<HTMLElement>(root, '[data-stage="result"]'),
+  };
+  const runBtn = q<HTMLButtonElement>(root, '[data-run]');
+  const cancelBtn = q<HTMLButtonElement>(root, '[data-cancel]');
+  const resetBtn = q<HTMLButtonElement>(root, '[data-reset]');
+  const progress = q<HTMLProgressElement>(root, '[data-progress]');
+  const status = q<HTMLElement>(root, '[data-status]');
+  const error = q<HTMLElement>(root, '[data-error]');
+  const resultHeading = q<HTMLElement>(root, '[data-result-heading]');
+  const sizes = q<HTMLElement>(root, '[data-sizes]');
+  const notice = q<HTMLElement>(root, '[data-notice]');
+  const downloads = q<HTMLUListElement>(root, '[data-downloads]');
+  const metrics = q<HTMLDListElement>(root, '[data-metrics]');
+  const textOut = q<HTMLTextAreaElement>(root, '[data-text-output]');
+  const optionsBox = opt<HTMLFieldSetElement>(root, '[data-options]');
+  const fileInput = opt<HTMLInputElement>(root, '[data-file-input]');
+  const fileList = opt<HTMLUListElement>(root, '[data-file-list]');
+  const dropzone = opt<HTMLElement>(root, '[data-dropzone]');
+  const textInput = opt<HTMLTextAreaElement>(root, '[data-text-input]');
+
+  let files: File[] = [];
+  let controller: AbortController | null = null;
+  let objectUrls: string[] = [];
+
+  const show = (stage: Stage) => {
+    for (const [name, el] of Object.entries(stages)) el.hidden = name !== stage;
+    root.dataset.state = stage;
+  };
+
+  const say = (text: string) => {
+    status.textContent = text;
+  };
+
+  const fail = (code: ErrorCode, fileIndex?: number) => {
+    const ctx: ErrorContext = { input: def.input, timeoutMs: def.timeoutMs };
+    const name = fileIndex === undefined ? undefined : files[fileIndex]?.name;
+    if (name !== undefined) ctx.fileName = name;
+    say('');
+    error.textContent = copy.error(code, ctx);
+  };
+
+  const clearError = () => {
+    error.textContent = '';
+  };
+
+  const renderFiles = () => {
+    if (!fileList) return;
+    fileList.replaceChildren(
+      ...files.map((f, i) => {
+        const li = document.createElement('li');
+        const name = document.createElement('span');
+        name.className = 'file-name';
+        name.textContent = f.name;
+        const size = document.createElement('span');
+        size.className = 'file-size';
+        size.textContent = formatBytes(f.size);
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'button button-quiet';
+        remove.textContent = 'Remove';
+        remove.setAttribute('aria-label', copy.remove(f.name));
+        remove.addEventListener('click', () => {
+          files.splice(i, 1);
+          renderFiles();
+          say(copy.selected(files.length));
+          fileInput?.focus();
+        });
+        li.append(name, size, remove);
+        return li;
+      }),
+    );
+  };
+
+  const addFiles = (incoming: FileList | null) => {
+    if (!incoming || incoming.length === 0 || def.input.kind !== 'files') return;
+    clearError();
+    const list = Array.from(incoming);
+    files = def.input.multiple ? [...files, ...list] : list.slice(0, 1);
+    renderFiles();
+    say(copy.selected(files.length));
+  };
+
+  const readOptions = (): OptionValues => {
+    const values: OptionValues = {};
+    for (const o of def.options) {
+      const el = optionsBox?.querySelector<HTMLInputElement | HTMLSelectElement>(`#opt-${o.id}`);
+      if (!el) {
+        values[o.id] = o.default;
+        continue;
+      }
+      if (o.type === 'checkbox') values[o.id] = (el as HTMLInputElement).checked;
+      else if (o.type === 'number') {
+        const n = Number(el.value);
+        values[o.id] = Number.isFinite(n) ? Math.min(o.max, Math.max(o.min, n)) : o.default;
+      } else values[o.id] = o.choices.some((c) => c.value === el.value) ? el.value : o.default;
+    }
+    return values;
+  };
+
+  const releaseUrls = () => {
+    for (const u of objectUrls) URL.revokeObjectURL(u);
+    objectUrls = [];
+  };
+
+  const showResult = (r: ToolResult) => {
+    releaseUrls();
+    downloads.replaceChildren();
+    metrics.replaceChildren();
+    sizes.hidden = notice.hidden = downloads.hidden = metrics.hidden = textOut.hidden = true;
+
+    if (r.sizes) {
+      sizes.textContent = copy.sizes(r.sizes.before, r.sizes.after, formatSaving(r.sizes.before, r.sizes.after));
+      sizes.hidden = false;
+    }
+    if (r.notice) {
+      notice.textContent = copy.notice[r.notice];
+      notice.hidden = false;
+    }
+    if (r.files && r.files.length > 0) {
+      for (const f of r.files) {
+        const url = URL.createObjectURL(new Blob([f.bytes], { type: f.type }));
+        objectUrls.push(url);
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+        a.className = 'button button-primary';
+        a.href = url;
+        a.download = f.name;
+        a.textContent = `${copy.download} ${f.name}`;
+        const size = document.createElement('span');
+        size.className = 'file-size';
+        size.textContent = formatBytes(f.bytes.byteLength);
+        li.append(a, size);
+        downloads.append(li);
+      }
+      downloads.hidden = false;
+    }
+    if (r.metrics && r.metrics.length > 0) {
+      for (const m of r.metrics) {
+        const dt = document.createElement('dt');
+        dt.textContent = m.label;
+        const dd = document.createElement('dd');
+        dd.textContent = formatNumber(m.value);
+        metrics.append(dt, dd);
+      }
+      metrics.hidden = false;
+    }
+    if (r.text !== undefined) {
+      textOut.value = r.text;
+      textOut.hidden = false;
+    }
+    show('result');
+    say(copy.done);
+    resultHeading.focus();
+  };
+
+  const run = async () => {
+    clearError();
+    let input: JobInput;
+    try {
+      if (def.input.kind === 'files') {
+        await validateFiles(def.input, files);
+        input = {
+          kind: 'files',
+          files: await Promise.all(files.map(async (f) => ({ name: f.name, type: f.type, bytes: await f.arrayBuffer() }))),
+        };
+      } else {
+        const text = textInput?.value ?? '';
+        validateText(def.input, text);
+        input = { kind: 'text', text };
+      }
+    } catch (err) {
+      if (err instanceof ToolError) fail(err.code, err.fileIndex);
+      else fail('failed');
+      return;
+    }
+
+    controller = new AbortController();
+    progress.removeAttribute('value');
+    show('busy');
+    say(copy.working);
+    cancelBtn.focus();
+    let lastPct = -1;
+    try {
+      const result = await runJob(workerUrl, input, readOptions(), {
+        signal: controller.signal,
+        timeoutMs: def.timeoutMs,
+        onProgress: (v) => {
+          const pct = Math.round(v * 100);
+          progress.value = pct;
+          // Announce in steps of 25% so screen readers are not flooded.
+          if (Math.floor(pct / 25) !== Math.floor(lastPct / 25)) say(copy.workingPct(pct));
+          lastPct = pct;
+        },
+      });
+      showResult(result);
+    } catch (err) {
+      show('input');
+      const code = err instanceof ToolError ? err.code : 'failed';
+      if (code === 'cancelled') {
+        say(copy.cancelled);
+        runBtn.focus();
+      } else {
+        fail(code, err instanceof ToolError ? err.fileIndex : undefined);
+        runBtn.focus();
+      }
+    } finally {
+      controller = null;
+    }
+  };
+
+  runBtn.addEventListener('click', () => void run());
+  cancelBtn.addEventListener('click', () => controller?.abort());
+  resetBtn.addEventListener('click', () => {
+    releaseUrls();
+    files = [];
+    renderFiles();
+    if (fileInput) fileInput.value = '';
+    if (textInput) textInput.value = '';
+    textOut.value = '';
+    clearError();
+    say('');
+    show('input');
+    (fileInput ?? textInput ?? runBtn).focus();
+  });
+
+  if (fileInput) {
+    fileInput.addEventListener('change', () => {
+      addFiles(fileInput.files);
+      fileInput.value = '';
+    });
+  }
+  if (dropzone) {
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.dataset.over = 'true';
+    });
+    dropzone.addEventListener('dragleave', () => delete dropzone.dataset.over);
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      delete dropzone.dataset.over;
+      addFiles(e.dataTransfer?.files ?? null);
+    });
+  }
+  // A file dropped anywhere else would make the browser navigate away from the page.
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', (e) => e.preventDefault());
+  window.addEventListener('pagehide', releaseUrls);
+
+  show('input');
+  root.dataset.ready = 'true';
+}

@@ -1,0 +1,133 @@
+// The static half of ToolShell: the HTML of every tool page, built at build time.
+// The live half (src/shell/mount.ts) attaches to the data-* hooks below.
+import { formatBytes, formatNumber } from '../shell/format.ts';
+import type { FileKind, OptionSpec, ToolDefinition } from '../shell/types.ts';
+import { CATEGORIES } from './config.ts';
+import { canonical } from './layout.ts';
+import { copy, KIND_LABEL } from './copy.ts';
+import { html, type Safe } from './html.ts';
+
+const ACCEPT_ATTR: Record<FileKind, string> = {
+  pdf: '.pdf,application/pdf',
+  png: '.png,image/png',
+  jpeg: '.jpg,.jpeg,image/jpeg',
+  webp: '.webp,image/webp',
+  gif: '.gif,image/gif',
+  zip: '.zip,application/zip',
+  svg: '.svg,image/svg+xml',
+  text: '.txt,text/plain',
+};
+
+function option(o: OptionSpec): Safe {
+  const id = `opt-${o.id}`;
+  switch (o.type) {
+    case 'select':
+      return html`<div class="field">
+<label for="${id}">${o.label}</label>
+<select id="${id}" name="${o.id}">${o.choices.map(
+        (c) => html`<option value="${c.value}"${c.value === o.default ? html` selected` : ''}>${c.label}</option>`,
+      )}</select>
+</div>`;
+    case 'number':
+      return html`<div class="field">
+<label for="${id}">${o.label}${o.unit ? html` <span class="unit">(${o.unit})</span>` : ''}</label>
+<input id="${id}" name="${o.id}" type="number" inputmode="decimal" min="${o.min}" max="${o.max}" step="${o.step}" value="${o.default}">
+</div>`;
+    case 'checkbox':
+      return html`<div class="field field-check">
+<input id="${id}" name="${o.id}" type="checkbox"${o.default ? html` checked` : ''}>
+<label for="${id}">${o.label}</label>
+</div>`;
+  }
+}
+
+function inputArea(t: ToolDefinition): Safe {
+  if (t.input.kind === 'text') {
+    return html`<div class="field field-text">
+<label for="text-input">${t.input.label}</label>
+<textarea id="text-input" data-text-input rows="10" spellcheck="false"></textarea>
+<p class="limits">${copy.textLimits(t.input)}</p>
+</div>`;
+  }
+  const input = t.input;
+  const accept = [...new Set(input.accepts.map((k) => ACCEPT_ATTR[k]))].join(',');
+  return html`<div class="dropzone" data-dropzone>
+<input type="file" id="file-input" class="visually-hidden" accept="${accept}"${input.multiple ? html` multiple` : ''} data-file-input>
+<label for="file-input" class="button button-primary">${copy.chooseFiles(input)}</label>
+<p class="dropzone-hint">${copy.dropHint(input)}</p>
+<p class="runs-here">${copy.runsHere}</p>
+</div>
+<p class="limits">${copy.fileLimits(input)}</p>
+<ul class="file-list" data-file-list aria-label="Chosen files"></ul>`;
+}
+
+function limitItems(t: ToolDefinition): Safe {
+  if (t.input.kind === 'text') {
+    return html`<li>Up to ${formatNumber(t.input.maxChars)} characters of text.</li>
+<li>Each run stops after ${Math.round(t.timeoutMs / 1000)} seconds, so a slow job cannot freeze your browser.</li>`;
+  }
+  const i = t.input;
+  return html`<li>File types: ${i.accepts.map((k) => KIND_LABEL[k]).join(', ')}. Files are checked by their contents, not their names.</li>
+<li>Up to ${formatBytes(i.maxFileBytes)} per file${i.multiple ? html`, ${formatNumber(i.maxFiles)} files and ${formatBytes(i.maxTotalBytes)} in total` : ''}.</li>
+<li>Each run stops after ${Math.round(t.timeoutMs / 1000)} seconds, so a slow job cannot freeze your browser.</li>`;
+}
+
+export function toolPageBody(t: ToolDefinition, workerUrl: string, related: readonly ToolDefinition[]): Safe {
+  const cat = CATEGORIES[t.category];
+  return html`<nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Desk</a> <span aria-hidden="true">/</span> <a href="/${t.category}">${cat.name}</a> <span aria-hidden="true">/</span> <span aria-current="page">${t.name}</span></nav>
+<h1>${t.name}</h1>
+<p class="lead">${t.lead} ${copy.promise}</p>
+
+<section class="shell" id="tool" aria-label="${t.name}" data-tool-shell data-worker="${workerUrl}">
+<div class="shell-stage" data-stage="input">
+${inputArea(t)}
+${t.options.length > 0 ? html`<fieldset class="options" data-options><legend>Options</legend>${t.options.map(option)}</fieldset>` : ''}
+<button type="button" class="button button-primary button-run" data-run>${t.action}</button>
+</div>
+<div class="shell-stage" data-stage="busy" hidden>
+<progress data-progress max="100" aria-label="Progress"></progress>
+<button type="button" class="button" data-cancel>${copy.cancel}</button>
+</div>
+<div class="shell-stage shell-result" data-stage="result" hidden>
+<div class="stamp" aria-hidden="true">${t.stamp}</div>
+<h2 class="result-heading" tabindex="-1" data-result-heading>${copy.resultHeading}</h2>
+<p data-sizes hidden></p>
+<p class="notice" data-notice hidden></p>
+<ul class="downloads" data-downloads hidden></ul>
+<dl class="metrics" data-metrics hidden></dl>
+<label class="visually-hidden" for="text-output">Result text</label>
+<textarea id="text-output" data-text-output rows="10" readonly hidden></textarea>
+<button type="button" class="button" data-reset>${copy.startAgain}</button>
+</div>
+<p class="status" role="status" data-status></p>
+<p class="error" role="alert" data-error></p>
+</section>
+
+<section class="about">
+<h2>How to use ${t.name}</h2>
+<ol>${t.howTo.map((s) => html`<li>${s}</li>`)}</ol>
+<h2>What happens to your file</h2>
+<ul>${t.whatHappens.map((s) => html`<li>${s}</li>`)}</ul>
+<h2>Limits</h2>
+<ul>${limitItems(t)}</ul>
+<h2>Privacy</h2>
+<p>${copy.promise} ${t.name} runs in your browser, on this device. Nothing is uploaded, and there are no cookies. ${t.privacyNote}</p>
+<h2>Questions</h2>
+${t.questions.map((q) => html`<h3>${q.q}</h3>
+<p>${q.a}</p>
+`)}${related.length > 0 ? html`<h2>Related tools</h2>
+<ul class="related">${related.map((r) => html`<li><a href="/${r.slug}">${r.name}</a></li>`)}</ul>` : ''}
+</section>`;
+}
+
+export function toolBreadcrumbLd(t: ToolDefinition): unknown {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Desk', item: canonical('/') },
+      { '@type': 'ListItem', position: 2, name: CATEGORIES[t.category].name, item: canonical(`/${t.category}`) },
+      { '@type': 'ListItem', position: 3, name: t.name },
+    ],
+  };
+}

@@ -1,0 +1,134 @@
+// The contract between ToolShell and each tool (AGENTS.md rule 5).
+// A tool supplies data (name, options, limits, page text) and a worker that does the processing.
+// ToolShell owns layout, buttons, wording and errors.
+
+export type Category = 'pdf' | 'images' | 'text' | 'developer' | 'security' | 'converters';
+
+/** File kinds ToolShell can recognise from the first bytes of a file (not from its name). */
+export type FileKind = 'pdf' | 'png' | 'jpeg' | 'webp' | 'gif' | 'zip' | 'svg' | 'text';
+
+export interface FileInput {
+  kind: 'files';
+  accepts: readonly FileKind[];
+  multiple: boolean;
+  maxFiles: number;
+  maxFileBytes: number;
+  maxTotalBytes: number;
+}
+
+export interface TextInput {
+  kind: 'text';
+  label: string;
+  maxChars: number;
+}
+
+export type OptionSpec =
+  | {
+      type: 'select';
+      id: string;
+      label: string;
+      choices: readonly { value: string; label: string }[];
+      default: string;
+    }
+  | {
+      type: 'number';
+      id: string;
+      label: string;
+      min: number;
+      max: number;
+      step: number;
+      default: number;
+      unit?: string;
+    }
+  | { type: 'checkbox'; id: string; label: string; default: boolean };
+
+export type OptionValues = Record<string, string | number | boolean>;
+
+export interface Question {
+  q: string;
+  a: string;
+}
+
+export interface ToolDefinition {
+  /** Flat URL: /<slug>. Lowercase, hyphens only. Never change after launch. */
+  slug: string;
+  /** Tool name, used in the h1 and the breadcrumb. */
+  name: string;
+  category: Category;
+  /** Word on the rubber stamp when the work is done, for example MERGED. */
+  stamp: string;
+  /** <title> text before " | Desk". */
+  title: string;
+  /** Meta description: facts only. */
+  description: string;
+  /** One-line lead under the h1, before the shared privacy line. */
+  lead: string;
+  /** Label of the main button, for example "Merge PDFs". */
+  action: string;
+  input: FileInput | TextInput;
+  options: readonly OptionSpec[];
+  /** Hard time limit for one run, in milliseconds. The worker is stopped after this. */
+  timeoutMs: number;
+  /** Tool-specific page text (search-pages.md section 3). */
+  howTo: readonly string[];
+  whatHappens: readonly string[];
+  privacyNote: string;
+  questions: readonly Question[];
+  related: readonly string[];
+  /** Built only for tests (DESK_TEST_TOOLS=1). Never shipped. */
+  testOnly?: boolean;
+}
+
+export interface InputFile {
+  name: string;
+  type: string;
+  bytes: ArrayBuffer;
+}
+
+export interface OutputFile {
+  name: string;
+  type: string;
+  bytes: ArrayBuffer;
+}
+
+/** Notices ToolShell knows how to word. Tools pick a code, never write their own text. */
+export type NoticeCode = 'not-smaller';
+
+export interface ToolResult {
+  files?: OutputFile[];
+  text?: string;
+  metrics?: { label: string; value: number }[];
+  sizes?: { before: number; after: number };
+  notice?: NoticeCode;
+}
+
+export type JobInput = { kind: 'files'; files: InputFile[] } | { kind: 'text'; text: string };
+
+export type ErrorCode =
+  | 'no-input'
+  | 'empty-file'
+  | 'empty-text'
+  | 'wrong-type'
+  | 'too-big'
+  | 'too-big-total'
+  | 'too-many'
+  | 'too-long'
+  | 'damaged'
+  | 'locked'
+  | 'too-complex'
+  | 'timeout'
+  | 'cancelled'
+  | 'out-of-memory'
+  | 'failed';
+
+/** Messages between ToolShell (main thread) and a tool worker. */
+export type ToMain =
+  | { type: 'progress'; value: number }
+  | { type: 'done'; result: ToolResult }
+  | { type: 'error'; code: ErrorCode; fileIndex?: number };
+
+export interface ToWorker {
+  type: 'run';
+  input: JobInput;
+  options: OptionValues;
+}
