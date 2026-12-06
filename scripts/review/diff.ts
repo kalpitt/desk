@@ -127,3 +127,49 @@ export function verifyFinding(
   if (matches(changed.added.get(f.line), f.evidence)) return true;
   return opts.allowRemoved === true && matches(changed.removed.get(f.line), f.evidence);
 }
+
+/**
+ * Rewrites a unified diff so every hunk line carries its own line number, so the model can cite lines
+ * exactly without whole files: "+ 13: text" (added, new-file line 13), "  13: text" (unchanged, new-file
+ * line 13), "- old 9: text" (removed, old-file line 9). Header lines are kept as they are.
+ */
+export function numberDiff(diff: string): string {
+  const out: string[] = [];
+  const lines = diff.split('\n');
+  let i = 0;
+  while (i < lines.length) {
+    const raw = lines[i]!;
+    const hunk = raw.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
+    if (!hunk) {
+      out.push(raw);
+      i++;
+      continue;
+    }
+    out.push(raw);
+    let oldLine = Number(hunk[1]);
+    let oldLeft = hunk[2] === undefined ? 1 : Number(hunk[2]);
+    let newLine = Number(hunk[3]);
+    let newLeft = hunk[4] === undefined ? 1 : Number(hunk[4]);
+    i++;
+    while (i < lines.length && (oldLeft > 0 || newLeft > 0)) {
+      const body = lines[i]!;
+      const tag = body[0];
+      if (body.startsWith('\\')) {
+        out.push(body);
+      } else if (tag === '+') {
+        out.push(`+ ${newLine++}: ${body.slice(1)}`);
+        newLeft--;
+      } else if (tag === '-') {
+        out.push(`- old ${oldLine++}: ${body.slice(1)}`);
+        oldLeft--;
+      } else {
+        out.push(`  ${newLine++}: ${body.slice(1)}`);
+        oldLine++;
+        oldLeft--;
+        newLeft--;
+      }
+      i++;
+    }
+  }
+  return out.join('\n');
+}

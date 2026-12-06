@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { parseDiff, verifyFinding } from '../../scripts/review/diff.ts';
+import { numberDiff, parseDiff, verifyFinding } from '../../scripts/review/diff.ts';
 import { parseReview } from '../../scripts/review/findings.ts';
-import { describeApiError, judge } from '../../scripts/review/hydrogen.ts';
+import { describeApiError, judge, lockfileSummary, reviewRules } from '../../scripts/review/hydrogen.ts';
 import { mdCell } from '../../scripts/review/github.ts';
 import { lockfileNeedsOk, packageJsonNeedsOk, protectedFiles } from '../../scripts/review/protected.ts';
 
@@ -207,5 +207,39 @@ describe('Gemini API errors', () => {
     expect(d.detail).not.toContain('secret');
     expect(describeApiError(JSON.stringify({ error: { status: 'bad value with spaces' } })).detail).toBe('');
     expect(describeApiError('not json')).toEqual({ detail: '', retryAfterSeconds: undefined });
+  });
+});
+
+describe('smaller review prompt', () => {
+  it('numbers every diff line so findings can cite it without whole files', () => {
+    const numbered = numberDiff(DIFF).split('\n');
+    expect(numbered).toContain('  1: const keep = 1;');
+    expect(numbered).toContain('- old 2: const old = 2;');
+    expect(numbered).toContain("+ 2: const added = fetch('https://evil.example');");
+    expect(numbered).toContain('+ 3: const second = 3;');
+    expect(numbered).toContain('  4: const tail = 4;');
+    expect(numbered).toContain('+ 22:   // new comment at 22');
+    expect(numbered).toContain('- old 1: x');
+    // The numbers the prompt shows are the numbers verification accepts.
+    const files = parseDiff(DIFF);
+    expect(verifyFinding(files, { file: 'src/a.ts', line: 22, evidence: '// new comment at 22' })).toBe(true);
+    expect(verifyFinding(files, { file: 'src/a.ts', line: 2, evidence: 'const old = 2;' }, { allowRemoved: true })).toBe(true);
+  });
+
+  it('keeps every code rule section and drops only the people and process sections', () => {
+    const agents = '# A\nintro\n## The 7 rules\nr\n## Kalpit\'s role\nk\n## Reviews\nv\n## Neon reviews\nn\n';
+    const rules = reviewRules(agents);
+    expect(rules).toContain('## The 7 rules');
+    expect(rules).toContain('## Reviews');
+    expect(rules).not.toContain("Kalpit's role");
+    expect(rules).not.toContain('Neon reviews');
+  });
+
+  it('summarises a lockfile as package changes', () => {
+    const lock = (pk: Record<string, { version: string }>) => JSON.stringify({ packages: { '': {}, ...pk } });
+    const base = lock({ 'node_modules/a': { version: '1.0.0' }, 'node_modules/b': { version: '2.0.0' } });
+    const head = lock({ 'node_modules/a': { version: '1.1.0' }, 'node_modules/c': { version: '3.0.0' }, 'node_modules/c/node_modules/d': { version: '4.0.0' } });
+    expect(lockfileSummary(base, head).split('\n')).toEqual(['~ a 1.0.0 -> 1.1.0', '+ c 3.0.0', '+ c > d 4.0.0', '- b 2.0.0']);
+    expect(lockfileSummary(base, base)).toBe('No package versions changed.');
   });
 });

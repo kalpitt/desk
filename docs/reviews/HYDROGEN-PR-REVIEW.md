@@ -7,7 +7,13 @@ Spec for the CI review jobs "Hydrogen review" and "Protected files review": `.gi
 - Trigger: `pull_request` into `develop` (never `pull_request_target`). `GITHUB_TOKEN` permissions: `contents: read`, `pull-requests: write`, `issues: write` (needed for the label and comments; decided 2026-12-06, N3).
 - Free AI Studio tier only, no paid tier (decided 2026-12-06, N2).
 - Calls the Gemini API directly (not Gemini CLI) with model `gemini-4-hydrogen`, the secret `GEMINI_API_KEY`, and `response_format` = `{"type": "text", "mime_type": "application/json", "schema": ...}` with the schema in [findings-schema.json](findings-schema.json) (Interactions API).
-- Sends only the diff and the files it touches, plus `AGENTS.md`. Never secrets or personal data (free-tier prompts may be read by Google reviewers).
+- Sends a compact diff plus the code rules from `AGENTS.md`. Never secrets or personal data (free-tier prompts may be read by Google reviewers). To make the free quota last (changed 2026-12-06, about half the size before):
+  - Code and config come with the whole enclosing function or block around each change (`git diff --function-context`), Markdown with 3 lines of context. Whole files are no longer sent.
+  - Every diff line carries its line number (`+ 13:` added, `  13:` unchanged, `- old 9:` removed), so findings can still cite exact lines.
+  - `package-lock.json` is sent as a list of package changes; binary files by name only.
+  - `AGENTS.md` without the "Kalpit's role" and "Neon reviews" sections.
+  - Sizes on the foundation PRs (old → new): PR 12 about 109k → 47k tokens, PR 13 69k → 31k, PR 14 63k → 36k. A typical tool PR sends new files once instead of twice.
+  - The protected files review no longer gets protected files' old versions in full; the numbered diff shows the removed lines. A protected change it cannot cite (binary, file mode, or a lockfile with packages from outside the npm registry) counts as not run.
 - Uses the same severity scale as the deep audit (below).
 
 ## When it blocks
