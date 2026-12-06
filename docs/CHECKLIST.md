@@ -92,7 +92,8 @@ Note: there is no bot account. Agents use your GitHub account, so GitHub cannot 
   - Add the account ID there too, as `CLOUDFLARE_ACCOUNT_ID`.
 - [ ] **13. Attach desk.kalpit.me.** Workers & Pages → desk → Settings → Domains & Routes → Add → Custom Domain → `desk.kalpit.me`. Cloudflare makes the DNS record and certificate. It fails if a `desk` CNAME already exists: delete that first. The agent token cannot do this, by design.
   - After the first deploy, check the domain is still attached (not verified yet).
-- [ ] **14. Web Analytics.** Dashboard → Web Analytics → add desk.kalpit.me. Cookie-free. Share only the site token (not a secret) so it can go in the page.
+- [ ] **14. Web Analytics.** Dashboard → Web Analytics → add desk.kalpit.me. Cookie-free. Copy the site token (32 characters, not a secret) into Repo → Settings → Secrets and variables → Actions → **Variables** tab → New repository variable `CF_BEACON_TOKEN`. Without it the site deploys with no counter.
+- **If a deploy breaks the site:** follow [ROLLBACK.md](ROLLBACK.md). Each deploy waits for your Approve click, then a live smoke test runs.
 
 ## kalpit.me
 

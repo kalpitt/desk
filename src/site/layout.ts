@@ -21,6 +21,8 @@ export interface DocumentSpec {
   assets: Assets;
   /** Cloudflare Web Analytics site token. Absent: no counter at all. */
   beaconToken?: string | undefined;
+  /** Commit the page was built from, so the live smoke test can confirm the new version is served. */
+  buildId?: string | undefined;
 }
 
 export function canonical(path: string): string {
@@ -47,6 +49,7 @@ ${d.noindex ? html`<meta name="robots" content="noindex">` : html`<link rel="can
 <meta property="og:description" content="${d.description}">
 <meta property="og:url" content="${url}">
 <meta name="theme-color" content="#f5efcf">
+${d.buildId ? html`<meta name="desk-build" content="${d.buildId}">` : ''}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 ${d.assets.fonts.map((f) => html`<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>
 `)}<link rel="stylesheet" href="${d.assets.css}">
