@@ -31,12 +31,20 @@ END DIFF`;
     store: false,
     response_format: { type: 'text', mime_type: 'application/json', schema: JSON.parse(readFileSync('docs/reviews/findings-schema.json', 'utf8')) },
   };
-  const res = await fetch('https://generativelanguage.googleapis.com/v1/interactions', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(240_000),
-  });
+  const call = () =>
+    fetch('https://generativelanguage.googleapis.com/v1/interactions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(150_000),
+    });
+  let res = await call();
+  // One retry after a short pause: the free API often answers 503 or a per-minute 429 for a moment.
+  if (res.status === 429 || res.status >= 500) {
+    console.log(`The Gemini API answered HTTP ${res.status}; trying once more in 20 seconds.`);
+    await new Promise((r) => setTimeout(r, 20_000));
+    res = await call();
+  }
   if (!res.ok) return `the Gemini API answered HTTP ${res.status}${res.status === 429 ? ' (free quota used up)' : ''}`;
   const data = (await res.json()) as { output_text?: string; steps?: { type?: string; content?: { type?: string; text?: string }[] }[] };
   const text =
