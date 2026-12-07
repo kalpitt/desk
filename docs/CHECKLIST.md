@@ -10,11 +10,9 @@ Repo (public, Pages off), rulesets "Protect Main" (merge only) and "Protect deve
 
 Account `kalpit-agent`, Write collaborator, connected to your claude.ai, so cloud threads act as it (no `AGENT_GH_TOKEN` needed there). `CLAUDE_CODE_OAUTH_TOKEN` is set and `Claude review` is required on develop.
 
-## Now that agents use their own account (one time)
+## Now that agents use their own account
 
-- [Protect develop](https://github.com/kalpitt/desk/settings/rules/28883815): tick **Require review from Code Owners**.
-- [Protect Main](https://github.com/kalpitt/desk/settings/rules/28849038): required approvals **1**; add the check `Comes from develop`.
-- [production Environment](https://github.com/kalpitt/desk/settings/environments): tick **Prevent self-review** (the agent account merges checkpoints, so you can still approve the deploy).
+Done 7 Dec 2026: Code Owners review on Protect develop; 1 approval and the required check `Comes from develop` on Protect Main; Prevent self-review on production.
 
 ## Per checkpoint
 
