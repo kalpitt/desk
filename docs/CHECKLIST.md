@@ -12,9 +12,7 @@ Account `kalpit-agent`, Write collaborator, connected to your claude.ai, so clou
 
 ## Now that agents use their own account
 
-Done 7 Dec 2026: Code Owners review on Protect develop, 1 approval on Protect Main, Prevent self-review on production.
-
-Still to do: on [Protect Main](https://github.com/kalpitt/desk/settings/rules/28849038), add the required check `Comes from develop`. GitHub only lists a check after it has run once, so add it right after the first checkpoint PR (develop into main) shows it.
+Done 7 Dec 2026: Code Owners review on Protect develop; 1 approval and the required check `Comes from develop` on Protect Main; Prevent self-review on production.
 
 ## Per checkpoint
 
