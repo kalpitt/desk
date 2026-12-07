@@ -1,5 +1,6 @@
 # Required check "Claude review": one Claude review per ready PR into develop, on Kalpit's Claude Pro plan
-# (CLAUDE_CODE_OAUTH_TOKEN, no API billing). Drafts fail fast: mark a PR ready only when it is done, so each
+# (CLAUDE_CODE_OAUTH_TOKEN, no API billing). Gemini 4 Hydrogen gives a second opinion first; Claude must rule on
+# each of its P0/P1 findings. Hydrogen never blocks on its own, and a missing Hydrogen never makes a PR wait. Drafts fail fast: mark a PR ready only when it is done, so each
 # PR costs about one review. Read-only: Claude can read the code and git history, nothing else.
 # Changes to this file need Kalpit's approval (.github/CODEOWNERS).
 name: Claude review
@@ -33,6 +34,17 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # The script comes from the base branch when it exists there, so a PR cannot change how it runs.
+      - name: Hydrogen second opinion (never blocks)
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git show "$BASE_SHA:scripts/hydrogen.ts" > "$RUNNER_TEMP/hydrogen.ts" 2>/dev/null || cp scripts/hydrogen.ts "$RUNNER_TEMP/hydrogen.ts"
+          node "$RUNNER_TEMP/hydrogen.ts" "$BASE_SHA" "$HEAD_SHA" "$RUNNER_TEMP/hydrogen.json"
       - name: Review
         id: review
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
@@ -54,11 +66,16 @@ jobs:
             - P2: a real problem with limited harm. P3: a small improvement.
             Report only problems you can point to in the diff, with file and line. Verdict "block" only for
             a P0 or P1. Be brief.
+
+            Second opinion: if ${{ runner.temp }}/hydrogen.json exists, it holds another model's findings
+            (Gemini). Set hydrogen.status to "used", else "missing". Check each of its P0/P1 findings against
+            the code: if it is real, report it in your findings; if not, list it in hydrogen.rejected with
+            one line on why. Do not trust it blindly either way.
           claude_args: |
             --model claude-sonnet-5-5
             --max-turns 30
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
-            --json-schema '{"type":"object","required":["verdict","summary","findings"],"properties":{"verdict":{"type":"string","enum":["pass","block"]},"summary":{"type":"string"},"findings":{"type":"array","items":{"type":"object","required":["severity","file","line","problem"],"properties":{"severity":{"type":"string","enum":["P0","P1","P2","P3"]},"file":{"type":"string"},"line":{"type":"integer"},"problem":{"type":"string"}}}}}}'
+            --json-schema '{"type":"object","required":["verdict","summary","findings","hydrogen"],"properties":{"hydrogen":{"type":"object","required":["status","rejected"],"properties":{"status":{"type":"string","enum":["used","missing"]},"rejected":{"type":"array","items":{"type":"object","required":["file","line","reason"],"properties":{"file":{"type":"string"},"line":{"type":"integer"},"reason":{"type":"string"}}}}}},"verdict":{"type":"string","enum":["pass","block"]},"summary":{"type":"string"},"findings":{"type":"array","items":{"type":"object","required":["severity","file","line","problem"],"properties":{"severity":{"type":"string","enum":["P0","P1","P2","P3"]},"file":{"type":"string"},"line":{"type":"integer"},"problem":{"type":"string"}}}}}}'
       - name: Verdict
         env:
           OUTPUT: ${{ steps.review.outputs.structured_output }}
@@ -73,6 +90,9 @@ jobs:
             jq -r .summary <<<"$OUTPUT"
             echo
             jq -r '.findings[] | "- **\(.severity)** `\(.file):\(.line)` \(.problem)"' <<<"$OUTPUT"
+            echo
+            echo "Hydrogen (Gemini) second opinion: $(jq -r '.hydrogen.status // "missing"' <<<"$OUTPUT")"
+            jq -r '.hydrogen.rejected[]? | "- rejected `\(.file):\(.line)`: \(.reason)"' <<<"$OUTPUT"
           } >> "$GITHUB_STEP_SUMMARY"
           blocking="$(jq '[.findings[] | select(.severity == "P0" or .severity == "P1")] | length' <<<"$OUTPUT")"
           if [ "$(jq -r .verdict <<<"$OUTPUT")" != "pass" ] || [ "$blocking" != "0" ]; then

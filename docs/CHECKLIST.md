@@ -17,7 +17,6 @@ Repo (public, Pages off), rulesets "Protect Main" (merge only) and "Protect deve
    - [Protect develop](https://github.com/kalpitt/desk/settings/rules/28883815): tick **Require review from Code Owners**.
    - [Protect Main](https://github.com/kalpitt/desk/settings/rules/28849038): required approvals **1**; add the check `Comes from develop`.
    - [production Environment](https://github.com/kalpitt/desk/settings/environments): tick **Prevent self-review** (the agent account merges checkpoints, so you can still approve the deploy).
-   - `GEMINI_API_KEY` secret: delete it (no workflow uses it now).
 
 ## Per checkpoint
 

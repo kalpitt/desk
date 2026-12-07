@@ -34,7 +34,7 @@ Free everyday browser tools at desk.kalpit.me. Portfolio proof: "100+ tools buil
 - Merge into `develop` with `scripts/merge-into-develop.sh <number>` once every required check is green. GitHub enforces the checks. Never merge another thread's PR.
 - If a check or review blocks you and you think it is wrong: fix it anyway if it is cheap, otherwise ask Kalpit in one line. Never argue past a check.
 - Changes to the rules, CI, checks, deploy, headers or the privacy pages need Kalpit's approval ([CODEOWNERS](.github/CODEOWNERS)). Say in the PR, in plain words, what the change does and why.
-- Gemini Hydrogen (agy on Kalpit's Mac) may comment on a PR. It is advice: check a finding is real before acting on it.
+- The Claude review first gets a second opinion from Gemini Hydrogen and rules on each of its P0/P1 findings. Hydrogen never blocks on its own; if its free quota is out, Claude reviews alone.
 
 ## Kalpit's role
 
