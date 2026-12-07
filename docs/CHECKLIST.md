@@ -8,7 +8,7 @@ Repo (public, Pages off), rulesets "Protect Main" (merge only) and "Protect deve
 
 ## Agent account (done 7 Dec 2026)
 
-Account `kalpit-agent`, Write collaborator, connected to your claude.ai, so cloud threads act as it (no `AGENT_GH_TOKEN` needed there). `CLAUDE_CODE_OAUTH_TOKEN` is set and `Claude review` is required on develop. If a Mac agent ever needs GitHub writes, give it a [fine-grained token](https://github.com/settings/personal-access-tokens/new) made in `kalpit-agent`: only `kalpitt/desk`; Contents, Pull requests, Issues, Actions, Workflows read and write; Metadata read; 90 days. Never in chat.
+Account `kalpit-agent`, Write collaborator, connected to your claude.ai, so cloud threads act as it (no `AGENT_GH_TOKEN` needed there). `CLAUDE_CODE_OAUTH_TOKEN` is set and `Claude review` is required on develop. Mac agents use the same account through your claude.ai, so no extra token is needed.
 
 ## Now that agents use their own account (one time)
 
