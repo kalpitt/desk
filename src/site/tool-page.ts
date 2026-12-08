@@ -48,6 +48,17 @@ function option(o: OptionSpec, all: readonly OptionSpec[]): Safe {
 <label for="${id}">${o.label}${o.unit ? html` <span class="unit">(${o.unit})</span>` : ''}</label>
 <input id="${id}" name="${o.id}" type="number" inputmode="decimal" min="${o.min}" max="${o.max}" step="${o.step}" value="${o.default}">
 </div>`;
+    case 'text':
+      if (o.multiline) {
+        return html`<div class="field field-text"${show}>
+<label for="${id}">${o.label}</label>
+<textarea id="${id}" name="${o.id}" rows="10" spellcheck="false" maxlength="${o.maxChars}">${o.default}</textarea>
+</div>`;
+      }
+      return html`<div class="field"${show}>
+<label for="${id}">${o.label}</label>
+<input id="${id}" name="${o.id}" type="text" spellcheck="false" autocomplete="off" maxlength="${o.maxChars}" value="${o.default}">
+</div>`;
     case 'checkbox':
       return html`<div class="field field-check"${show}>
 <input id="${id}" name="${o.id}" type="checkbox"${o.default ? html` checked` : ''}>
@@ -90,6 +101,9 @@ function limitItems(t: ToolDefinition): Safe {
 export function toolPageBody(t: ToolDefinition, workerUrl: string, related: readonly ToolDefinition[]): Safe {
   const cat = CATEGORIES[t.category];
   const live = t.input.kind === 'text' && t.input.live === true;
+  // Large text boxes (multiline text options) sit under the main text box; the rest go in the Options box.
+  const boxes = t.options.filter((o) => o.type === 'text' && o.multiline);
+  const small = t.options.filter((o) => !(o.type === 'text' && o.multiline));
   return html`<nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Desk</a> <span aria-hidden="true">/</span> <a href="/${t.category}">${cat.name}</a> <span aria-hidden="true">/</span> <span aria-current="page">${t.name}</span></nav>
 <h1>${t.name}</h1>
 <p class="lead">${t.lead} ${copy.promise}</p>
@@ -97,7 +111,8 @@ export function toolPageBody(t: ToolDefinition, workerUrl: string, related: read
 <section class="shell" id="tool" aria-label="${t.name}" data-tool-shell data-worker="${workerUrl}">
 <div class="shell-stage" data-stage="input">
 ${inputArea(t)}
-${t.options.length > 0 ? html`<fieldset class="options" data-options><legend>Options</legend>${t.options.map((o) => option(o, t.options))}</fieldset>` : ''}
+${boxes.length > 0 ? html`<div class="text-boxes" data-options>${boxes.map((o) => option(o, t.options))}</div>` : ''}
+${small.length > 0 ? html`<fieldset class="options" data-options><legend>Options</legend>${small.map((o) => option(o, t.options))}</fieldset>` : ''}
 ${live ? '' : html`<button type="button" class="button button-primary button-run" data-run>${t.action}</button>`}
 </div>
 <div class="shell-stage" data-stage="busy" hidden>

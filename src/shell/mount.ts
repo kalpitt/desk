@@ -48,7 +48,9 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   const textActions = q<HTMLElement>(root, '[data-text-actions]');
   const copyBtn = q<HTMLButtonElement>(root, '[data-copy]');
   const downloadText = q<HTMLAnchorElement>(root, '[data-download-text]');
-  const optionsBox = opt<HTMLFieldSetElement>(root, '[data-options]');
+  // Options live in the Options box, and large text options in their own box under the main text box.
+  const optionBoxes = [...root.querySelectorAll<HTMLElement>('[data-options]')];
+  const optionEl = <T extends Element>(id: string) => root.querySelector<T>(`#opt-${id}`);
   const fileInput = opt<HTMLInputElement>(root, '[data-file-input]');
   const fileList = opt<HTMLUListElement>(root, '[data-file-list]');
   const dropzone = opt<HTMLElement>(root, '[data-dropzone]');
@@ -234,12 +236,13 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   const readOptions = (): OptionValues => {
     const values: OptionValues = {};
     for (const o of def.options) {
-      const el = optionsBox?.querySelector<HTMLInputElement | HTMLSelectElement>(`#opt-${o.id}`);
+      const el = optionEl<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(o.id);
       if (!el) {
         values[o.id] = o.default;
         continue;
       }
       if (o.type === 'checkbox') values[o.id] = (el as HTMLInputElement).checked;
+      else if (o.type === 'text') values[o.id] = el.value.slice(0, o.maxChars);
       else if (o.type === 'number') {
         const n = Number(el.value);
         values[o.id] = Number.isFinite(n) ? Math.min(o.max, Math.max(o.min, n)) : o.default;
@@ -466,8 +469,10 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   };
   if (live) {
     textInput?.addEventListener('input', scheduleLive);
-    optionsBox?.addEventListener('input', scheduleLive);
-    optionsBox?.addEventListener('change', scheduleLive);
+    for (const box of optionBoxes) {
+      box.addEventListener('input', scheduleLive);
+      box.addEventListener('change', scheduleLive);
+    }
   }
 
   copyBtn.addEventListener('click', () => {
@@ -529,7 +534,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   // Sliders show their value next to them.
   for (const o of def.options) {
     if (o.type !== 'number' || !o.slider) continue;
-    const el = optionsBox?.querySelector<HTMLInputElement>(`#opt-${o.id}`);
+    const el = optionEl<HTMLInputElement>(o.id);
     const out = el?.parentElement?.querySelector<HTMLOutputElement>('[data-slider-value]');
     if (!el || !out) continue;
     const update = () => {
@@ -539,15 +544,15 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     update();
   }
   // Options that only apply in one mode (OptionSpec.showIf).
-  const dependents = optionsBox ? [...optionsBox.querySelectorAll<HTMLElement>('[data-show-if]')] : [];
+  const dependents = [...root.querySelectorAll<HTMLElement>('[data-options] [data-show-if]')];
   const applyShowIf = () => {
     for (const field of dependents) {
-      const ctl = optionsBox?.querySelector<HTMLSelectElement>(`#opt-${field.dataset.showIf ?? ''}`);
+      const ctl = optionEl<HTMLSelectElement>(field.dataset.showIf ?? '');
       field.hidden = ctl?.value !== field.dataset.showIfValue;
     }
   };
   if (dependents.length > 0) {
-    optionsBox?.addEventListener('change', applyShowIf);
+    for (const box of optionBoxes) box.addEventListener('change', applyShowIf);
     applyShowIf();
   }
 

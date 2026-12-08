@@ -88,7 +88,7 @@ test('text over the limit is refused without starting a worker', async ({ page }
 test('a run that never ends is stopped by the time limit, and the page stays usable', async ({ page }) => {
   await open(page);
   await box(page).fill('hang forever');
-  await expect(error(page)).toContainText('This took longer than 2 seconds');
+  await expect(error(page)).toHaveText('This took longer than 2 seconds, so it was stopped. Try shorter text or a simpler pattern.');
   await expect(result(page)).toBeHidden();
   await box(page).fill('fine');
   await expect(output(page)).toHaveValue('FINE');
@@ -99,4 +99,28 @@ test('errors from the worker are worded by ToolShell', async ({ page }) => {
   await open(page);
   await box(page).fill('damaged text');
   await expect(error(page)).toHaveText('This file looks damaged, so it could not be read. Try another copy of it.');
+  await box(page).fill('pattern [');
+  await expect(error(page)).toHaveText('That pattern is not a valid regular expression. Check for a bracket or a backslash that is not closed or escaped.');
+});
+
+test('text options feed the job, re-run a live tool as you type, and are cut at their limit', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  // The large text box sits under the main text box, outside the Options box.
+  await expect(page.locator('fieldset.options').getByLabel('Second text')).toHaveCount(0);
+  await expect(page.locator('.text-boxes').getByLabel('Second text')).toBeVisible();
+  await box(page).fill('abc');
+  await expect(output(page)).toHaveValue('ABC');
+  await page.getByLabel('Add at the end').fill(' ₹ नमस्ते');
+  await expect(output(page)).toHaveValue('ABC ₹ नमस्ते');
+  await page.getByLabel('Second text').fill('दूसरा पाठ');
+  await expect(page.locator('[data-metrics]')).toContainText('Second text characters9');
+  // maxlength stops typing past the limit, and ToolShell cuts anything longer that gets in another way.
+  await page.getByLabel('Add at the end').evaluate((el: HTMLInputElement) => {
+    el.removeAttribute('maxlength');
+    el.value = '0123456789ABCDEF';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expect(output(page)).toHaveValue('ABC0123456789');
+  await expectClean(page, w);
 });

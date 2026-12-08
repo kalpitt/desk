@@ -109,8 +109,10 @@ export const copy = {
         return `${file} is password-protected. Unlock it first, then try again.`;
       case 'too-complex':
         return `${file} is too complex to handle safely in a browser. Try a smaller or simpler file.`;
+      case 'bad-pattern':
+        return 'That pattern is not a valid regular expression. Check for a bracket or a backslash that is not closed or escaped.';
       case 'timeout':
-        return `This took longer than ${Math.round((ctx.timeoutMs ?? 0) / 1000)} seconds, so it was stopped. Try a smaller file.`;
+        return `This took longer than ${Math.round((ctx.timeoutMs ?? 0) / 1000)} seconds, so it was stopped. ${ctx.input?.kind === 'text' ? 'Try shorter text or a simpler pattern.' : 'Try a smaller file.'}`;
       case 'cancelled':
         return 'Stopped. Nothing was saved.';
       case 'out-of-memory':

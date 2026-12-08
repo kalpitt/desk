@@ -11,7 +11,15 @@ defineWorker(async (input, options) => {
     }
   }
   if (text.startsWith('damaged')) throw new ToolError('damaged');
+  if (text.startsWith('pattern')) throw new ToolError('bad-pattern');
   if (text.startsWith('slow')) await new Promise((r) => setTimeout(r, 600));
-  const out = options.mode === 'lower' ? text.toLowerCase() : text.toUpperCase();
-  return { text: out, textName: 'changed.txt', metrics: [{ label: 'Characters', value: [...text].length }] };
+  const out = (options.mode === 'lower' ? text.toLowerCase() : text.toUpperCase()) + String(options.suffix ?? '');
+  return {
+    text: out,
+    textName: 'changed.txt',
+    metrics: [
+      { label: 'Characters', value: [...text].length },
+      { label: 'Second text characters', value: [...String(options.second ?? '')].length },
+    ],
+  };
 });
