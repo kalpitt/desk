@@ -34,7 +34,7 @@ for (let attempt = 1; attempt <= 24; attempt++) {
 
 function checkHeaders(path: string, res: Response) {
   const csp = res.headers.get('content-security-policy') ?? '';
-  if (!csp.includes("default-src 'none'") || !csp.includes("frame-ancestors 'none'") || /unsafe-/.test(csp)) {
+  if (!csp.includes("default-src 'none'") || !csp.includes("frame-ancestors 'none'") || /'unsafe-/.test(csp)) {
     problems.push(`${path}: CSP header missing or weaker than expected: "${csp}"`);
   }
   if (res.headers.get('x-content-type-options') !== 'nosniff') problems.push(`${path}: no X-Content-Type-Options: nosniff`);

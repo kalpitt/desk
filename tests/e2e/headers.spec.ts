@@ -31,7 +31,8 @@ for (const path of PATHS) {
     expect(d.get('require-trusted-types-for')).toEqual(["'script'"]);
     expect(d.get('trusted-types')).toEqual(['desk']);
     // Scripts and connections: this site, plus only the Cloudflare Web Analytics counter.
-    expect(d.get('script-src')).toEqual(["'self'", 'https://static.cloudflareinsights.com']);
+    // 'wasm-unsafe-eval' compiles WebAssembly from this site only; 'unsafe-eval' (eval, new Function) stays out.
+    expect(d.get('script-src')).toEqual(["'self'", "'wasm-unsafe-eval'", 'https://static.cloudflareinsights.com']);
     expect(d.get('connect-src')).toEqual(["'self'", 'https://cloudflareinsights.com']);
     for (const [name, values] of d) {
       for (const v of values) {
@@ -50,6 +51,14 @@ for (const path of PATHS) {
     }
   });
 }
+
+test('only the QR code scanner may ask for the camera, and nothing else changes there', async ({ request }) => {
+  const site = (await request.get('/')).headers()['permissions-policy'] ?? '';
+  const scanner = (await request.get('/qr-code-scanner')).headers()['permissions-policy'] ?? '';
+  expect(scanner.split(',').length, 'one Permissions-Policy value, not two joined').toBe(site.split(',').length);
+  expect(scanner).toBe(site.replace('camera=()', 'camera=(self)'));
+  for (const feature of ['microphone', 'geolocation', 'payment', 'usb', 'display-capture']) expect(scanner).toContain(`${feature}=()`);
+});
 
 test('hashed assets are cached for a year, pages are revalidated', async ({ request, page }) => {
   await page.goto('/');

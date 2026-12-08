@@ -21,7 +21,7 @@ Free everyday browser tools at desk.kalpit.me. Portfolio proof: "100+ tools buil
 
 - Public repo `kalpitt/desk`, written from scratch: no code from Kalpit's other repos.
 - Cloudflare Workers Static Assets. Deploys only from `main`, each one approved by Kalpit. Never approve a deployment.
-- Licences: MIT, Apache-2.0, BSD, ISC, 0BSD; OFL-1.1 for fonts (licence in `/licenses`). Never MuPDF, Ghostscript WASM, heic2any, or libavif before 1.3.0.
+- Licences: MIT, Apache-2.0, BSD, ISC, 0BSD; OFL-1.1 for fonts (licence in `/licenses`). LGPL only as separate, unchanged files from `licenses/manifest.json`, never bundled into our code (decided 8 Dec). Never GPL or AGPL, MuPDF, Ghostscript WASM, heic2any, or libavif before 1.3.0.
 - Scope: [docs/LAUNCH-50.md](docs/LAUNCH-50.md). No India finance calculators, audio/video or AI tools. Flat URLs (`/merge-pdf`).
 - Design "Paper desk": grid-paper edges, index cards in the directory only, a clean white work area, a rubber stamp on finish. Bricolage Grotesque headings, IBM Plex Sans body (`latin-ext`), system monospace numbers. No glass, gradients, glows or heavy shadows.
 - Voice: plain, short, specific. The desk metaphor only on home, empty state, 404 and footer. Never: seamless, effortless, powerful, supercharge, elevate, "Oops", exclamation marks, emoji, fake numbers.

@@ -3,8 +3,10 @@
 # tests/e2e/headers.spec.ts checks these properties on the served pages, so a weaker policy fails the tests.
 # No upgrade-insecure-requests: every resource is same-origin HTTPS already (HSTS), and WebKit applies it to
 # http://127.0.0.1 in tests, which breaks local runs.
+# 'wasm-unsafe-eval' lets pages and workers compile WebAssembly (image codecs, qpdf, pdf.js decoders, harfbuzz).
+# It does not allow eval() or new Function(), and WASM files still have to come from this site ('self').
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types desk
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types desk
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY
@@ -18,3 +20,9 @@
 
 /fonts/*
   Cache-Control: public, max-age=604800
+
+# QR code scanner: the camera, on this one page only, so a QR code can be read live. Frames stay in the browser.
+# "! Permissions-Policy" drops the site-wide value before setting this one (Cloudflare _headers detach syntax).
+/qr-code-scanner
+  ! Permissions-Policy
+  Permissions-Policy: accelerometer=(), autoplay=(), camera=(self), display-capture=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(), publickey-credentials-get=(), serial=(), usb=(), xr-spatial-tracking=()

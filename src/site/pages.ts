@@ -13,6 +13,8 @@ export interface LicenceEntry {
   /** Path of the licence text under /licenses/. */
   file: string;
   homepage?: string | undefined;
+  /** Where to get the source code (shown for LGPL files). */
+  sourceUrl?: string | undefined;
 }
 
 function card(t: ToolDefinition): Safe {
@@ -107,7 +109,8 @@ export function licencesBody(entries: readonly LicenceEntry[]): Safe {
 <tbody>
 <tr><td><a href="${REPO_URL}">Desk</a></td><td>this site</td><td><a href="/licenses/desk.txt">MIT</a></td><td>Everything not listed below</td></tr>
 ${entries.map(
-  (e) => html`<tr><td>${e.homepage ? html`<a href="${e.homepage}">${e.name}</a>` : e.name}</td><td>${e.version}</td><td><a href="/licenses/${e.file}">${e.licence}</a></td><td>${e.use}</td></tr>
+  // Package names are code, not prose: <code> keeps them out of the spelling check.
+  (e) => html`<tr><td>${e.homepage ? html`<a href="${e.homepage}"><code>${e.name}</code></a>` : html`<code>${e.name}</code>`}</td><td>${e.version}</td><td><a href="/licenses/${e.file}">${e.licence}</a>${e.sourceUrl ? html` (<a href="${e.sourceUrl}">source code</a>)` : ''}</td><td>${e.use}</td></tr>
 `,
 )}</tbody>
 </table>

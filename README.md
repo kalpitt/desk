@@ -34,4 +34,4 @@ npm run test:e2e          # browser tests (builds the test pages first)
 
 ## Licence
 
-[MIT](LICENSE). Third-party code shipped by Desk must be MIT, Apache-2.0, BSD, ISC or 0BSD; fonts may be OFL-1.1. The list is on the site at [/licenses](https://desk.kalpit.me/licenses).
+[MIT](LICENSE). Third-party code shipped by Desk must be MIT, Apache-2.0, BSD, ISC or 0BSD; fonts may be OFL-1.1; LGPL code only as separate, unchanged files. The list is on the site at [/licenses](https://desk.kalpit.me/licenses).
