@@ -1,103 +1,122 @@
 # Wait screen: plan
 
-Status: **proposal, not built.** Kalpit picked the design on 9 Dec 2026 (mockup: "Combined" in the Desk wait animation concepts canvas). This file says how to build it into ToolShell so every tool gets it with no tool code. Gemini 4 Neon reviews it first ([review pack](../reviews/REVIEW-PACK-NEON-WAIT-SCREEN.md)).
+Status: **proposal, not built.** Kalpit picked the design on 9 Dec 2026 (mockup: "Combined" in the Desk wait animation concepts canvas). This file says how to build it into ToolShell so every tool gets it with no tool code. Reviewed by Gemini 4 Neon on 9 Dec ([answer](../reviews/2026-12-09-neon-wait-screen.md)); the changes it led to are listed at the end.
 
 ## What the user sees
 
 While a job runs, the busy stage of ToolShell shows four things:
 
 1. **Pencil round the sheet.** A line is drawn round the edge of the white work area. All the way round = done. A small pencil sits at the tip of the line.
-2. **Filling stamp.** The tool's own stamp word (`stamp` in `tool.ts`: MERGED, COMPRESSED...) is shown big and pale, and fills with red ink from left to right as the job moves. At the end it drops into place, as the finish stamp does today.
-3. **Status line.** "File 2 of 4 · 45%" in monospace. This is the existing screen-reader status.
-4. **One fact at a time.** A big word or number with a highlighter stroke under it, then one short line. Four dots show which fact is on screen.
-
-Then the result stage appears as it does today.
+2. **Filling stamp.** The tool's own stamp word (`stamp` in `tool.ts`: MERGED, COMPRESSED...) is shown big and pale, centred, and fills with red ink from left to right as the job moves. It is a progress indicator only: when the job ends, the result stage and its existing stamp take over as today.
+3. **Status line.** The existing screen-reader status, with "File 2 of 4" added when it is known (below).
+4. **One fact per job.** A big word or number with a highlighter stroke under it, then one short line. The fact does not change during a job. Each new job in the same visit shows the next fact (a counter in memory, no storage).
 
 ## How it adapts to each tool
 
-A tool adds nothing. Everything comes from data that already exists or is generated at build time.
+A tool adds nothing. Everything comes from data that already exists or is generated.
 
 | Piece | Comes from | Per-tool work |
 | --- | --- | --- |
 | Stamp word | `ToolDefinition.stamp` (already required) | None |
-| Stamp size | Build sets a size class from the word's length (6 letters = 54px, 10 letters = about 36px) so it fits a 320px phone | None |
-| Status line | Existing `copy.workingPct`, plus "File N of M" when the input is files | None |
-| Facts | A shared list in `src/site/copy.ts`, with values filled in at build time (table below) | None |
-| Progress | `ctx.progress()`, already called by tools | Better steps in 2 tools (below) |
+| Stamp size | Container-relative CSS: `container-type: inline-size` on the busy stage, `font-size: clamp(1.75rem, 14cqi, 3.5rem)`, `white-space: nowrap`. A tool check caps `stamp` at one word of 12 letters or fewer | None |
+| Status line | Existing `copy.working` / `copy.workingPct` | None |
+| "File N of M" | Shown only when the input has more than one file **and** the worker passed a valid file index (below). Never guessed from the percent | None (optional for tools) |
+| Facts | A shared list in `src/site/copy.ts`; the test count comes from a generated file (below) | None |
+| Progress | `ctx.progress()`, already called by tools | Finer steps in 2 tools (below) |
 
 ### Facts
 
-All wording lives in `copy.ts` (AGENTS.md rule 5). Every number is computed by the build from the repo, never typed by hand ("no fake numbers").
+All wording lives in `copy.ts` (AGENTS.md rule 5). Every number is generated, never typed ("no fake numbers"). No fact uses a number that is not counted.
 
-| Hero | Line | Source of the number |
+| Hero | Line | Source |
 | --- | --- | --- |
-| 0 uploads | Your files stay on this phone (or "computer"). It all runs in your browser. | No number to compute: it restates the privacy promise, which CSP and tests already enforce |
-| {n} tests | check {tool} in {b} browsers, phone included, before every release. | `n`: tests in `tests/unit/<slug>.test.ts` and `tests/e2e/<slug>.spec.ts`, counted with `vitest list --json` and `playwright test --list --reporter=json` (no regex). `b`: Playwright projects |
+| Stays here | Your files never leave this device. There is no upload server: it all runs in your browser. | The privacy promise, enforced by the CSP and tests. Not a number, so it cannot read as a live counter |
+| {n} tests | check {tool} in Chrome, Firefox and Safari, phone included, before every release. | `n` = unique test cases in `tests/unit/<slug>.test.ts` and `tests/e2e/<slug>.spec.ts` (Playwright entries de-duplicated by file + title path, so one test run in 5 projects counts once). The browsers are named from `playwright.config.ts` engines, not counted |
 | AI-built | Agents wrote this tool. Tests and a second AI review check every change. | None |
 | Kalpit | made Desk in Bengaluru, as proof that AI-built tools can be reliable. | None |
 
-"phone" or "computer" is picked on the page from `matchMedia('(pointer: coarse)')`. Every tool already needs its own browser test to pass CI (`scripts/checks/tool-tests.ts`), so `n` is never 0.
+"this device", never "this phone": `pointer: coarse` also matches tablets and touch laptops.
+
+**Where `n` comes from.** Not from the build: `scripts/build.ts` stays a fast esbuild + HTML step with no test runners. A new script, `scripts/facts.ts`, runs `vitest list --json` and `playwright test --list --reporter=json`, and writes `src/site/facts.json` (`{ "merge-pdf": { "tests": 18 } }`). The build only reads that file. A CI check (`scripts/checks/facts.ts`) runs the same count and fails if `facts.json` is out of date, so a tool PR that adds tests also updates the file. A tool missing from the file gets no test-count fact (the other three still show).
 
 ## When it shows
 
-- **Jobs under 400 ms show no wait screen.** ToolShell waits 400 ms before it shows the busy stage. If the result comes first, it goes straight to the result and its stamp. No flash, and no added delay.
+- **Jobs under 400 ms show no wait screen.** ToolShell waits 400 ms before it shows the busy stage. If the result comes first, it goes straight to the result. No minimum display time: a finished result is never held back for an animation.
+- **Focus during those 400 ms.** Today `run()` sets `runBtn.disabled = true`, which would drop focus to the page body for 400 ms. Instead the button gets `aria-disabled="true"` and a "busy" look on the first frame after the press (the existing `running` guard already blocks a second run). Focus moves to Cancel only when the busy stage appears, and to the result heading when the result appears, as today.
 - **Instant tools never see it.** Text and developer tools that update as you type (Word counter, Regex tester) have no busy stage.
-- **Long jobs** (over 30 s, for example 100+ PDFs) keep rotating facts. One fact stays at least 6 s.
 
 ## Progress has to be honest and smooth
 
 Today some tools jump: Compress image reports once per file, so one big photo goes 0 to 100 in one step.
 
 - **Smoothing, not faking.** The display eases towards the last real value over 300 ms. It never goes past the real value.
-- **No progress yet** (for example while WASM loads): the pencil draws a short dash that moves round the edge, so it looks alive without a fake number. The status line says "Starting" with no percent.
-- **Finer steps** in tool code (separate PR per tool): Merge PDF reports per page copied, not per file. Compress image reports per encode attempt inside a file (the "to a size in KB" mode tries several qualities).
-- `WorkerContext.progress` keeps its signature. An optional second argument, `{ file: index }`, lets "File N of M" be exact.
+- **No progress yet** (for example while WASM loads): the pencil draws a short dash that moves round the edge, with no percent. After 5 s with no progress event the status line says "Working on it." (`copy.working`), so a tool that never reports progress still reads as alive. With reduced motion there is no moving dash: the edge stays still.
+- **File index.** `WorkerContext.progress(value, { file })` gets an optional second argument. `ToMain`'s progress message gains `file?: number`, which `runJob` checks (whole number, within the file count) before passing it on. The 100 ms throttle in `worker-host.ts` always lets a message through when `file` changes.
+- **Finer steps** in tool code (separate PR per tool): Merge PDF reports per page copied and passes the file index. Compress image reports per encode attempt inside a file (the "to a size in KB" mode tries several qualities).
 
 ## How it is built
 
 All in ToolShell, behind the same `data-stage="busy"` element.
 
-- **Markup** (`src/site/tool-page.ts`): the busy stage gets an SVG frame (`aria-hidden`), the stamp word twice (pale and red), the status line and a facts block. The facts are rendered into the HTML at build time, so no text is created with JavaScript.
-- **Drawing** (`src/shell/wait.ts`, new, about 150 lines): one `requestAnimationFrame` loop that runs only while the busy stage is visible and stops on result, error or Cancel.
-  - The line uses an SVG `rect` with `pathLength="1"` and `stroke-dashoffset`, so it fits any sheet size.
-  - The pencil's position is worked out from the sheet's size (`ResizeObserver`), and moved with `transform` only.
-  - The red stamp word is clipped with `clip-path: inset(0 X% 0 0)`.
-  - Values are set with `element.style.setProperty('--p', ...)`. This is the CSSOM, which our CSP allows (`style-src 'self'` blocks only style attributes in markup and `setAttribute('style')`).
-- **Styles** (`src/styles/site.css`): uses existing tokens only (`--stamp`, `--ink`, `--rule`, `--paper`). One new token for the highlighter yellow, checked for contrast against ink text. No gradients, glows or shadows.
-- **Cost:** about 3 KB of JS and 1 KB of CSS, gzipped. The heavy work is in the worker, so the main thread is free for the animation. The loop pauses on its own when the tab is hidden.
+- **Markup** (`src/site/tool-page.ts`): the busy stage gets an SVG frame (`aria-hidden`), the stamp word twice (pale and red), the status line and the facts block. All four facts are rendered into the HTML at build time, hidden; JavaScript only unhides one. No text is created with JavaScript.
+- **Drawing** (`src/shell/wait.ts`, new, about 150 lines):
+  - A `requestAnimationFrame` loop runs only while the shown value is catching up with the real one, or while the "no progress yet" dash moves. It stops as soon as they match, and starts again on the next progress message. It always stops on result, error or Cancel.
+  - The line: SVG `rect` with `pathLength="1000"` (not 1, which can round badly in WebKit) and `stroke-dashoffset`.
+  - The pencil: moved with `transform` only. Its position is worked out from the sheet's size, read by a `ResizeObserver` that ignores 0 x 0 sizes (while hidden) and is disconnected when the busy stage closes.
+  - The red stamp word: `clip-path: inset(0 X% 0 0)`.
+  - Values are set with `style.setProperty('--p', ...)` on each leaf element that uses them (the line, the pencil, the red word), never on the busy stage itself, so a change does not restyle everything inside it.
+- **CSP and Trusted Types rules for this code:**
+  - Starting values (`--p: 0`) go in `src/styles/site.css`, never in a `style=""` attribute in the HTML (blocked by `style-src 'self'`).
+  - `wait.ts` may only use `textContent`, `hidden`, `dataset` and `style.setProperty`. No `innerHTML` (blocked by Trusted Types: our `desk` policy only creates script URLs).
+- **Styles** (`src/styles/site.css`): existing tokens (`--stamp`, `--ink`, `--rule`, `--paper`), plus one new highlighter yellow behind ink text. No gradients, glows or shadows.
+- **Cost:** about 3 KB of JS and 1 KB of CSS, gzipped. Between progress messages the main thread does nothing, so Cancel stays responsive on a slow phone.
 
 ## Accessibility
 
-- The pencil, line and stamp are decoration: `aria-hidden="true"`.
+- The pencil, line and stamp are decoration: `aria-hidden="true"`. They are not used as the only sign of state, so their pale colours do not need 3:1 contrast (WCAG 1.4.11); the status text carries the state.
 - The existing `<progress>` stays in the page, visually hidden, with the same value, so screen readers and the current tests keep working.
-- The status line stays the only live region and still announces every 25% only. Facts are not announced (they would interrupt), but they are normal text a screen reader can reach.
-- Focus stays on Cancel, as today.
-- **Moving content that lasts over 5 s needs a pause (WCAG 2.2.2).** The fact dots are buttons: tapping one shows that fact and stops the rotation. The pencil is tied to real progress, so it counts as a progress indicator.
-- **`prefers-reduced-motion: reduce`:** no pencil, no easing, no stamp drop, no highlighter sweep, and facts change without a fade. The line and the stamp fill still show progress.
-- Colours: stamp red and ink on white already pass 4.5:1. The pale stamp word is decoration; the real status is the text line.
+- The status line stays the only live region and still announces every 25% only. The fact is not announced (it would interrupt), but it is normal text a screen reader can reach.
+- **No auto-updating content**, so WCAG 2.2.2 (Pause, Stop, Hide) does not apply: the fact stays put, and the line and stamp are progress indicators tied to real progress.
+- **`prefers-reduced-motion: reduce`:** the `requestAnimationFrame` loop never starts. `--p` is set straight from each progress message: no pencil, no easing, no moving dash, no highlighter sweep. The line and stamp still fill in steps.
+- Colours: stamp red and ink on white pass 4.5:1. Highlighter yellow sits behind ink text; the text-on-yellow contrast is checked in the unit test.
 
 ## Tests
 
-- **Unit:** the facts builder (no `{placeholder}` left, numbers equal the counts from the test lists, every tool's stamp fits its size class); the progress smoother (never goes past the real value, reaches 1 at the end).
-- **Browser** (`tests/e2e/shell.spec.ts`, using the test-only Test echo tool):
-  - a slow job shows the frame, the stamp word and a fact, and still announces 25% steps;
-  - a job under 400 ms never shows the busy stage;
-  - Cancel still works and stops the loop;
-  - with reduced motion emulated, no element is animated (`getAnimations()` is empty);
+- **Unit:** the facts list (no `{placeholder}` left; every tool's stamp is one word of 12 letters or fewer); the progress smoother (never goes past the real value, reaches 1 at the end); `runJob` rejects bad `file` values; text-on-highlighter contrast is at least 4.5:1.
+- **CI check:** `scripts/checks/facts.ts` fails when `src/site/facts.json` does not match the counted tests.
+- **Browser** (`tests/e2e/shell.spec.ts`, using the test-only Test echo tool, with its slow mode kept well over 400 ms):
+  - a slow job shows the frame, the stamp word and one fact, and still announces 25% steps;
+  - a job under 400 ms never shows the busy stage, and focus never lands on `<body>`;
+  - focus is on Run during the first 400 ms, then on Cancel;
+  - Cancel still works and stops the loop; the two existing tests that expect Cancel at once ("Cancel stops the job at once", "a runaway job is stopped by the time limit") wait for the busy stage first;
+  - with reduced motion emulated: `getAnimations()` is empty **and** `--p` does not change between progress messages (no loop running);
+  - the stamp word does not overflow at 320 px wide, for the longest stamp of any tool;
   - `expectClean()`: no CSP errors, no console errors, no outside requests.
-- Phone screenshot in the PR at 360px wide, so the stamp word and facts are checked to fit.
+- Phone screenshot in the PR at 320 px and 390 px wide.
 
 ## Pull requests, in order
 
-1. **ToolShell wait screen** (`tool-page.ts`, `mount.ts`, new `wait.ts`, `site.css`, `copy.ts`, tests). Facts without the test count for now.
-2. **Test count fact** in `scripts/build.ts`. This file is protected, so **Kalpit approves this PR**.
+1. **ToolShell wait screen** (`tool-page.ts`, `mount.ts`, `runner.ts`, `worker-host.ts`, `types.ts`, new `wait.ts`, `site.css`, `copy.ts`, tests). Facts without the test count for now.
+2. **Test count fact**: `scripts/facts.ts`, `src/site/facts.json`, `scripts/checks/facts.ts`, CI step, and reading the file in `scripts/build.ts`. These files are protected, so **Kalpit approves this PR**.
 3. **Finer progress** in Merge PDF, then Compress image, one PR each.
 
 Each PR has its own preview link to try on a phone before merge.
 
-## Open questions for Neon
+## Neon review, 9 Dec: what changed
 
-1. Is "0 uploads" an honest claim to show as a number, given it is the design (no upload code, CSP), not a live measurement?
-2. Is the 400 ms threshold right, or should the wait screen also stay up a minimum time once shown, to avoid a half-drawn flash?
-3. Do rotating facts plus the dot buttons meet WCAG 2.2.2, or is one fact per job safer?
-4. Is anything here likely to hurt Core Web Vitals (INP while busy) on a low-end Android phone?
+| # | Neon finding | Taken? | Change |
+| --- | --- | --- | --- |
+| 1 | Test and browser counts overcount | Yes | Unique tests only; browsers named, not counted |
+| 2 | "this phone" is wrong on tablets | Yes | Always "this device" |
+| 3, 5 | Rotating facts and dot buttons fail WCAG 2.2.2, 2.5.8, 1.4.11 | Yes, Kalpit to confirm | One fact per job, no dots |
+| 4 | 400 ms delay drops focus | Yes | `aria-disabled` on Run, focus moves only when a stage shows |
+| 6 | Reduced-motion test misses the JS loop | Yes | No loop at all with reduced motion; test checks `--p` too |
+| 7 | 60 fps repaints on slow phones | Yes | Loop stops when caught up; `--p` on leaves; `pathLength="1000"` |
+| 8 | Test runners inside the build | Yes | Separate script writes `facts.json`; CI checks it |
+| 9 | Long stamps overflow at 320 px | Yes | Container-relative size, `nowrap`, 12-letter cap |
+| 10 | "File N of M" and "Starting" can mislead | Yes | Only with a real file index; "Working on it." after 5 s |
+| 11 | CSP and Trusted Types traps | Yes | Written down as rules above |
+| 12 | Busy stamp choreographed into result stamp | Yes | Busy stamp is a progress indicator only |
+| Q1 | "0 uploads" reads like a live counter | Yes | Hero is "Stays here" |
+| Q2 | 400 ms, no minimum time | Yes | As planned |
+| Q4 | Run press feels slow while files are read | Yes | Busy look on Run on the first frame |
