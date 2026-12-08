@@ -34,7 +34,7 @@ Free everyday browser tools at desk.kalpit.me. Portfolio proof: "100+ tools buil
 - Each tool has its own browser test, `tests/e2e/<tool>.spec.ts`, that calls `expectClean()`.
 - Merge your own PR once GitHub shows it mergeable: `gh api -X PUT repos/kalpitt/desk/pulls/<n>/merge -f merge_method=squash -f sha=<head sha>`. GitHub enforces the checks and approvals. Never merge another thread's PR.
 - If a check or review blocks you and you think it is wrong: fix it anyway if it is cheap, otherwise ask Kalpit in one line. Never argue past a check.
-- Changes to the rules, CI, checks, deploy, headers or the privacy pages need Kalpit's approval ([CODEOWNERS](.github/CODEOWNERS)). Say in the PR, in plain words, what the change does and why. Once he approves, merge it yourself; if GitHub refuses (workflow files), ask him to merge.
+- Changes to the rules, CI, checks, deploy, headers or the privacy pages need Kalpit's approval ([CODEOWNERS](.github/CODEOWNERS)). Say in the PR, in plain words, what the change does and why. If the Claude review blocks a change he asked for there, ask him to approve the PR, then re-run the review job once. Once he approves and checks pass, merge it yourself; if GitHub refuses (workflow files), ask him to merge.
 
 ## Kalpit's role
 
