@@ -1,5 +1,12 @@
 {
   "$comment": "What each shipped npm dependency is used for, shown on /licenses. The build fails if a dependency in package.json has no entry here.",
   "@fontsource/ibm-plex-sans": "IBM Plex Sans font files (body text)",
-  "@fontsource-variable/bricolage-grotesque": "Bricolage Grotesque font files (headings)"
+  "@fontsource-variable/bricolage-grotesque": "Bricolage Grotesque font files (headings)",
+  "@cantoo/pdf-lib": "Reads and writes PDF files (Merge PDF)",
+  "pdfjs-dist": "Draws PDF page thumbnails (Merge PDF)",
+  "culori": "Colour parsing inside the PDF library (Merge PDF)",
+  "fflate": "Compression for PDF streams (Merge PDF)",
+  "html-entities": "Text decoding inside the PDF library (Merge PDF)",
+  "node-html-better-parser": "SVG parsing inside the PDF library (Merge PDF)",
+  "tslib": "Small helpers that the PDF library's compiled code calls (Merge PDF)"
 }

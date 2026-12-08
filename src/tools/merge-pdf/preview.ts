@@ -1,0 +1,107 @@
+// Thumbnail of a PDF's first page and its page count, drawn with pdf.js inside the tool's worker.
+// pdf.js runs without its own worker (its worker code is bundled here), without eval, without font
+// loading (glyphs are drawn as paths) and without fetching anything: the file's bytes are all it gets.
+import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
+import { WorkerMessageHandler } from 'pdfjs-dist/build/pdf.worker.mjs';
+import type { InputFile, PreviewResult } from '../../shell/types.ts';
+
+// pdf.js looks for this to run its parser in the same thread instead of starting another worker.
+(globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = { WorkerMessageHandler };
+
+/** Longest side of a thumbnail, in pixels. Small, so a hostile page size cannot use up memory. */
+export const THUMB_PX = 160;
+
+/** Canvases for pdf.js in a worker, where there is no document to make <canvas> elements. */
+class OffscreenCanvasFactory {
+  create(width: number, height: number) {
+    if (!(width > 0 && height > 0)) throw new Error('Invalid canvas size');
+    const canvas = new OffscreenCanvas(width, height);
+    return { canvas, context: canvas.getContext('2d', { willReadFrequently: true }) };
+  }
+  reset(c: { canvas: OffscreenCanvas | null }, width: number, height: number) {
+    if (!c.canvas || !(width > 0 && height > 0)) throw new Error('Invalid canvas');
+    c.canvas.width = width;
+    c.canvas.height = height;
+  }
+  destroy(c: { canvas: OffscreenCanvas | null; context: unknown }) {
+    if (c.canvas) c.canvas.width = c.canvas.height = 0;
+    c.canvas = null;
+    c.context = null;
+  }
+  getNoAlphaContext(canvas: OffscreenCanvas) {
+    return canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+  }
+}
+
+/** SVG filters need a document; thumbnails do without them. */
+class NoFilterFactory {
+  addFilter() {
+    return 'none';
+  }
+  addHCMFilter() {
+    return 'none';
+  }
+  addAlphaFilter() {
+    return 'none';
+  }
+  addLuminosityFilter() {
+    return 'none';
+  }
+  addKnockoutFilter() {
+    return 'none';
+  }
+  addHighlightHCMFilter() {
+    return 'none';
+  }
+  addSelectionHCMFilter() {
+    return 'none';
+  }
+  addSelectionFilter() {
+    return 'none';
+  }
+  createSelectionStyle() {
+    return null;
+  }
+  destroy() {}
+}
+
+export async function previewPdf(file: InputFile): Promise<PreviewResult> {
+  const task = getDocument({
+    data: new Uint8Array(file.bytes),
+    // Images over 16 megapixels are skipped in thumbnails, so a hostile image cannot use up memory.
+    maxImageSize: 16_000_000,
+    canvasMaxAreaInBytes: 64_000_000,
+    // Fonts load through the worker's own FontFaceSet where the browser has one; without it, glyphs are drawn as paths.
+    ownerDocument: globalThis as unknown as Document,
+    disableFontFace: !('fonts' in globalThis),
+    useSystemFonts: 'fonts' in globalThis,
+    useWorkerFetch: false,
+    useWasm: false,
+    enableXfa: false,
+    stopAtErrors: false,
+    isOffscreenCanvasSupported: true,
+    disableWorkerRendering: true,
+    verbosity: 0,
+    CanvasFactory: OffscreenCanvasFactory,
+    FilterFactory: NoFilterFactory,
+  });
+  try {
+    const doc: PDFDocumentProxy = await task.promise;
+    const pages = doc.numPages;
+    const page = await doc.getPage(1);
+    const base = page.getViewport({ scale: 1 });
+    const longest = Math.max(base.width, base.height);
+    if (!(longest > 0)) return { pages };
+    const viewport = page.getViewport({ scale: THUMB_PX / longest });
+    const canvas = new OffscreenCanvas(Math.max(1, Math.round(viewport.width)), Math.max(1, Math.round(viewport.height)));
+    const context = canvas.getContext('2d');
+    if (!context) return { pages };
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: context as unknown as CanvasRenderingContext2D, canvas: null, viewport, annotationMode: 0 } as unknown as Parameters<typeof page.render>[0]).promise;
+    const blob = await canvas.convertToBlob({ type: 'image/png' });
+    return { pages, image: { bytes: await blob.arrayBuffer(), type: 'image/png' } };
+  } finally {
+    await task.destroy();
+  }
+}
