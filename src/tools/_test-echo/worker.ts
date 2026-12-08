@@ -3,6 +3,9 @@ import { defineWorker } from '../../shell/worker-host.ts';
 
 const PNG = [0x89, 0x50, 0x4e, 0x47];
 
+// Like pdf.js, which posts a "ready" message when it loads: ToolShell must ignore messages that are not its own.
+(globalThis as unknown as { postMessage(m: unknown): void }).postMessage({ sourceName: 'worker', targetName: 'main', action: 'ready' });
+
 defineWorker(
   async (input, options, ctx) => {
     if (input.kind !== 'files') throw new ToolError('failed');
