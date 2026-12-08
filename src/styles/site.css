@@ -574,3 +574,18 @@ progress {
   border-bottom: 1px solid var(--rule);
   vertical-align: top;
 }
+
+/* Text results: Copy and Download sit under the text. */
+.text-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0 1rem;
+}
+
+/* Live tools show their result under the text box while the user types. */
+.shell-result[data-live] {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+}

@@ -24,6 +24,12 @@ export interface TextInput {
   kind: 'text';
   label: string;
   maxChars: number;
+  /**
+   * Run as the user types or changes an option, a moment after they stop (word counts, case changes).
+   * The result shows under the text box; there is no run button, stamp or busy stage.
+   * Every run is still a fresh worker with the time limit, and a newer run cancels an older one.
+   */
+  live?: boolean;
 }
 
 /** Show an option only while a select option has a given value, for example a size box only in "By size" mode. */
@@ -113,7 +119,10 @@ export type NoticeCode = 'not-smaller' | 'target-missed';
 
 export interface ToolResult {
   files?: OutputFile[];
+  /** Text result. ToolShell shows it with Copy and Download buttons. */
   text?: string;
+  /** File name for downloading `text`. Default "<slug>.txt". */
+  textName?: string;
   metrics?: { label: string; value: number }[];
   sizes?: { before: number; after: number };
   notice?: NoticeCode;

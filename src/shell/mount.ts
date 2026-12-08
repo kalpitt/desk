@@ -30,9 +30,11 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     busy: q<HTMLElement>(root, '[data-stage="busy"]'),
     result: q<HTMLElement>(root, '[data-stage="result"]'),
   };
-  const runBtn = q<HTMLButtonElement>(root, '[data-run]');
+  const live = def.input.kind === 'text' && def.input.live === true;
+  // Live tools have no run or reset button: they run as the user types.
+  const runBtn = live ? null : q<HTMLButtonElement>(root, '[data-run]');
   const cancelBtn = q<HTMLButtonElement>(root, '[data-cancel]');
-  const resetBtn = q<HTMLButtonElement>(root, '[data-reset]');
+  const resetBtn = live ? null : q<HTMLButtonElement>(root, '[data-reset]');
   const progress = q<HTMLProgressElement>(root, '[data-progress]');
   const status = q<HTMLElement>(root, '[data-status]');
   const error = q<HTMLElement>(root, '[data-error]');
@@ -43,6 +45,9 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   const downloadAll = q<HTMLElement>(root, '[data-download-all]');
   const metrics = q<HTMLDListElement>(root, '[data-metrics]');
   const textOut = q<HTMLTextAreaElement>(root, '[data-text-output]');
+  const textActions = q<HTMLElement>(root, '[data-text-actions]');
+  const copyBtn = q<HTMLButtonElement>(root, '[data-copy]');
+  const downloadText = q<HTMLAnchorElement>(root, '[data-download-text]');
   const optionsBox = opt<HTMLFieldSetElement>(root, '[data-options]');
   const fileInput = opt<HTMLInputElement>(root, '[data-file-input]');
   const fileList = opt<HTMLUListElement>(root, '[data-file-list]');
@@ -275,12 +280,13 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     return btn;
   };
 
-  const showResult = (r: ToolResult) => {
+  /** Fill the result area. Used by both normal and live runs. */
+  const renderResult = (r: ToolResult) => {
     releaseUrls();
     downloads.replaceChildren();
     downloadAll.replaceChildren();
     metrics.replaceChildren();
-    sizes.hidden = notice.hidden = downloads.hidden = downloadAll.hidden = metrics.hidden = textOut.hidden = true;
+    sizes.hidden = notice.hidden = downloads.hidden = downloadAll.hidden = metrics.hidden = textOut.hidden = textActions.hidden = true;
 
     if (r.sizes) {
       sizes.textContent = copy.sizes(r.sizes.before, r.sizes.after, formatSaving(r.sizes.before, r.sizes.after));
@@ -329,7 +335,18 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     if (r.text !== undefined) {
       textOut.value = r.text;
       textOut.hidden = false;
+      const url = URL.createObjectURL(new Blob([r.text], { type: 'text/plain;charset=utf-8' }));
+      objectUrls.push(url);
+      const name = r.textName ?? `${def.slug}.txt`;
+      downloadText.href = url;
+      downloadText.download = name;
+      downloadText.textContent = `${copy.download} ${name}`;
+      textActions.hidden = false;
     }
+  };
+
+  const showResult = (r: ToolResult) => {
+    renderResult(r);
     show('result');
     say(copy.done);
     resultHeading.focus();
@@ -337,7 +354,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
 
   const run = async () => {
     // One job at a time: a second tap while files are still being read must not start a second worker.
-    if (running) return;
+    if (running || !runBtn) return;
     running = true;
     runBtn.disabled = true;
     try {
@@ -397,10 +414,10 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       const code = err instanceof ToolError ? err.code : 'failed';
       if (code === 'cancelled') {
         say(copy.cancelled);
-        runBtn.focus();
+        runBtn?.focus();
       } else {
         fail(code, err instanceof ToolError ? err.fileIndex : undefined, chosen);
-        runBtn.focus();
+        runBtn?.focus();
       }
     } finally {
       if (controller === job) controller = null;
@@ -408,9 +425,65 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     }
   };
 
-  runBtn.addEventListener('click', () => void run());
+  // Live tools: run a moment after the user stops typing. A newer run cancels the one before it,
+  // and its worker is terminated, so only the latest text is ever shown.
+  let liveTimer: ReturnType<typeof setTimeout> | undefined;
+  let liveJob: AbortController | null = null;
+  const runLive = async () => {
+    liveJob?.abort();
+    liveJob = null;
+    const text = textInput?.value ?? '';
+    clearError();
+    if (text.length === 0 || def.input.kind !== 'text') {
+      stages.result.hidden = true;
+      return;
+    }
+    if (text.length > def.input.maxChars) {
+      stages.result.hidden = true;
+      fail('too-long');
+      return;
+    }
+    const job = new AbortController();
+    liveJob = job;
+    try {
+      const result = await runJob(workerUrl, { kind: 'text', text }, readOptions(), { signal: job.signal, timeoutMs: def.timeoutMs });
+      if (liveJob !== job) return;
+      renderResult(result);
+      stages.result.hidden = false;
+    } catch (err) {
+      if (liveJob !== job) return;
+      const code = err instanceof ToolError ? err.code : 'failed';
+      if (code === 'cancelled') return;
+      stages.result.hidden = true;
+      fail(code);
+    } finally {
+      if (liveJob === job) liveJob = null;
+    }
+  };
+  const scheduleLive = () => {
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => void runLive(), 200);
+  };
+  if (live) {
+    textInput?.addEventListener('input', scheduleLive);
+    optionsBox?.addEventListener('input', scheduleLive);
+    optionsBox?.addEventListener('change', scheduleLive);
+  }
+
+  copyBtn.addEventListener('click', () => {
+    const done = () => say(copy.copied);
+    const fallback = () => {
+      textOut.focus();
+      textOut.select();
+      say(copy.copyFailed);
+    };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(textOut.value).then(done, fallback);
+    else fallback();
+  });
+
+  runBtn?.addEventListener('click', () => void run());
   cancelBtn.addEventListener('click', () => controller?.abort());
-  resetBtn.addEventListener('click', () => {
+  resetBtn?.addEventListener('click', () => {
     releaseUrls();
     files = [];
     previews?.clear();
@@ -421,7 +494,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     clearError();
     say('');
     show('input');
-    (fileInput ?? textInput ?? runBtn).focus();
+    (fileInput ?? textInput ?? runBtn)?.focus();
   });
 
   if (fileInput) {
@@ -479,5 +552,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   }
 
   show('input');
+  // A live tool whose text box was filled before the script loaded (or kept by the browser) shows its result at once.
+  if (live && textInput && textInput.value.length > 0) void runLive();
   root.dataset.ready = 'true';
 }
