@@ -52,6 +52,26 @@ test('a finished job shows the stamp and downloads exactly the processed bytes',
   await expectClean(page, w);
 });
 
+test('a worker can load and run a WebAssembly file shipped by the build, under the CSP', async ({ page, request }) => {
+  // The build ships src/tools/_test-echo/add.wasm unchanged under a hashed name in /assets/.
+  const shipped = JSON.parse(await readFile('.build/shipped.json', 'utf8')) as { outputs: string[] };
+  const wasmPath = '/' + shipped.outputs.find((o) => /^assets\/add-[A-Z0-9]+\.wasm$/.test(o));
+  const res = await request.get(wasmPath);
+  expect(res.status()).toBe(200);
+  expect(res.headers()['content-type']).toBe('application/wasm');
+  expect(res.headers()['content-security-policy']).toContain("'wasm-unsafe-eval'");
+
+  const w = await watch(page);
+  await open(page);
+  await choose(page, [pdf()]);
+  await mode(page, 'wasm');
+  await run(page);
+  await expect(page.locator('[data-stage="result"]')).toBeVisible();
+  await expect(page.locator('[data-metrics]')).toContainText('WASM 2 + 3');
+  await expect(page.locator('[data-metrics]')).toContainText('5');
+  await expectClean(page, w);
+});
+
 test('a 0-byte file is refused before any work, naming the file', async ({ page }) => {
   await open(page);
   await choose(page, [{ name: 'empty.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0) }]);

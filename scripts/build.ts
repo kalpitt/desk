@@ -1,6 +1,7 @@
 // Builds the static site into dist/. Run: npm run build (or npm run build:test for the test pages).
 // Pages are plain pre-rendered HTML; JavaScript only adds the working tool (search-pages.md).
-import { build, type Metafile } from 'esbuild';
+import { build, type Metafile, type Plugin } from 'esbuild';
+import { existsSync, readdirSync } from 'node:fs';
 import { copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +19,7 @@ import {
   type LicenceEntry,
 } from '../src/site/pages.ts';
 import { toolBreadcrumbLd, toolPageBody } from '../src/site/tool-page.ts';
+import { LICENCE_FILE, NODE_BUILTINS, packageOf, type ShippedRecord } from './checks/licence-rules.ts';
 import { findTools } from './tools.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -59,32 +61,107 @@ async function writePage(file: string, content: string) {
   await writeFile(path, content);
 }
 
-async function licences(): Promise<LicenceEntry[]> {
+interface ManifestEntry {
+  name: string;
+  version: string;
+  licence: string;
+  use: string;
+  licenceFile: string;
+  homepage?: string;
+  /** Where the corresponding source code is (required for LGPL). */
+  sourceUrl?: string;
+  /** The file to ship, relative to the repo root (usually in node_modules). Copied unchanged to dist/<shipped>. */
+  source: string;
+  shipped: string;
+  sha256: string;
+}
+
+/**
+ * Licence texts of a package: the licence files in its own folder, plus any in the folders between it and
+ * each file we ship from it (pdf.js keeps the licences of its WASM decoders next to them in wasm/).
+ * Falls back to licenses/texts/<file> for a package that ships no licence file.
+ */
+async function licenceText(dir: string, files: readonly string[], fallback: string): Promise<string> {
+  const folders = new Set([dir]);
+  for (const f of files) {
+    for (let d = dirname(f); d.startsWith(dir + '/'); d = dirname(d)) folders.add(d);
+  }
+  const parts: { label: string; text: string }[] = [];
+  for (const folder of [...folders].sort()) {
+    const abs = join(ROOT, folder);
+    if (!existsSync(abs)) continue;
+    for (const name of readdirSync(abs).filter((n) => LICENCE_FILE.test(n)).sort()) {
+      parts.push({ label: relative(join(ROOT, dir), join(abs, name)).split('\\').join('/'), text: await readFile(join(abs, name), 'utf8') });
+    }
+  }
+  const own = join(ROOT, 'licenses/texts', fallback);
+  if (parts.length === 0 && existsSync(own)) parts.push({ label: fallback, text: await readFile(own, 'utf8') });
+  if (parts.length === 0) throw new Error(`${dir} has no licence file: add its licence text as licenses/texts/${fallback}`);
+  if (parts.length === 1) return parts[0]!.text;
+  return parts.map((p) => `==== ${p.label} ====\n\n${p.text.trim()}\n`).join('\n');
+}
+
+/** Every shipped npm package (package.json dependencies plus anything esbuild bundled) and manifest file, with licence texts copied to dist/licenses/. */
+async function licences(bundledFiles: readonly string[]): Promise<LicenceEntry[]> {
   const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> };
   const notes = JSON.parse(await readFile(join(ROOT, 'licenses/notes.json'), 'utf8')) as Record<string, string>;
-  const manifest = JSON.parse(await readFile(join(ROOT, 'licenses/manifest.json'), 'utf8')) as {
-    entries: { name: string; version: string; licence: string; use: string; licenceFile: string; homepage?: string }[];
-  };
+  const manifest = JSON.parse(await readFile(join(ROOT, 'licenses/manifest.json'), 'utf8')) as { entries: ManifestEntry[] };
   await mkdir(join(DIST, 'licenses'), { recursive: true });
   await copyFile(join(ROOT, 'LICENSE'), join(DIST, 'licenses/desk.txt'));
+
+  // Package folder -> the files shipped from it.
+  const packages = new Map<string, { name: string; files: string[] }>();
+  // A dependency that only provides manifest files (LGPL) is listed through its manifest entry instead.
+  const viaManifest = new Set(manifest.entries.map((e) => e.name));
+  for (const name of Object.keys(pkg.dependencies ?? {})) if (!viaManifest.has(name)) packages.set(`node_modules/${name}`, { name, files: [] });
+  for (const f of bundledFiles) {
+    const p = packageOf(f);
+    if (!p) continue;
+    const entry = packages.get(p.dir) ?? { name: p.name, files: [] };
+    entry.files.push(f);
+    packages.set(p.dir, entry);
+  }
+
   const entries: LicenceEntry[] = [];
-  for (const name of Object.keys(pkg.dependencies ?? {}).sort()) {
-    const dir = join(ROOT, 'node_modules', name);
-    const dep = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')) as { version: string; license?: string; homepage?: string };
+  const seen = new Set<string>();
+  for (const [dir, { name, files }] of [...packages].sort(([a], [b]) => a.localeCompare(b))) {
+    const dep = JSON.parse(await readFile(join(ROOT, dir, 'package.json'), 'utf8')) as { version: string; license?: string; homepage?: string };
     const use = notes[name];
-    if (!use) throw new Error(`licenses/notes.json has no entry for the dependency ${name}`);
+    if (!use) throw new Error(`licenses/notes.json has no entry for the shipped package ${name}`);
     if (!dep.license) throw new Error(`${name} declares no licence`);
-    const file = `${name.replace(/^@/, '').replace(/\//g, '__')}.txt`;
-    await copyFile(join(dir, 'LICENSE'), join(DIST, 'licenses', file));
+    const base = name.replace(/^@/, '').replace(/\//g, '__');
+    const file = seen.has(base) ? `${base}@${dep.version}.txt` : `${base}.txt`;
+    seen.add(base);
+    await writeFile(join(DIST, 'licenses', file), await licenceText(dir, files, `${base}.txt`));
     entries.push({ name, version: dep.version, licence: dep.license, use, file, homepage: dep.homepage });
   }
   for (const e of manifest.entries) {
-    const file = e.licenceFile;
-    await copyFile(join(ROOT, 'licenses', file), join(DIST, 'licenses', file));
-    entries.push({ name: e.name, version: e.version, licence: e.licence, use: e.use, file, homepage: e.homepage });
+    if (!/^vendor\/[\w.@-]+(\/[\w.@-]+)*$/.test(e.shipped)) throw new Error(`licenses/manifest.json: ${e.name} must ship under vendor/, got ${e.shipped}`);
+    await mkdir(dirname(join(DIST, e.shipped)), { recursive: true });
+    await copyFile(join(ROOT, e.source), join(DIST, e.shipped));
+    await copyFile(join(ROOT, 'licenses', e.licenceFile), join(DIST, 'licenses', e.licenceFile));
+    // One row per component, even when it ships several files.
+    if (entries.some((x) => x.name === e.name && x.version === e.version)) continue;
+    entries.push({ name: e.name, version: e.version, licence: e.licence, use: e.use, file: e.licenceFile, homepage: e.homepage, sourceUrl: e.sourceUrl });
   }
   return entries;
 }
+
+/**
+ * Libraries built for both Node and browsers (Emscripten WASM glue, pdf.js) reach Node's own modules
+ * only in code that runs under Node. In the browser bundle those imports become an empty module.
+ * Our own code may not import them: the build fails instead.
+ */
+const nodeBuiltinsStub: Plugin = {
+  name: 'node-builtins-stub',
+  setup(b) {
+    b.onResolve({ filter: NODE_BUILTINS }, (args) => {
+      if (!packageOf(args.importer)) return undefined;
+      return { path: args.path, namespace: 'node-builtin-stub' };
+    });
+    b.onLoad({ filter: /.*/, namespace: 'node-builtin-stub' }, () => ({ contents: 'module.exports = {};', loader: 'js' }));
+  },
+};
 
 async function main() {
   const tools = await findTools(ROOT, { includeTestTools });
@@ -125,20 +202,24 @@ async function main() {
     absWorkingDir: ROOT,
     // Files in public/ are copied as they are; CSS points at them by absolute path.
     external: ['/fonts/*', '/grid.svg'],
+    // `import url from 'pkg/codec.wasm'` ships the file unchanged under a hashed name and gives its URL.
+    loader: { '.wasm': 'file', '.ttf': 'file', '.otf': 'file', '.woff': 'file', '.woff2': 'file' } as const,
+    plugins: [nodeBuiltinsStub],
   };
   const pages = await build({ ...common, entryPoints: pageEntries, splitting: true });
   // Workers are self-contained bundles, so a tool's heavy code never lands in the page's first load.
   const workers = tools.length > 0 ? await build({ ...common, entryPoints: workerEntries, splitting: false }) : null;
 
-  // Every npm package that ends up in the browser bundle, dev dependency or not, for scripts/checks/licenses.ts.
-  const bundled = new Set<string>();
+  // Every file from node_modules that ends up in dist/ (bundled code or a shipped .wasm/font), and every file
+  // esbuild wrote, for scripts/checks/licenses.ts. Dev dependencies count too if esbuild bundled them.
+  const shipped: ShippedRecord = { bundledFiles: [], outputs: [] };
   for (const meta of [pages.metafile, workers?.metafile]) {
-    for (const input of Object.keys(meta?.inputs ?? {})) {
-      const m = /(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(input);
-      if (m) bundled.add(m[1]!);
-    }
+    for (const input of Object.keys(meta?.inputs ?? {})) if (packageOf(input)) shipped.bundledFiles.push(input);
+    for (const out of Object.keys(meta?.outputs ?? {})) shipped.outputs.push(relative(DIST, join(ROOT, out)).split('\\').join('/'));
   }
-  await writeFile(join(GEN, 'bundled-packages.json'), JSON.stringify([...bundled].sort(), null, 2));
+  shipped.bundledFiles = [...new Set(shipped.bundledFiles)].sort();
+  shipped.outputs = [...new Set(shipped.outputs)].sort();
+  await writeFile(join(GEN, 'shipped.json'), JSON.stringify(shipped, null, 2));
 
   const assets: Assets = { css: outputFor(pages.metafile, pageEntries.site!), fonts: PRELOAD_FONTS };
   const visible = tools.map((t) => t.def);
@@ -217,7 +298,7 @@ async function main() {
       path: '/licenses',
       title: 'Licences for the code and fonts Desk uses | Desk',
       description: 'The open-source code and fonts that Desk sends to your browser, with their licences.',
-      body: licencesBody(await licences()),
+      body: licencesBody(await licences(shipped.bundledFiles)),
       assets,
       beaconToken,
       buildId,

@@ -15,7 +15,7 @@ Plain static pages, built by our own small script. No framework, few dependencie
 | `src/tools/_test-echo/` | Test-only tool used to test ToolShell. Built only with `DESK_TEST_TOOLS=1`, never shipped |
 | `public/` | Copied as is: `_headers` (CSP and security headers), `robots.txt`, icons |
 | `wrangler.jsonc` | Cloudflare Workers Static Assets, assets only, no routes |
-| `licenses/` | `notes.json` (what each shipped package is for) and `manifest.json` (shipped files that are not npm packages, such as WASM builds) |
+| `licenses/` | `notes.json` (what each shipped package is for), `manifest.json` (files shipped as they are under `/vendor/`, such as LGPL WASM builds) and `texts/` (licence texts for packages that ship none) |
 | `tests/unit/` | Vitest unit tests |
 | `tests/e2e/` | Playwright tests in Chromium, Firefox, WebKit, a phone and a low-memory run, against `wrangler dev` so the real headers apply |
 | `tests/fixtures/hostile.ts` | Made-up broken and hostile files: empty, truncated, locked, renamed, 50,000 x 50,000 PNG, ZIP bomb, ReDoS strings, Hindi and ₹ text |
@@ -37,11 +37,19 @@ Plain static pages, built by our own small script. No framework, few dependencie
    - Check sizes before allocating (pixel counts, page counts, ZIP entry sizes). Return `notice: 'not-smaller'` and the original file when output would be bigger.
    - Optional: set `input.reorder: true` when file order matters (ToolShell adds drag and Up/Down buttons), `input.minFiles` when a run needs several files, and `preview: true` with a second handler, `defineWorker(run, preview)`, that returns a small image and page count for one file. ToolShell previews one file at a time, with a 15-second limit each, pauses previews while a job runs, and drops any answer that is not a small PNG, JPEG or WebP.
 3. Add tests that check real outcomes (AGENTS.md rule 2) and feed every file from `hostileFiles()` to the worker.
-4. If the tool ships a new package, add it to `licenses/notes.json`. Its licence must be on the allowed list.
+4. Licences. `npm run build` then `node scripts/checks/licenses.ts` tells you what is missing.
+   - Every package that ends up in `dist/` needs a line in `licenses/notes.json` (what it does, in plain words), including dependencies of dependencies that esbuild bundles. You don't need to add them to `package.json`.
+   - The licence text comes from the package's own licence files, plus any in the folders of files we ship (for example `pdfjs-dist/wasm/LICENSE_*`). A package without one: copy its licence text from its source repository into `licenses/texts/<name>.txt` (`@scope/pkg` becomes `scope__pkg.txt`).
+   - WASM and font files: `import url from 'pkg/file.wasm'` ships the file unchanged under `/assets/` and gives its URL. Pass that URL to the library (`locateFile`, `wasmUrl` and so on), so nothing loads from a CDN. In unit tests the same import gives the file's path on disk.
+   - Libraries' Node-only code paths (`require('fs')` and so on) are replaced with an empty module in the browser build. Our own code may not import Node modules.
+   - LGPL: never import it. List each file in `licenses/manifest.json` (`name`, `version`, `licence`, `use`, `licenceFile` with the full LGPL text, `sourceUrl`, `source` path in `node_modules`, `shipped` path under `vendor/`, `sha256`), keep the package in `package.json` dependencies, and load the file from `/vendor/...` at run time.
+   - Never ship pdf.js's `standard_fonts/Liberation*` files (GPL-based); the Foxit ones are fine.
+   - Turn off a library's own extra workers made from `blob:` URLs (pica `features`, zip.js `useWebWorkers: false`): the CSP allows workers from `/assets/` only, and your tool already runs in a worker.
+   - Made-up test files that only your tool needs: generate them in your own test files. `tests/fixtures/` holds the shared hostile files and needs Kalpit's review.
 5. Do not add layout, buttons or wording inside the tool. If ToolShell is missing something, change ToolShell in its own PR.
 
 ## Security choices
 
-- The CSP allows scripts only from this site (plus the Cloudflare Web Analytics counter), no inline scripts or styles, and Trusted Types with a single policy, `desk`, that only lets ToolShell start workers from `/assets/`.
+- The CSP allows scripts only from this site (plus the Cloudflare Web Analytics counter), WebAssembly compiled from this site's files (`'wasm-unsafe-eval'`, which does not allow `eval`), no inline scripts or styles, and Trusted Types with a single policy, `desk`, that only lets ToolShell start workers from `/assets/`.
 - File names and contents are only ever put on the page with `textContent`, never `innerHTML`.
 - Error text from inside a worker is never shown or sent, only an error code.

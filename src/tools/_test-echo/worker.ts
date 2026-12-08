@@ -1,5 +1,7 @@
 import { ToolError } from '../../shell/errors.ts';
 import { defineWorker } from '../../shell/worker-host.ts';
+// A 41-byte WebAssembly module with one function, add(a, b). Shipped by the build's file loader, like a real codec.
+import addWasmUrl from './add.wasm';
 
 const PNG = [0x89, 0x50, 0x4e, 0x47];
 
@@ -12,6 +14,14 @@ defineWorker(
       for (;;) {
         /* spin */
       }
+    }
+    if (mode === 'wasm') {
+      // Proves the site can ship and run WASM: served as application/wasm, compiled under the CSP, in a worker.
+      const { instance } = await WebAssembly.instantiateStreaming(fetch(addWasmUrl), {});
+      const add = instance.exports.add as (a: number, b: number) => number;
+      const files = input.files.map((f) => ({ name: `echo-${f.name}`, type: f.type || 'application/octet-stream', bytes: f.bytes }));
+      const n = input.files.reduce((t, f) => t + f.bytes.byteLength, 0);
+      return { files, sizes: { before: n, after: n }, metrics: [{ label: 'WASM 2 + 3', value: add(2, 3) }] };
     }
     if (mode === 'damaged') throw new ToolError('damaged', input.files.length - 1);
     if (mode === 'locked') throw new ToolError('locked', 0);

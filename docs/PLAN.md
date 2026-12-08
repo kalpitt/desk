@@ -35,7 +35,7 @@ Working rules for agents are in [AGENTS.md](../AGENTS.md).
   - No India finance calculators (they belong to Switch Karle).
   - No audio/video.
   - No AI tools at launch. OCR is not counted as AI; it comes after launch.
-  - No HEIC until a permissive decoder exists. No AVIF output until we build libavif 1.3+ ourselves. No Word ↔ PDF (or other Office ↔ PDF) until 100+ tools.
+  - No HEIC at launch. LGPL libheif as a separate WASM file is now allowed (8 Dec), so HEIC can come back later. No AVIF output until we build libavif 1.3+ ourselves. No Word ↔ PDF (or other Office ↔ PDF) until 100+ tools.
 - Tool URLs are flat: `/merge-pdf`, not `/pdf/merge`. No `WebApplication` markup.
 
 ### Privacy
@@ -64,7 +64,8 @@ Working rules for agents are in [AGENTS.md](../AGENTS.md).
 
 ### Licences
 - Allowed: MIT, Apache-2.0, BSD, ISC, 0BSD. OFL-1.1 for fonts only, with the licence text shipped in `/licenses` (decided 2026-12-06).
-- Specifically avoid: MuPDF, Ghostscript WASM builds, heic2any, and any libavif before 1.3.0 (so not the npm `@jsquash/avif` build).
+- LGPL (decided 2026-12-08): only as separate files, shipped unchanged under `/vendor/` from `licenses/manifest.json` (sha256-checked), with the full LGPL text and a link to the source code on `/licenses`. Never bundled into our JavaScript. This keeps the file swappable, which is what the LGPL asks for.
+- Never: GPL, AGPL, MuPDF, Ghostscript WASM builds, heic2any (it bundles LGPL libheif inside its own code), and any libavif before 1.3.0 (so not the npm `@jsquash/avif` build).
 - qpdf WASM: exact version pinned and hash-checked.
 
 ## 2. Rules for every thread

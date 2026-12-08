@@ -27,6 +27,7 @@ const tool: ToolDefinition = {
         { value: 'crash', label: 'Throw an unexpected error' },
         { value: 'oom', label: 'Run out of memory' },
         { value: 'not-smaller', label: 'Report not smaller' },
+        { value: 'wasm', label: 'Run a WebAssembly function' },
       ],
     },
     { type: 'checkbox', id: 'metrics', label: 'Also count bytes', default: false },
