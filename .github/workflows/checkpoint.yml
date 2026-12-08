@@ -1,4 +1,4 @@
-# PRs into main must be checkpoint PRs from develop (AGENTS.md "Branches and merging").
+# PRs into main must be checkpoint PRs from develop (AGENTS.md "Checkpoints").
 name: Checkpoint
 
 on:

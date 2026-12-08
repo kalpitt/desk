@@ -2,15 +2,11 @@
 # Deep audit with Gemini 4 Hydrogen through agy (Antigravity CLI).
 # Runs on Kalpit's Mac, started by a local Claude thread. Read-only: agy gets no write or skip-permission flags.
 #
-# Usage:
-#   scripts/audit.sh              # audit the whole repo at HEAD
-#   scripts/audit.sh --pr 42      # review one PR's diff instead
-#   scripts/audit.sh --pr 42 --post   # same, then post the result on the PR as advice (it gates nothing)
-#
-# Output: docs/reviews/<date>-audit.md (or docs/reviews/<date>-pr-<n>-review.md with --pr)
+# Usage:  scripts/audit.sh   (audits the whole repo at HEAD, at checkpoints)
+# Output: docs/reviews/<date>-audit.md
 # Exit:   0 pass, 2 open P0/P1 findings, 1 audit could not run.
 #
-# Needs: agy (signed in once interactively), jq, git. Optional: gh (only for --pr).
+# Needs: agy (signed in once interactively), jq, git.
 
 set -euo pipefail
 
@@ -22,29 +18,15 @@ cd "$ROOT"
 PROMPT_FILE="docs/reviews/AUDIT-PROMPT.md"
 SCHEMA_FILE="docs/reviews/findings-schema.json"
 DATE="$(date +%Y-%m-%d)"
-PR=""
-POST=""
-
-if [[ $# -gt 0 && "${1:-}" != "--pr" ]]; then
-  echo "Unknown option: $1 (option after --pr <number>: --post)" >&2
+if [[ $# -gt 0 ]]; then
+  echo "Usage: scripts/audit.sh (no options)" >&2
   exit 1
-fi
-if [[ "${1:-}" == "--pr" ]]; then
-  PR="${2:?usage: scripts/audit.sh --pr <number> [--post]}"
-  [[ "$PR" =~ ^[0-9]+$ ]] || { echo "PR must be a number" >&2; exit 1; }
-  for arg in "${@:3}"; do
-    case "$arg" in
-      --post) POST=1 ;;
-      *) echo "Unknown option: $arg" >&2; exit 1 ;;
-    esac
-  done
 fi
 
 for cmd in agy jq git; do
   command -v "$cmd" >/dev/null || { echo "Missing: $cmd" >&2; exit 1; }
 done
-# The prompt and schema come from origin/develop, never from the checked-out branch, so a PR under review
-# cannot judge itself with its own prompt.
+# The prompt and schema come from origin/develop, never from the checked-out branch.
 git fetch -q origin develop || { echo "Could not fetch origin/develop" >&2; exit 1; }
 PROMPT_SRC="$(git show "origin/develop:$PROMPT_FILE" 2>/dev/null)" || { echo "origin/develop has no $PROMPT_FILE" >&2; exit 1; }
 SCHEMA_TMP="$(mktemp)"
@@ -62,22 +44,8 @@ COMMIT="$(git rev-parse --short HEAD)"
 PROMPT="$(awk 'f{print} /^---$/{f=1}' <<<"$PROMPT_SRC")"
 [[ -n "$PROMPT" ]] || { echo "Prompt is empty: check the '---' line in $PROMPT_FILE" >&2; exit 1; }
 
-if [[ -n "$PR" ]]; then
-  command -v gh >/dev/null || { echo "Missing: gh (needed for --pr)" >&2; exit 1; }
-  HEAD_SHA="$(gh pr view "$PR" --json headRefOid --jq .headRefOid)"
-  [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "Could not read the PR head commit" >&2; exit 1; }
-  DIFF="$(gh pr diff "$PR")"
-  PROMPT="$PROMPT
-
-This run reviews only pull request #$PR. Report findings only for lines this diff adds or changes. The diff:
-
-$DIFF"
-  OUT="docs/reviews/${DATE}-pr-${PR}-review.md"
-  TITLE="PR #$PR review"
-else
-  OUT="docs/reviews/${DATE}-audit.md"
-  TITLE="Deep audit"
-fi
+OUT="docs/reviews/${DATE}-audit.md"
+TITLE="Deep audit"
 
 RAW="$(mktemp)"
 trap 'rm -f "$RAW" "$SCHEMA_TMP"' EXIT
@@ -107,19 +75,6 @@ jq -r --arg title "$TITLE" --arg date "$DATE" --arg commit "$COMMIT" --arg model
 echo "Wrote $OUT"
 
 BLOCKING="$(jq '[.structured_output.findings[] | select(.severity == "P0" or .severity == "P1")] | length' "$RAW")"
-
-if [[ -n "$POST" ]]; then
-  BODY="$(mktemp)"
-  {
-    echo "## agy Hydrogen review of \`${HEAD_SHA:0:7}\` (advice, gates nothing)"
-    echo
-    echo "Reviewed on Kalpit's Mac with ${MODEL} through agy. Check each finding is real before acting on it."
-    echo
-    jq -r '.structured_output | (.summary + "\n"), (.findings[] | "- **\(.severity)** `\(.file):\(.line)` \(.problem) Fix: \(.fix)")' "$RAW"
-  } > "$BODY"
-  gh pr comment "$PR" --body-file "$BODY"
-  rm -f "$BODY"
-fi
 
 if [[ "$BLOCKING" -gt 0 ]]; then
   echo "Open P0/P1 findings: $BLOCKING" >&2

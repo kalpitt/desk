@@ -16,6 +16,11 @@ Done 7 Dec 2026: Code Owners review on Protect develop; 1 approval and the requi
 
 Done 8 Dec 2026: default branch `develop`; Protect Main targets `main` by name; stale approvals dismissed on both branches; production deploys from `main` only; Actions policy allows `pull_request_target` for `claude-review.yml` only.
 
+## After the governance cleanup merges (one time)
+
+- [Secrets](https://github.com/kalpitt/desk/settings/secrets/actions): delete `GEMINI_API_KEY` (nothing uses it any more).
+- On the Mac: remove the launchd job that ran agy reviews on each PR (`audit.sh --pr` no longer exists). The checkpoint audit stays.
+
 ## Per checkpoint
 
 Read the checkpoint PR, approve it on GitHub, then approve the deploy. Neon review when it is a milestone.

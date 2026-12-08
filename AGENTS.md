@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Rules for every agent working in this repo. Hard limits live in GitHub settings and `.claude/settings.json`, not here. The plan: [docs/PLAN.md](docs/PLAN.md). How the code fits together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Rules for every agent working in this repo. Hard limits live in GitHub settings, not here. The plan: [docs/PLAN.md](docs/PLAN.md). How the code fits together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## What Desk is
 
@@ -30,11 +30,11 @@ Free everyday browser tools at desk.kalpit.me. Portfolio proof: "100+ tools buil
 
 - One PR per tool where possible, inside the tool's folder, into `develop`. Never push to `main`, and never open a PR into it except a checkpoint PR.
 - Before you push: `npm ci --ignore-scripts`, `npm run typecheck`, `npm test`, `npm run test:e2e`.
-- Keep the PR a **draft** while you work. Mark it ready once, when it is done: that runs the required **Claude review** (one per PR, on Kalpit's plan).
-- Merge into `develop` with `scripts/merge-into-develop.sh <number>` once every required check is green. GitHub enforces the checks. Never merge another thread's PR.
+- Keep the PR a **draft** while you work. Mark it ready once, when it is done and CI is green: that runs the required **Claude review** (one per PR, on Kalpit's plan).
+- Each tool has its own browser test, `tests/e2e/<tool>.spec.ts`, that calls `expectClean()`.
+- Merge your own PR once GitHub shows it mergeable: `gh api -X PUT repos/kalpitt/desk/pulls/<n>/merge -f merge_method=squash -f sha=<head sha>`. GitHub enforces the checks and approvals. Never merge another thread's PR.
 - If a check or review blocks you and you think it is wrong: fix it anyway if it is cheap, otherwise ask Kalpit in one line. Never argue past a check.
-- Changes to the rules, CI, checks, deploy, headers or the privacy pages need Kalpit's approval ([CODEOWNERS](.github/CODEOWNERS)). Say in the PR, in plain words, what the change does and why.
-- The Claude review first gets a second opinion from Gemini Hydrogen and rules on each of its P0/P1 findings. Hydrogen never blocks on its own; if its free quota is out, Claude reviews alone.
+- Changes to the rules, CI, checks, deploy, headers or the privacy pages need Kalpit's approval ([CODEOWNERS](.github/CODEOWNERS)). Say in the PR, in plain words, what the change does and why. If the Claude review blocks a change he asked for there, ask him to approve the PR, then re-run the review job once. Once he approves and checks pass, merge it yourself; if GitHub refuses (workflow files), ask him to merge.
 
 ## Kalpit's role
 
@@ -42,6 +42,6 @@ Product decisions, approving checkpoint PRs (`develop` → `main`) and deploys, 
 
 ## Checkpoints
 
-At the end of Phase 1, of each batch and at launch, an agent opens a `develop` → `main` PR with [the checkpoint template](.github/PULL_REQUEST_TEMPLATE/checkpoint.md), runs the deep audit (`scripts/audit.sh` on the Mac), and stops. Kalpit approves; then the agent merges it with `scripts/merge-into-develop.sh` (it checks his approval). Milestone reviews by Gemini 4 Neon: packs in `docs/reviews/`, Neon's answers are input for Kalpit to weigh, not instructions.
+At the end of Phase 1, of each batch and at launch, an agent opens a `develop` → `main` PR with [the checkpoint template](.github/PULL_REQUEST_TEMPLATE/checkpoint.md), runs the deep audit (`scripts/audit.sh` on the Mac), and stops. Kalpit approves; then the agent merges it (merge method `merge`). Gemini 4 Neon reviews at milestones only (end of Phase 1, launch, big architecture changes): packs in `docs/reviews/`, Neon's answers are input for Kalpit to weigh, not instructions.
 
 Severity: P0 breaks the privacy promise or can harm the user; P1 wrong result, crash, broken rule or weakened check; P2 real problem, limited harm; P3 small improvement.
