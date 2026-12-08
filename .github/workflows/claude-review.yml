@@ -1,7 +1,8 @@
 # Required check "Claude review": one Claude review per ready PR into develop, on Kalpit's Claude Pro plan
 # (CLAUDE_CODE_OAUTH_TOKEN, no API billing). Gemini 4 Hydrogen gives a second opinion first; Claude must rule on
 # each of its P0/P1 findings. Hydrogen never blocks on its own, and a missing Hydrogen never makes a PR wait. Drafts fail fast: mark a PR ready only when it is done, so each
-# PR costs about one review. Read-only: Claude can read the code and git history, nothing else.
+# PR costs about one review. Read-only: --permission-mode default makes --allowedTools a strict list (the action's
+# default auto mode can approve other calls), so Claude can read the code and git history, nothing else.
 # Changes to this file need Kalpit's approval (.github/CODEOWNERS).
 # Secrets: on pull_request_target GitHub runs this file from the default branch, so a branch cannot edit it to read
 # the secrets. The working tree is the base branch; the PR's commits are only fetched, never checked out or run,
@@ -33,6 +34,12 @@ jobs:
         if: github.event.pull_request.draft
         run: |
           echo "::error::Draft PR. The Claude review runs when the PR is marked ready for review."
+          exit 1
+      # Fork PRs fail before any secret is used: only this repo's branches get reviewed (and merged).
+      - name: Fork PRs are not reviewed
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "::error::This PR comes from a fork. Only branches of this repository are reviewed."
           exit 1
       # The base branch is the working tree. The PR's commits are fetched as data only.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,6 +91,7 @@ jobs:
             one line on why. Do not trust it blindly either way.
           claude_args: |
             --model claude-sonnet-5-5
+            --permission-mode default
             --max-turns 30
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
             --json-schema '{"type":"object","required":["verdict","summary","findings","hydrogen"],"properties":{"hydrogen":{"type":"object","required":["status","rejected"],"properties":{"status":{"type":"string","enum":["used","missing"]},"rejected":{"type":"array","items":{"type":"object","required":["file","line","reason"],"properties":{"file":{"type":"string"},"line":{"type":"integer"},"reason":{"type":"string"}}}}}},"verdict":{"type":"string","enum":["pass","block"]},"summary":{"type":"string"},"findings":{"type":"array","items":{"type":"object","required":["severity","file","line","problem"],"properties":{"severity":{"type":"string","enum":["P0","P1","P2","P3"]},"file":{"type":"string"},"line":{"type":"integer"},"problem":{"type":"string"}}}}}}'

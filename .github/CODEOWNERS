@@ -10,6 +10,7 @@
 /scripts/audit.sh @kalpitt
 /scripts/audit-render.jq @kalpitt
 /scripts/merge-into-develop.sh @kalpitt
+/scripts/hydrogen.ts @kalpitt
 /scripts/build.ts @kalpitt
 /scripts/tools.ts @kalpitt
 /scripts/install-vale.sh @kalpitt
