@@ -7,7 +7,7 @@ const tool: ToolDefinition = {
   stamp: 'COMPRESSED',
   title: 'Compress JPG, PNG and WebP images, free and private | Desk',
   description:
-    'Make JPG, PNG and WebP images smaller: pick a quality, or a size in KB such as 50 KB for a form. Batch, no sign-up, and the images never leave your device.',
+    'Make JPG, PNG and WebP images smaller: pick a quality, or a size in KB such as 50 KB for a form. Free and without an account, up to 50 images at once. The images stay on your device.',
   lead: 'Make JPG, PNG and WebP images smaller, by quality or to a size in KB.',
   action: 'Compress images',
   input: {
@@ -47,13 +47,13 @@ const tool: ToolDefinition = {
   timeoutMs: 600_000,
   preview: true,
   howTo: [
-    'Choose up to 50 JPG, PNG or WebP images, or drop them on the box.',
-    'Pick Quality and move the slider (75% suits most photos), or pick Size in KB and type the largest size you need, for example 50 for a form that asks for "under 50 KB".',
+    'Choose JPG, PNG or WebP images (up to 50) or drop them on the box.',
+    'Pick Quality and move the slider (75% suits most photos). Or pick Size in KB and type the largest size you need: 50 when the form says "under 50 KB".',
     'Press Compress images, then download each image, or all of them as one ZIP.',
   ],
   whatHappens: [
-    'JPG images are saved again with MozJPEG and WebP images with libwebp, at the quality you choose. Lower quality means a smaller file and softer detail.',
-    'PNG images stay pixel for pixel the same: oxipng stores them in fewer bytes. To make a PNG photo much smaller, save it as JPG or WebP.',
+    'JPG images are saved again with the MozJPEG encoder and WebP images with the WebP encoder, at the quality you choose. Lower quality means a smaller file and softer detail.',
+    'PNG images stay pixel for pixel the same. A lossless PNG optimiser stores them in fewer bytes. To make a PNG photo much smaller, save it as JPG or WebP.',
     'With Size in KB, Desk looks for the highest quality that fits. If even low quality is too big, it also makes the picture smaller in pixels, unless you turn that off.',
     'An image never comes back bigger: if Desk cannot make it smaller, you get the original. Animated images are given back unchanged.',
     'Location, camera details and other hidden data in JPG and WebP files are left out of the new file. Photos are turned the right way up first.',
@@ -62,7 +62,7 @@ const tool: ToolDefinition = {
   questions: [
     {
       q: 'How do I make a photo under 50 KB or 20 KB for a form?',
-      a: 'Pick Size in KB and type 50 (or 20). Keep "Make the picture smaller in pixels if needed" on: a phone photo usually needs fewer pixels to get that small.',
+      a: 'Pick Size in KB and type 50 (or 20). Keep "Make the picture smaller in pixels if needed" turned on. A phone photo usually has to lose pixels to get that small.',
     },
     {
       q: 'Which quality should I pick?',
@@ -70,15 +70,15 @@ const tool: ToolDefinition = {
     },
     {
       q: 'Why did my PNG get only a little smaller?',
-      a: 'PNG keeps every pixel exactly, which limits how small it can get. Screenshots shrink well; photos do not. Choose JPG or WebP under "Save as" for a much smaller file.',
+      a: 'PNG keeps every pixel exactly, which limits how small it can get. Screenshots shrink well, but photos stay large. Choose JPG or WebP under "Save as" for a much smaller file.',
     },
     {
       q: 'What happens to transparent parts when I save a PNG as JPG?',
-      a: 'JPG has no transparency, so those parts become white. Choose WebP to keep them see-through.',
+      a: 'They become white, because JPG has no transparency. Choose WebP to keep them see-through.',
     },
     {
       q: 'Can I compress HEIC photos from an iPhone?',
-      a: 'Not yet. On an iPhone, turn on Settings, Camera, Formats, Most Compatible, and new photos are saved as JPG.',
+      a: 'Desk cannot open HEIC yet. On an iPhone, turn on Settings, Camera, Formats, Most Compatible, and new photos are saved as JPG.',
     },
   ],
   related: [],

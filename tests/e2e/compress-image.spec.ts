@@ -106,6 +106,8 @@ test('a PNG stays a PNG of the same size in pixels, and can be saved as WebP ins
   await choose(page, [png]);
   await run(page);
   await expect(page.locator('.stamp')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('[data-error]')).toHaveText('');
+  await expect(page.locator('[data-downloads] a')).toHaveText(['Download screen-compressed.webp']);
   const webp = await download(page, 'screen-compressed.webp');
   expect(sniff(webp.bytes)).toBe('webp');
   expect(header(webp.bytes)).toMatchObject({ width: 400, height: 300 });
