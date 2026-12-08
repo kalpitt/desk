@@ -95,6 +95,13 @@ test('a run that never ends is stopped by the time limit, and the page stays usa
   await expect(error(page)).toHaveText('');
 });
 
+test('input a tool finds invalid gets a notice, with the result still shown', async ({ page }) => {
+  await open(page);
+  await box(page).fill('invalid {');
+  await expect(page.locator('[data-notice]')).toHaveText('This is not valid. The first problem is at the line and column shown below, marked with ^.');
+  await expect(output(page)).toHaveValue('invalid {\n^');
+});
+
 test('errors from the worker are worded by ToolShell', async ({ page }) => {
   await open(page);
   await box(page).fill('damaged text');
