@@ -8,5 +8,10 @@
   "fflate": "Makes the ZIP for \"Download all\" and compresses PDF streams (Merge PDF)",
   "html-entities": "Text decoding inside the PDF library (Merge PDF)",
   "node-html-better-parser": "SVG parsing inside the PDF library (Merge PDF)",
-  "tslib": "Small helpers that the PDF library's compiled code calls (Merge PDF)"
+  "tslib": "Small helpers that the PDF library's compiled code calls (Merge PDF)",
+  "@jsquash/jpeg": "MozJPEG encoder, compiled to WebAssembly (Compress image)",
+  "@jsquash/webp": "WebP encoder from libwebp, compiled to WebAssembly (Compress image)",
+  "@jsquash/oxipng": "Lossless PNG optimiser oxipng, compiled to WebAssembly (Compress image)",
+  "pica": "High-quality image resizing (Compress image)",
+  "wasm-feature-detect": "Checks whether the browser has faster WebAssembly features (Compress image)"
 }
