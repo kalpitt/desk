@@ -3,7 +3,12 @@ import { defineWorker } from '../../shell/worker-host.ts';
 
 // Text starting with "hang" never finishes (like a runaway regex), "slow" takes 600 ms, "damaged" reports an error.
 defineWorker(async (input, options) => {
-  if (input.kind !== 'text') throw new ToolError('failed');
+  if (input.kind === 'files') {
+    const f = input.files[0];
+    if (!f || input.files.length !== 1) throw new ToolError('failed');
+    if (f.name.startsWith('damaged')) throw new ToolError('damaged', 0);
+    return { text: `file ${f.name}, ${f.bytes.byteLength} bytes, ${String(options.mode)}` };
+  }
   const { text } = input;
   if (text.startsWith('hang')) {
     for (;;) {

@@ -11,7 +11,7 @@ const tool: ToolDefinition = {
   description: 'Test page for ToolShell live text tools. Not part of the site.',
   lead: 'Changes your text as you type.',
   action: 'Not shown',
-  input: { kind: 'text', label: 'Your text', maxChars: 50, live: true },
+  input: { kind: 'text', label: 'Your text', maxChars: 50, live: true, file: { maxFileBytes: 100 } },
   options: [
     {
       type: 'select',

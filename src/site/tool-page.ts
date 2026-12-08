@@ -73,6 +73,12 @@ function inputArea(t: ToolDefinition): Safe {
     return html`<div class="field field-text">
 <label for="text-input">${t.input.label}</label>
 <textarea id="text-input" data-text-input rows="10" spellcheck="false"></textarea>
+${t.input.file ? html`<div class="text-file">
+<input type="file" id="text-file" class="visually-hidden" data-text-file>
+<label for="text-file" class="button">${copy.chooseTextFile}</label>
+<span data-text-file-name></span>
+<button type="button" class="button button-quiet" data-text-file-clear hidden>${copy.removeLabel}</button>
+</div>` : ''}
 <p class="limits">${copy.textLimits(t.input)}</p>
 </div>`;
   }

@@ -61,6 +61,11 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   const fileList = opt<HTMLUListElement>(root, '[data-file-list]');
   const dropzone = opt<HTMLElement>(root, '[data-dropzone]');
   const textInput = opt<HTMLTextAreaElement>(root, '[data-text-input]');
+  const textFileInput = opt<HTMLInputElement>(root, '[data-text-file]');
+  const textFileName = opt<HTMLElement>(root, '[data-text-file-name]');
+  const textFileClear = opt<HTMLButtonElement>(root, '[data-text-file-clear]');
+  /** A file chosen instead of text, for text tools that also take a file (TextInput.file). */
+  let textFile: File | null = null;
 
   let files: File[] = [];
   // Files in the job that is running, for "File 2 of 4" on the wait screen.
@@ -507,19 +512,35 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     liveJob = null;
     const text = textInput?.value ?? '';
     clearError();
-    if (text.length === 0 || def.input.kind !== 'text') {
-      stages.result.hidden = true;
-      return;
-    }
-    if (text.length > def.input.maxChars) {
-      stages.result.hidden = true;
-      fail('too-long');
-      return;
+    if (def.input.kind !== 'text') return;
+    const file = textFile;
+    let input: JobInput;
+    if (file) {
+      const max = def.input.file?.maxFileBytes ?? 0;
+      if (file.size === 0 || file.size > max) {
+        stages.result.hidden = true;
+        fail(file.size === 0 ? 'empty-file' : 'too-big', 0, [file]);
+        return;
+      }
+      input = { kind: 'files', files: [{ name: file.name, type: file.type, bytes: await file.arrayBuffer() }] };
+      // A newer run may have started while the file was read.
+      if (textFile !== file) return;
+    } else {
+      if (text.length === 0) {
+        stages.result.hidden = true;
+        return;
+      }
+      if (text.length > def.input.maxChars) {
+        stages.result.hidden = true;
+        fail('too-long');
+        return;
+      }
+      input = { kind: 'text', text };
     }
     const job = new AbortController();
     liveJob = job;
     try {
-      const result = await runJob(workerUrl, { kind: 'text', text }, readOptions(), { signal: job.signal, timeoutMs: def.timeoutMs });
+      const result = await runJob(workerUrl, input, readOptions(), { signal: job.signal, timeoutMs: def.timeoutMs });
       if (liveJob !== job) return;
       renderResult(result);
       stages.result.hidden = false;
@@ -528,7 +549,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       const code = err instanceof ToolError ? err.code : 'failed';
       if (code === 'cancelled') return;
       stages.result.hidden = true;
-      fail(code);
+      fail(code, file ? 0 : undefined, file ? [file] : files);
     } finally {
       if (liveJob === job) liveJob = null;
     }
@@ -537,7 +558,28 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     clearTimeout(liveTimer);
     liveTimer = setTimeout(() => void runLive(), 200);
   };
+  const setTextFile = (f: File | null) => {
+    textFile = f;
+    if (textFileName) textFileName.textContent = f ? copy.textFileChosen(f.name, f.size) : '';
+    if (textFileClear) textFileClear.hidden = !f;
+  };
+  textFileInput?.addEventListener('change', () => {
+    const f = textFileInput.files?.[0] ?? null;
+    textFileInput.value = '';
+    if (!f) return;
+    setTextFile(f);
+    void runLive();
+  });
+  textFileClear?.addEventListener('click', () => {
+    setTextFile(null);
+    textFileInput?.focus();
+    void runLive();
+  });
   if (live) {
+    // Typing in the text box means the text is wanted again, not the file.
+    textInput?.addEventListener('input', () => {
+      if (textFile) setTextFile(null);
+    });
     textInput?.addEventListener('input', scheduleLive);
     for (const box of optionBoxes) {
       box.addEventListener('input', scheduleLive);
