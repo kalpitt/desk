@@ -26,7 +26,13 @@ export interface TextInput {
   maxChars: number;
 }
 
-export type OptionSpec =
+/** Show an option only while a select option has a given value, for example a size box only in "By size" mode. */
+export interface ShowIf {
+  option: string;
+  value: string;
+}
+
+export type OptionSpec = (
   | {
       type: 'select';
       id: string;
@@ -43,8 +49,11 @@ export type OptionSpec =
       step: number;
       default: number;
       unit?: string;
+      /** Show a slider with its value next to it, instead of a number box. */
+      slider?: boolean;
     }
-  | { type: 'checkbox'; id: string; label: string; default: boolean };
+  | { type: 'checkbox'; id: string; label: string; default: boolean }
+) & { showIf?: ShowIf };
 
 export type OptionValues = Record<string, string | number | boolean>;
 
@@ -95,10 +104,12 @@ export interface OutputFile {
   name: string;
   type: string;
   bytes: ArrayBuffer;
+  /** Size of the file this one was made from, for tools that give one file back per file in (ToolShell shows the saving). */
+  before?: number;
 }
 
 /** Notices ToolShell knows how to word. Tools pick a code, never write their own text. */
-export type NoticeCode = 'not-smaller';
+export type NoticeCode = 'not-smaller' | 'target-missed';
 
 export interface ToolResult {
   files?: OutputFile[];

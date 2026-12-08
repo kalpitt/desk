@@ -7,6 +7,7 @@ import { PreviewQueue } from './previews.ts';
 import { runJob } from './runner.ts';
 import type { ErrorCode, JobInput, OptionValues, ToolDefinition, ToolResult } from './types.ts';
 import { validateFiles, validateText } from './validate.ts';
+import { zipFiles } from './zip.ts';
 
 type Stage = 'input' | 'busy' | 'result';
 
@@ -39,6 +40,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   const sizes = q<HTMLElement>(root, '[data-sizes]');
   const notice = q<HTMLElement>(root, '[data-notice]');
   const downloads = q<HTMLUListElement>(root, '[data-downloads]');
+  const downloadAll = q<HTMLElement>(root, '[data-download-all]');
   const metrics = q<HTMLDListElement>(root, '[data-metrics]');
   const textOut = q<HTMLTextAreaElement>(root, '[data-text-output]');
   const optionsBox = opt<HTMLFieldSetElement>(root, '[data-options]');
@@ -246,11 +248,39 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     objectUrls = [];
   };
 
+  /** "Download all as ZIP": the ZIP is only made when pressed, so a big batch does not take twice the memory up front. */
+  const zipButton = (out: NonNullable<ToolResult['files']>): HTMLButtonElement => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'button';
+    btn.textContent = copy.downloadAll;
+    let url: string | null = null;
+    btn.addEventListener('click', () => {
+      try {
+        if (!url) {
+          url = URL.createObjectURL(new Blob([zipFiles(out) as Uint8Array<ArrayBuffer>], { type: 'application/zip' }));
+          objectUrls.push(url);
+        }
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = copy.zipName(def.slug);
+        a.hidden = true;
+        downloadAll.append(a);
+        a.click();
+        a.remove();
+      } catch (err) {
+        fail(err instanceof RangeError ? 'out-of-memory' : 'failed');
+      }
+    });
+    return btn;
+  };
+
   const showResult = (r: ToolResult) => {
     releaseUrls();
     downloads.replaceChildren();
+    downloadAll.replaceChildren();
     metrics.replaceChildren();
-    sizes.hidden = notice.hidden = downloads.hidden = metrics.hidden = textOut.hidden = true;
+    sizes.hidden = notice.hidden = downloads.hidden = downloadAll.hidden = metrics.hidden = textOut.hidden = true;
 
     if (r.sizes) {
       sizes.textContent = copy.sizes(r.sizes.before, r.sizes.after, formatSaving(r.sizes.before, r.sizes.after));
@@ -272,9 +302,17 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         a.textContent = `${copy.download} ${f.name}`;
         const size = document.createElement('span');
         size.className = 'file-size';
-        size.textContent = formatBytes(f.bytes.byteLength);
+        const after = f.bytes.byteLength;
+        size.textContent =
+          f.before === undefined
+            ? formatBytes(after)
+            : `${formatBytes(after)}, ${copy.fileSaving(f.before, after, formatSaving(f.before, after))}`;
         li.append(a, size);
         downloads.append(li);
+      }
+      if (r.files.length > 1) {
+        downloadAll.replaceChildren(zipButton(r.files));
+        downloadAll.hidden = false;
       }
       downloads.hidden = false;
     }
@@ -414,6 +452,31 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       previews?.clear();
     }
   });
+
+  // Sliders show their value next to them.
+  for (const o of def.options) {
+    if (o.type !== 'number' || !o.slider) continue;
+    const el = optionsBox?.querySelector<HTMLInputElement>(`#opt-${o.id}`);
+    const out = el?.parentElement?.querySelector<HTMLOutputElement>('[data-slider-value]');
+    if (!el || !out) continue;
+    const update = () => {
+      out.textContent = `${formatNumber(Number(el.value))}${o.unit ? ` ${o.unit}` : ''}`;
+    };
+    el.addEventListener('input', update);
+    update();
+  }
+  // Options that only apply in one mode (OptionSpec.showIf).
+  const dependents = optionsBox ? [...optionsBox.querySelectorAll<HTMLElement>('[data-show-if]')] : [];
+  const applyShowIf = () => {
+    for (const field of dependents) {
+      const ctl = optionsBox?.querySelector<HTMLSelectElement>(`#opt-${field.dataset.showIf ?? ''}`);
+      field.hidden = ctl?.value !== field.dataset.showIfValue;
+    }
+  };
+  if (dependents.length > 0) {
+    optionsBox?.addEventListener('change', applyShowIf);
+    applyShowIf();
+  }
 
   show('input');
   root.dataset.ready = 'true';

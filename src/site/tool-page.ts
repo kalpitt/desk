@@ -18,23 +18,38 @@ const ACCEPT_ATTR: Record<FileKind, string> = {
   text: '.txt,text/plain',
 };
 
-function option(o: OptionSpec): Safe {
+/** Wraps an option's field so ToolShell can show or hide it (OptionSpec.showIf). Hidden at first unless its default applies. */
+function shownIf(o: OptionSpec, all: readonly OptionSpec[]): Safe {
+  if (!o.showIf) return html``;
+  const ctl = all.find((c) => c.id === o.showIf?.option);
+  const visible = ctl?.type === 'select' && ctl.default === o.showIf.value;
+  return html` data-show-if="${o.showIf.option}" data-show-if-value="${o.showIf.value}"${visible ? '' : html` hidden`}`;
+}
+
+function option(o: OptionSpec, all: readonly OptionSpec[]): Safe {
   const id = `opt-${o.id}`;
+  const show = shownIf(o, all);
   switch (o.type) {
     case 'select':
-      return html`<div class="field">
+      return html`<div class="field"${show}>
 <label for="${id}">${o.label}</label>
 <select id="${id}" name="${o.id}">${o.choices.map(
         (c) => html`<option value="${c.value}"${c.value === o.default ? html` selected` : ''}>${c.label}</option>`,
       )}</select>
 </div>`;
     case 'number':
-      return html`<div class="field">
+      if (o.slider) {
+        return html`<div class="field field-slider"${show}>
+<label for="${id}">${o.label}</label>
+<div class="slider-row"><input id="${id}" name="${o.id}" type="range" min="${o.min}" max="${o.max}" step="${o.step}" value="${o.default}"><output for="${id}" data-slider-value>${o.default}${o.unit ? html` ${o.unit}` : ''}</output></div>
+</div>`;
+      }
+      return html`<div class="field"${show}>
 <label for="${id}">${o.label}${o.unit ? html` <span class="unit">(${o.unit})</span>` : ''}</label>
 <input id="${id}" name="${o.id}" type="number" inputmode="decimal" min="${o.min}" max="${o.max}" step="${o.step}" value="${o.default}">
 </div>`;
     case 'checkbox':
-      return html`<div class="field field-check">
+      return html`<div class="field field-check"${show}>
 <input id="${id}" name="${o.id}" type="checkbox"${o.default ? html` checked` : ''}>
 <label for="${id}">${o.label}</label>
 </div>`;
@@ -81,7 +96,7 @@ export function toolPageBody(t: ToolDefinition, workerUrl: string, related: read
 <section class="shell" id="tool" aria-label="${t.name}" data-tool-shell data-worker="${workerUrl}">
 <div class="shell-stage" data-stage="input">
 ${inputArea(t)}
-${t.options.length > 0 ? html`<fieldset class="options" data-options><legend>Options</legend>${t.options.map(option)}</fieldset>` : ''}
+${t.options.length > 0 ? html`<fieldset class="options" data-options><legend>Options</legend>${t.options.map((o) => option(o, t.options))}</fieldset>` : ''}
 <button type="button" class="button button-primary button-run" data-run>${t.action}</button>
 </div>
 <div class="shell-stage" data-stage="busy" hidden>
@@ -94,6 +109,7 @@ ${t.options.length > 0 ? html`<fieldset class="options" data-options><legend>Opt
 <p data-sizes hidden></p>
 <p class="notice" data-notice hidden></p>
 <ul class="downloads" data-downloads hidden></ul>
+<p class="download-all" data-download-all hidden></p>
 <dl class="metrics" data-metrics hidden></dl>
 <label class="visually-hidden" for="text-output">Result text</label>
 <textarea id="text-output" data-text-output rows="10" readonly hidden></textarea>

@@ -5,7 +5,7 @@
   "@cantoo/pdf-lib": "Reads and writes PDF files (Merge PDF)",
   "pdfjs-dist": "Draws PDF page thumbnails (Merge PDF)",
   "culori": "Colour parsing inside the PDF library (Merge PDF)",
-  "fflate": "Compression for PDF streams (Merge PDF)",
+  "fflate": "Makes the ZIP for \"Download all\" and compresses PDF streams (Merge PDF)",
   "html-entities": "Text decoding inside the PDF library (Merge PDF)",
   "node-html-better-parser": "SVG parsing inside the PDF library (Merge PDF)",
   "tslib": "Small helpers that the PDF library's compiled code calls (Merge PDF)"
