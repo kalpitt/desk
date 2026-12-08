@@ -52,6 +52,9 @@ export const copy = {
   cancelled: 'Stopped. Nothing was saved.',
   done: 'Done.',
   download: 'Download',
+  copyText: 'Copy text',
+  copied: 'Copied.',
+  copyFailed: 'Your browser did not allow copying. Select the text and copy it yourself.',
   downloadAll: 'Download all as ZIP',
   zipName: (slug: string) => `${slug}-files.zip`,
   /** Next to one download, for tools that give one file back per file in. */

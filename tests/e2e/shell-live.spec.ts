@@ -1,0 +1,102 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { expectClean, watch } from './helpers.ts';
+
+// ToolShell live text mode, driven through the test-only "Test live" tool.
+
+async function open(page: Page) {
+  await page.goto('/test-live');
+  await expect(page.locator('[data-tool-shell]')).toHaveAttribute('data-ready', 'true');
+}
+
+const box = (page: Page) => page.getByLabel('Your text');
+const result = (page: Page) => page.locator('[data-stage="result"]');
+const output = (page: Page) => page.locator('[data-text-output]');
+const error = (page: Page) => page.locator('[data-error]');
+
+test('results appear as you type, with no run button, stamp or busy stage', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  await expect(page.locator('[data-run]')).toHaveCount(0);
+  await expect(page.locator('.stamp')).toHaveCount(0);
+  await expect(page.locator('[data-reset]')).toHaveCount(0);
+  await expect(result(page)).toBeHidden();
+
+  await box(page).fill('नमस्ते ₹ abc');
+  await expect(result(page)).toBeVisible();
+  await expect(output(page)).toHaveValue('नमस्ते ₹ ABC');
+  await expect(page.locator('[data-stage="busy"]')).toBeHidden();
+  // The text box keeps focus while results update.
+  await expect(box(page)).toBeFocused();
+
+  // Changing an option runs again.
+  await page.getByLabel('Change to').selectOption('lower');
+  await box(page).fill('MiXeD');
+  await expect(output(page)).toHaveValue('mixed');
+
+  // Emptying the box hides the result without an error.
+  await box(page).fill('');
+  await expect(result(page)).toBeHidden();
+  await expect(error(page)).toHaveText('');
+  await expectClean(page, w);
+});
+
+test('only the latest text is shown when an older run finishes later', async ({ page }) => {
+  await open(page);
+  await box(page).fill('slow one');
+  await page.waitForTimeout(300);
+  await box(page).fill('fast');
+  await expect(output(page)).toHaveValue('FAST');
+  await page.waitForTimeout(800);
+  await expect(output(page)).toHaveValue('FAST');
+});
+
+test('Download gives exactly the result text, as UTF-8', async ({ page }) => {
+  await open(page);
+  await box(page).fill('हिंदी ₹ text');
+  await expect(output(page)).toHaveValue('हिंदी ₹ TEXT');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download changed.txt' }).click()]);
+  expect(download.suggestedFilename()).toBe('changed.txt');
+  expect(await readFile((await download.path())!, 'utf8')).toBe('हिंदी ₹ TEXT');
+});
+
+test('Copy puts the result text on the clipboard, or says how to copy it', async ({ page, context, browserName }) => {
+  // Only Chromium lets a test grant and read the clipboard. Other browsers must still give one of the two answers.
+  if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await open(page);
+  await box(page).fill('copy ₹ me');
+  await expect(output(page)).toHaveValue('COPY ₹ ME');
+  await page.getByRole('button', { name: 'Copy text' }).click();
+  const status = page.locator('[data-status]');
+  await expect(status).toHaveText(/^(Copied\.|Your browser did not allow copying\. Select the text and copy it yourself\.)$/);
+  if (browserName === 'chromium') {
+    await expect(status).toHaveText('Copied.');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('COPY ₹ ME');
+  }
+});
+
+test('text over the limit is refused without starting a worker', async ({ page }) => {
+  await open(page);
+  await box(page).fill('x'.repeat(51));
+  await expect(error(page)).toHaveText('That text is longer than 50 characters, the limit here.');
+  await expect(result(page)).toBeHidden();
+  await box(page).fill('ok');
+  await expect(error(page)).toHaveText('');
+  await expect(output(page)).toHaveValue('OK');
+});
+
+test('a run that never ends is stopped by the time limit, and the page stays usable', async ({ page }) => {
+  await open(page);
+  await box(page).fill('hang forever');
+  await expect(error(page)).toContainText('This took longer than 2 seconds');
+  await expect(result(page)).toBeHidden();
+  await box(page).fill('fine');
+  await expect(output(page)).toHaveValue('FINE');
+  await expect(error(page)).toHaveText('');
+});
+
+test('errors from the worker are worded by ToolShell', async ({ page }) => {
+  await open(page);
+  await box(page).fill('damaged text');
+  await expect(error(page)).toHaveText('This file looks damaged, so it could not be read. Try another copy of it.');
+});

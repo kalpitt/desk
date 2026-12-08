@@ -12,7 +12,7 @@ Plain static pages, built by our own small script. No framework, few dependencie
 | `src/site/` | Page layout, the static half of ToolShell (`tool-page.ts`), other pages, and **all shared wording** (`copy.ts`) |
 | `src/styles/` | The Paper desk styles and self-hosted fonts |
 | `src/tools/<slug>/` | One folder per tool: `tool.ts` (data) and `worker.ts` (processing) |
-| `src/tools/_test-echo/` | Test-only tool used to test ToolShell. Built only with `DESK_TEST_TOOLS=1`, never shipped |
+| `src/tools/_test-echo/`, `_test-live/` | Test-only tools used to test ToolShell (file tools and live text tools). Built only with `DESK_TEST_TOOLS=1`, never shipped |
 | `public/` | Copied as is: `_headers` (CSP and security headers), `robots.txt`, icons |
 | `wrangler.jsonc` | Cloudflare Workers Static Assets, assets only, no routes. Env `preview` is a separate Worker, `desk-preview`, for preview links (`.github/workflows/preview.yml`): develop and each PR get their own workers.dev link |
 | `licenses/` | `notes.json` (what each shipped package is for), `manifest.json` (files shipped as they are under `/vendor/`, such as LGPL WASM builds) and `texts/` (licence texts for packages that ship none) |
@@ -37,6 +37,7 @@ Plain static pages, built by our own small script. No framework, few dependencie
    - Check sizes before allocating (pixel counts, page counts, ZIP entry sizes). Return `notice: 'not-smaller'` and the original file when output would be bigger.
    - Tools that give one file back per file in: set `before` on each output file (its original size) so ToolShell shows the saving. More than one output file gets a "Download all as ZIP" button.
    - Options: a number option with `slider: true` is a slider; `showIf: { option, value }` shows an option only while a select has that value.
+   - Text tools: return `text` (ToolShell adds Copy and Download, named by `textName`, default `<slug>.txt`) and/or `metrics`. Set `input.live: true` to run as the user types or changes an option (200 ms after they stop): the result shows under the text box, with no run button, stamp or busy stage. Each live run is still a fresh worker with the time limit, and a newer run cancels the older one.
    - Optional: set `input.reorder: true` when file order matters (ToolShell adds drag and Up/Down buttons), `input.minFiles` when a run needs several files, and `preview: true` with a second handler, `defineWorker(run, preview)`, that returns a small image and page count for one file. ToolShell previews one file at a time, with a 15-second limit each, pauses previews while a job runs, and drops any answer that is not a small PNG, JPEG or WebP.
 3. Add tests that check real outcomes (AGENTS.md rule 2) and feed every file from `hostileFiles()` to the worker.
 4. Licences. `npm run build` then `node scripts/checks/licenses.ts` tells you what is missing.

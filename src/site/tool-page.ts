@@ -89,6 +89,7 @@ function limitItems(t: ToolDefinition): Safe {
 
 export function toolPageBody(t: ToolDefinition, workerUrl: string, related: readonly ToolDefinition[]): Safe {
   const cat = CATEGORIES[t.category];
+  const live = t.input.kind === 'text' && t.input.live === true;
   return html`<nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Desk</a> <span aria-hidden="true">/</span> <a href="/${t.category}">${cat.name}</a> <span aria-hidden="true">/</span> <span aria-current="page">${t.name}</span></nav>
 <h1>${t.name}</h1>
 <p class="lead">${t.lead} ${copy.promise}</p>
@@ -97,14 +98,14 @@ export function toolPageBody(t: ToolDefinition, workerUrl: string, related: read
 <div class="shell-stage" data-stage="input">
 ${inputArea(t)}
 ${t.options.length > 0 ? html`<fieldset class="options" data-options><legend>Options</legend>${t.options.map((o) => option(o, t.options))}</fieldset>` : ''}
-<button type="button" class="button button-primary button-run" data-run>${t.action}</button>
+${live ? '' : html`<button type="button" class="button button-primary button-run" data-run>${t.action}</button>`}
 </div>
 <div class="shell-stage" data-stage="busy" hidden>
 <progress data-progress max="100" aria-label="Progress"></progress>
 <button type="button" class="button" data-cancel>${copy.cancel}</button>
 </div>
-<div class="shell-stage shell-result" data-stage="result" hidden>
-<div class="stamp" aria-hidden="true">${t.stamp}</div>
+<div class="shell-stage shell-result" data-stage="result"${live ? html` data-live` : ''} hidden>
+${live ? '' : html`<div class="stamp" aria-hidden="true">${t.stamp}</div>`}
 <h2 class="result-heading" tabindex="-1" data-result-heading>${copy.resultHeading}</h2>
 <p data-sizes hidden></p>
 <p class="notice" data-notice hidden></p>
@@ -113,7 +114,8 @@ ${t.options.length > 0 ? html`<fieldset class="options" data-options><legend>Opt
 <dl class="metrics" data-metrics hidden></dl>
 <label class="visually-hidden" for="text-output">Result text</label>
 <textarea id="text-output" data-text-output rows="10" readonly hidden></textarea>
-<button type="button" class="button" data-reset>${copy.startAgain}</button>
+<p class="text-actions" data-text-actions hidden><button type="button" class="button button-primary" data-copy>${copy.copyText}</button> <a class="button" data-download-text>${copy.download}</a></p>
+${live ? '' : html`<button type="button" class="button" data-reset>${copy.startAgain}</button>`}
 </div>
 <p class="status" role="status" data-status></p>
 <p class="error" role="alert" data-error></p>
