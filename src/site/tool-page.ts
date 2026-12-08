@@ -161,6 +161,7 @@ ${live ? '' : html`<div class="stamp" aria-hidden="true">${t.stamp}</div>`}
 <ul class="downloads" data-downloads hidden></ul>
 <p class="download-all" data-download-all hidden></p>
 <dl class="metrics" data-metrics hidden></dl>
+<div class="diff" data-diff hidden></div>
 <label class="visually-hidden" for="text-output">Result text</label>
 <textarea id="text-output" data-text-output rows="10" readonly hidden></textarea>
 <p class="text-actions" data-text-actions hidden><button type="button" class="button button-primary" data-copy>${copy.copyText}</button> <a class="button" data-download-text>${copy.download}</a></p>

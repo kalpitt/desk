@@ -71,6 +71,10 @@ export const copy = {
   done: 'Done.',
   download: 'Download',
   copyText: 'Copy text',
+  diffRemoved: 'Removed: ',
+  diffAdded: 'Added: ',
+  diffFirst: 'First text',
+  diffSecond: 'Second text',
   copied: 'Copied.',
   copyFailed: 'Your browser did not allow copying. Select the text and copy it yourself.',
   downloadAll: 'Download all as ZIP',
@@ -84,6 +88,7 @@ export const copy = {
 
   notice: {
     'not-smaller': 'This file could not be made smaller, so you get the original back, unchanged.',
+    identical: 'The two texts are the same.',
     'target-missed': 'At least one file could not get down to the size you asked for, so you get the smallest version Desk could make of it.',
   } satisfies Record<NoticeCode, string>,
 

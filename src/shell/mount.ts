@@ -49,6 +49,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   const downloads = q<HTMLUListElement>(root, '[data-downloads]');
   const downloadAll = q<HTMLElement>(root, '[data-download-all]');
   const metrics = q<HTMLDListElement>(root, '[data-metrics]');
+  const diffBox = q<HTMLElement>(root, '[data-diff]');
   const textOut = q<HTMLTextAreaElement>(root, '[data-text-output]');
   const textActions = q<HTMLElement>(root, '[data-text-actions]');
   const copyBtn = q<HTMLButtonElement>(root, '[data-copy]');
@@ -291,6 +292,38 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     return btn;
   };
 
+  /** One marked piece of a comparison. Text goes in with textContent only, never as HTML. */
+  const diffPiece = (kind: 'same' | 'added' | 'removed', text: string): Node => {
+    if (kind === 'same') return document.createTextNode(text);
+    const el = document.createElement(kind === 'added' ? 'ins' : 'del');
+    // Screen readers do not announce <ins> and <del>, so each piece says what it is.
+    const label = document.createElement('span');
+    label.className = 'visually-hidden';
+    label.textContent = kind === 'added' ? copy.diffAdded : copy.diffRemoved;
+    el.append(label, document.createTextNode(text));
+    return el;
+  };
+
+  const renderDiff = (d: NonNullable<ToolResult['diff']>) => {
+    const column = (heading: string | null, keep: (k: string) => boolean) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'diff-column';
+      if (heading) {
+        const h = document.createElement('h3');
+        h.textContent = heading;
+        wrap.append(h);
+      }
+      const pre = document.createElement('pre');
+      for (const p of d.parts) if (keep(p.kind)) pre.append(diffPiece(p.kind, p.text));
+      wrap.append(pre);
+      return wrap;
+    };
+    diffBox.dataset.layout = d.layout;
+    if (d.layout === 'side-by-side') {
+      diffBox.append(column(copy.diffFirst, (k) => k !== 'added'), column(copy.diffSecond, (k) => k !== 'removed'));
+    } else diffBox.append(column(null, () => true));
+  };
+
   /**
    * Fill the result area. Used by both normal and live runs. `sources` are the names of the chosen files, which go
    * into the download names (src/shell/names.ts); repeats get a number, so the list and the ZIP match.
@@ -300,7 +333,8 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     downloads.replaceChildren();
     downloadAll.replaceChildren();
     metrics.replaceChildren();
-    sizes.hidden = notice.hidden = downloads.hidden = downloadAll.hidden = metrics.hidden = textOut.hidden = textActions.hidden = true;
+    diffBox.replaceChildren();
+    sizes.hidden = notice.hidden = downloads.hidden = downloadAll.hidden = metrics.hidden = textOut.hidden = textActions.hidden = diffBox.hidden = true;
 
     if (r.sizes) {
       sizes.textContent = copy.sizes(r.sizes.before, r.sizes.after, formatSaving(r.sizes.before, r.sizes.after));
@@ -350,6 +384,10 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         metrics.append(dt, dd);
       }
       metrics.hidden = false;
+    }
+    if (r.diff) {
+      renderDiff(r.diff);
+      diffBox.hidden = false;
     }
     if (r.text !== undefined) {
       textOut.value = r.text;

@@ -124,3 +124,28 @@ test('text options feed the job, re-run a live tool as you type, and are cut at 
   await expect(output(page)).toHaveValue('ABC0123456789');
   await expectClean(page, w);
 });
+
+test('a comparison shows removed and added text marked, as text never HTML, inline or side by side', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  const diff = page.locator('[data-diff]');
+  await box(page).fill('diff');
+  await expect(diff).toBeVisible();
+  await expect(diff.locator('del')).toHaveText('Removed: <b>old</b>');
+  await expect(diff.locator('ins')).toHaveText('Added: <img src=x>new ₹');
+  await expect(diff.locator('img, b')).toHaveCount(0);
+  await expect(diff.locator('pre')).toHaveCount(1);
+  await expect(diff.locator('pre')).toContainText('कि ');
+
+  await page.getByLabel('Second text').fill('side');
+  await expect(diff.locator('pre')).toHaveCount(2);
+  await expect(diff.locator('.diff-column').first().locator('del')).toHaveCount(1);
+  await expect(diff.locator('.diff-column').first().locator('ins')).toHaveCount(0);
+  await expect(diff.locator('.diff-column').last().locator('ins')).toHaveCount(1);
+  await expect(diff.locator('h3')).toHaveText(['First text', 'Second text']);
+
+  await box(page).fill('diff same');
+  await expect(page.locator('[data-notice]')).toHaveText('The two texts are the same.');
+  await expect(diff.locator('del, ins')).toHaveCount(0);
+  await expectClean(page, w);
+});

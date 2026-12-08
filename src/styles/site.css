@@ -14,6 +14,8 @@
   --focus: #1d4e89;
   --ok: #24663b;
   --marker: #f7e27a;
+  --removed: #fde2df;
+  --added: #dcefdc;
   --radius: 4px;
   --body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --heading: 'Bricolage Grotesque', var(--body);
@@ -881,4 +883,43 @@ textarea {
 /* Large text options (a second text box) sit under the main text box. */
 .text-boxes {
   margin-top: 0.75rem;
+}
+
+/* Comparison of two texts: removed text struck through, added text underlined, on a plain sheet. */
+.diff {
+  display: grid;
+  gap: 1rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.diff[data-layout='side-by-side'] {
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+}
+
+.diff h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.diff pre {
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--rule);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+  font-size: 0.95rem;
+  max-height: 32rem;
+  overflow: auto;
+}
+
+.diff del {
+  background: var(--removed);
+  color: inherit;
+}
+
+.diff ins {
+  background: var(--added);
+  color: inherit;
+  text-decoration: underline;
 }
