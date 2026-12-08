@@ -105,16 +105,22 @@ test('a PNG stays a PNG of the same size in pixels, only smaller', async ({ page
   await expectClean(page, w);
 });
 
-test('a PNG can be saved as WebP instead', async ({ page }) => {
+test('PNGs can be saved as WebP instead, keeping their size in pixels', async ({ page }) => {
   const w = await watch(page);
   await open(page);
   await page.getByLabel('Save as').selectOption('webp');
-  await choose(page, [transparentPng()]);
+  await choose(page, [transparentPng(), { ...transparentPng(), name: 'second.png' }]);
   await run(page);
   await expect(page.locator('.stamp')).toBeVisible({ timeout: 60_000 });
-  const webp = await download(page, 'screen-compressed.webp');
-  expect(sniff(webp.bytes)).toBe('webp');
-  expect(header(webp.bytes)).toMatchObject({ width: 400, height: 300 });
+  await expect(page.locator('[data-downloads] a')).toHaveText(['Download screen-compressed.webp', 'Download second-compressed.webp']);
+  // Checked through the ZIP: Firefox opens a downloaded WebP image in a tab by default, and under Playwright
+  // clicking its link never reports a download.
+  const [z] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download all as ZIP' }).click()]);
+  const entries = unzipSync(new Uint8Array(await readFile((await z.path())!)));
+  for (const name of ['screen-compressed.webp', 'second-compressed.webp']) {
+    expect(sniff(entries[name]!)).toBe('webp');
+    expect(header(entries[name]!)).toMatchObject({ width: 400, height: 300 });
+  }
   await expectClean(page, w);
 });
 
