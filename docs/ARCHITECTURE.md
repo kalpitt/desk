@@ -14,7 +14,7 @@ Plain static pages, built by our own small script. No framework, few dependencie
 | `src/tools/<slug>/` | One folder per tool: `tool.ts` (data) and `worker.ts` (processing) |
 | `src/tools/_test-echo/` | Test-only tool used to test ToolShell. Built only with `DESK_TEST_TOOLS=1`, never shipped |
 | `public/` | Copied as is: `_headers` (CSP and security headers), `robots.txt`, icons |
-| `wrangler.jsonc` | Cloudflare Workers Static Assets, assets only, no routes |
+| `wrangler.jsonc` | Cloudflare Workers Static Assets, assets only, no routes. Env `preview` is a separate Worker, `desk-preview`, for preview links (`.github/workflows/preview.yml`): develop and each PR get their own workers.dev link |
 | `licenses/` | `notes.json` (what each shipped package is for), `manifest.json` (files shipped as they are under `/vendor/`, such as LGPL WASM builds) and `texts/` (licence texts for packages that ship none) |
 | `tests/unit/` | Vitest unit tests |
 | `tests/e2e/` | Playwright tests in Chromium, Firefox, WebKit, a phone and a low-memory run, against `wrangler dev` so the real headers apply |

@@ -1,0 +1,102 @@
+# Preview links, so Kalpit can try a change on his phone before it ships. Changes need Kalpit's approval.
+# develop goes to desk-preview.<account>.workers.dev, each PR to pr-<number>-desk-preview.<account>.workers.dev.
+# Both live on a separate Worker, `desk-preview` (wrangler.jsonc env "preview"). Production (`desk`, deploy.yml) is untouched.
+#
+# Safety:
+# - The Cloudflare token sits in the `preview` Environment and can edit only the desk-preview Worker.
+# - PRs from forks never get it: GitHub withholds secrets from them, and the deploy job skips them.
+# - PR code never runs next to the token. The build job (PR code, no secrets) hands over only the built
+#   files. The deploy job takes Wrangler and its config from the base branch, which was already reviewed.
+# - Previews are marked noindex, have no analytics counter, and serve the same security headers as production.
+name: Preview
+
+on:
+  pull_request:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build preview
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Build (no analytics counter)
+        run: node scripts/build.ts
+        env:
+          DESK_BUILD_ID: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview-dist
+          path: dist/
+          include-hidden-files: true
+          retention-days: 3
+
+  deploy:
+    name: Preview link
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: preview
+      url: ${{ steps.upload.outputs.url }}
+    steps:
+      - name: Check out the base branch (trusted Wrangler and config, not the PR's)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: preview-dist
+          path: dist/
+      - name: Keep previews out of search engines
+        run: |
+          printf '\n/*\n  X-Robots-Tag: noindex\n' >> dist/_headers
+      - name: Upload to the desk-preview Worker
+        id: upload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
+        run: |
+          if [ -n "$PR_NUMBER" ]; then
+            npx wrangler versions upload --env preview --preview-alias "pr-$PR_NUMBER" --message "PR $PR_NUMBER"
+            url=$(jq -r 'select(.type == "version-upload") | .preview_alias_url // empty' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)
+          else
+            npx wrangler deploy --env preview
+            url=$(jq -r 'select(.type == "deploy") | .targets[]? | select(test("workers\\.dev"))' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)
+          fi
+          if [ -z "$url" ]; then
+            echo "::error::Wrangler finished but gave no preview link."
+            exit 1
+          fi
+          case "$url" in https://*) ;; *) url="https://$url" ;; esac
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Preview link"
+            echo ""
+            echo "$url"
+          } >> "$GITHUB_STEP_SUMMARY"
