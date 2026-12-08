@@ -32,6 +32,13 @@ describe('validateFiles', () => {
     expect(await code(validateFiles(pdfOnly, [file('a.pdf', pdf), file('b.pdf', pdf)]))).toBe('ok');
   });
 
+  it('asks for more files when a tool needs several', async () => {
+    const two: FileInput = { ...pdfOnly, minFiles: 2 };
+    expect(await code(validateFiles(two, [file('a.pdf', pdf)]))).toBe('too-few');
+    expect(await code(validateFiles(two, []))).toBe('no-input');
+    expect(await code(validateFiles(two, [file('a.pdf', pdf), file('b.pdf', pdf)]))).toBe('ok');
+  });
+
   it('names the exact problem and file', async () => {
     expect(await code(validateFiles(pdfOnly, []))).toBe('no-input');
     expect(await code(validateFiles(pdfOnly, [file('a.pdf', pdf), file('b.pdf', pdf), file('c.pdf', pdf)]))).toBe('too-many');

@@ -1,0 +1,181 @@
+// Previews of chosen files (for example the first page of a PDF), made by the tool's own worker.
+// One file at a time in one worker, so a hundred files cannot flood the device. A preview that is slow
+// or fails is skipped: it never blocks the real job, and the worker is stopped and replaced.
+import { sniff, SNIFF_BYTES } from './sniff.ts';
+import { workerScriptUrl } from './trusted.ts';
+import type { FileInput, PreviewImageType, PreviewResult, ToMain, ToWorker } from './types.ts';
+
+export interface Preview {
+  /** blob: URL of the preview image. Revoked by the queue when the file is removed. */
+  url?: string;
+  pages?: number;
+}
+
+export interface PreviewOptions {
+  /** Time limit for one file's preview. */
+  timeoutMs?: number;
+}
+
+const IMAGE_TYPES: ReadonlySet<PreviewImageType> = new Set(['image/png', 'image/jpeg', 'image/webp']);
+/** A preview is a thumbnail: anything bigger than this is not one, so it is dropped. */
+const MAX_IMAGE_BYTES = 2_000_000;
+const MAX_PAGES = 1_000_000;
+
+/** Keep only what ToolShell can safely show. The worker's answer is checked like any other input. */
+export function cleanPreview(r: unknown): { image?: { bytes: ArrayBuffer; type: PreviewImageType }; pages?: number } {
+  const out: { image?: { bytes: ArrayBuffer; type: PreviewImageType }; pages?: number } = {};
+  if (typeof r !== 'object' || r === null) return out;
+  const { image, pages } = r as PreviewResult;
+  if (typeof pages === 'number' && Number.isInteger(pages) && pages >= 0 && pages <= MAX_PAGES) out.pages = pages;
+  if (
+    image &&
+    image.bytes instanceof ArrayBuffer &&
+    image.bytes.byteLength > 0 &&
+    image.bytes.byteLength <= MAX_IMAGE_BYTES &&
+    IMAGE_TYPES.has(image.type)
+  ) {
+    out.image = { bytes: image.bytes, type: image.type };
+  }
+  return out;
+}
+
+export class PreviewQueue {
+  private readonly workerUrl: string;
+  private readonly input: FileInput;
+  private readonly onChange: (file: File) => void;
+  private readonly timeoutMs: number;
+  private readonly waiting: File[] = [];
+  private readonly done = new Map<File, Preview>();
+  private worker: Worker | null = null;
+  private current: { file: File; finish: () => void } | null = null;
+  private paused = false;
+
+  constructor(workerUrl: string, input: FileInput, onChange: (file: File) => void, { timeoutMs = 15_000 }: PreviewOptions = {}) {
+    this.workerUrl = workerUrl;
+    this.input = input;
+    this.onChange = onChange;
+    this.timeoutMs = timeoutMs;
+  }
+
+  /** The finished preview of a file, if there is one yet. */
+  get(file: File): Preview | undefined {
+    return this.done.get(file);
+  }
+
+  add(files: readonly File[]): void {
+    this.waiting.push(...files);
+    void this.pump();
+  }
+
+  remove(file: File): void {
+    const i = this.waiting.indexOf(file);
+    if (i >= 0) this.waiting.splice(i, 1);
+    if (this.current?.file === file) this.current.finish();
+    const p = this.done.get(file);
+    if (p?.url) URL.revokeObjectURL(p.url);
+    this.done.delete(file);
+  }
+
+  clear(): void {
+    this.waiting.length = 0;
+    this.current?.finish();
+    for (const p of this.done.values()) if (p.url) URL.revokeObjectURL(p.url);
+    this.done.clear();
+    this.stopWorker();
+  }
+
+  /** Stop making previews while the real job runs, so the two never compete for memory. */
+  pause(): void {
+    this.paused = true;
+    // The file being previewed goes back to the front of the line, to be done after the job.
+    if (this.current) this.waiting.unshift(this.current.file);
+    this.current?.finish();
+    this.stopWorker();
+  }
+
+  resume(): void {
+    this.paused = false;
+    void this.pump();
+  }
+
+  private stopWorker(): void {
+    this.worker?.terminate();
+    this.worker = null;
+  }
+
+  private async pump(): Promise<void> {
+    if (this.current || this.paused) return;
+    const file = this.waiting.shift();
+    if (!file) {
+      // Nothing left to do: free the worker and whatever its libraries hold.
+      this.stopWorker();
+      return;
+    }
+    let settle!: () => void;
+    const finished = new Promise<void>((r) => (settle = r));
+    let over = false;
+    this.current = {
+      file,
+      finish: () => {
+        if (over) return;
+        over = true;
+        settle();
+      },
+    };
+    try {
+      await this.previewOne(file, finished, () => over);
+    } finally {
+      this.current?.finish();
+      this.current = null;
+      void this.pump();
+    }
+  }
+
+  private async previewOne(file: File, finished: Promise<void>, isOver: () => boolean): Promise<void> {
+    if (file.size === 0 || file.size > this.input.maxFileBytes) return;
+    const head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer());
+    const kind = sniff(head);
+    if (kind === 'unknown' || !this.input.accepts.includes(kind) || isOver()) return;
+    const bytes = await file.arrayBuffer();
+    if (isOver()) return;
+
+    let worker = this.worker;
+    if (!worker) {
+      try {
+        worker = new Worker(workerScriptUrl(this.workerUrl), { type: 'module', name: 'desk-preview' });
+      } catch {
+        return;
+      }
+      this.worker = worker;
+    }
+    const answer = new Promise<ToMain | null>((resolve) => {
+      worker.onmessage = (e: MessageEvent<ToMain>) => resolve(e.data);
+      worker.onerror = (e) => {
+        e.preventDefault();
+        resolve(null);
+      };
+      worker.onmessageerror = () => resolve(null);
+    });
+    const msg: ToWorker = { type: 'preview', file: { name: file.name, type: file.type, bytes } };
+    worker.postMessage(msg, [bytes]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<'late'>((r) => (timer = setTimeout(() => r('late'), this.timeoutMs)));
+    const got = await Promise.race([answer, late, finished.then(() => 'stopped' as const)]);
+    clearTimeout(timer);
+
+    if (got === 'late' || got === 'stopped' || got === null || got.type !== 'preview-done') {
+      // A stuck or crashed worker is replaced; a clean "no preview" answer keeps it.
+      if (got !== null && typeof got === 'object' && got.type === 'preview-error') return;
+      if (this.worker === worker) this.stopWorker();
+      return;
+    }
+    if (isOver()) return;
+    const clean = cleanPreview(got.result);
+    const preview: Preview = {};
+    if (clean.pages !== undefined) preview.pages = clean.pages;
+    if (clean.image) preview.url = URL.createObjectURL(new Blob([clean.image.bytes], { type: clean.image.type }));
+    if (preview.url === undefined && preview.pages === undefined) return;
+    this.done.set(file, preview);
+    this.onChange(file);
+  }
+}

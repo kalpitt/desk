@@ -15,6 +15,7 @@ export interface FileLike {
  */
 export async function validateFiles(input: FileInput, files: readonly FileLike[]): Promise<void> {
   if (files.length === 0) throw new ToolError('no-input');
+  if (files.length < (input.minFiles ?? 1)) throw new ToolError('too-few');
   if (files.length > input.maxFiles) throw new ToolError('too-many');
   let total = 0;
   for (const [i, f] of files.entries()) {

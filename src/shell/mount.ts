@@ -3,6 +3,7 @@
 import { copy, type ErrorContext } from '../site/copy.ts';
 import { ToolError } from './errors.ts';
 import { formatBytes, formatNumber, formatSaving } from './format.ts';
+import { PreviewQueue } from './previews.ts';
 import { runJob } from './runner.ts';
 import type { ErrorCode, JobInput, OptionValues, ToolDefinition, ToolResult } from './types.ts';
 import { validateFiles, validateText } from './validate.ts';
@@ -72,29 +73,140 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     error.textContent = '';
   };
 
+  const fileInputDef = def.input.kind === 'files' ? def.input : null;
+  const canReorder = Boolean(fileInputDef?.multiple && fileInputDef.reorder);
+  const previews =
+    fileInputDef && def.preview ? new PreviewQueue(workerUrl, fileInputDef, (f) => updatePreview(f)) : null;
+  /** List items by file, so a finished preview can fill in its own row without redrawing the list. */
+  const rows = new Map<File, HTMLLIElement>();
+  let dragFrom: number | null = null;
+
+  const fillPreview = (li: HTMLLIElement, f: File) => {
+    const p = previews?.get(f);
+    const thumb = li.querySelector<HTMLElement>('.file-thumb');
+    if (thumb && p?.url && !thumb.querySelector('img')) {
+      const img = document.createElement('img');
+      img.src = p.url;
+      img.alt = '';
+      img.decoding = 'async';
+      thumb.replaceChildren(img);
+    }
+    const pages = li.querySelector<HTMLElement>('.file-pages');
+    if (pages && p?.pages !== undefined) pages.textContent = copy.pages(p.pages);
+  };
+
+  const updatePreview = (f: File) => {
+    const li = rows.get(f);
+    if (li) fillPreview(li, f);
+  };
+
+  /** Move a file to a new position, keep focus on the control that moved it, and say where it went. */
+  const moveFile = (from: number, to: number, focus?: 'up' | 'down') => {
+    if (to < 0 || to >= files.length || from === to) return;
+    const [f] = files.splice(from, 1);
+    if (!f) return;
+    files.splice(to, 0, f);
+    renderFiles();
+    say(copy.moved(f.name, to + 1, files.length));
+    if (focus) {
+      const li = rows.get(f);
+      const want = li?.querySelector<HTMLButtonElement>(`[data-move="${focus}"]`);
+      const other = li?.querySelector<HTMLButtonElement>(`[data-move="${focus === 'up' ? 'down' : 'up'}"]`);
+      (want && !want.disabled ? want : other)?.focus();
+    }
+  };
+
+  const button = (label: string, aria: string, onClick: () => void) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'button button-quiet';
+    b.textContent = label;
+    b.setAttribute('aria-label', aria);
+    b.addEventListener('click', onClick);
+    return b;
+  };
+
   const renderFiles = () => {
     if (!fileList) return;
+    rows.clear();
+    const reorderable = canReorder && files.length > 1;
+    fileList.dataset.reorder = String(reorderable);
     fileList.replaceChildren(
       ...files.map((f, i) => {
         const li = document.createElement('li');
+        rows.set(f, li);
+        if (previews) {
+          const thumb = document.createElement('span');
+          thumb.className = 'file-thumb';
+          thumb.setAttribute('aria-hidden', 'true');
+          li.append(thumb);
+        }
+        const main = document.createElement('span');
+        main.className = 'file-main';
         const name = document.createElement('span');
         name.className = 'file-name';
         name.textContent = f.name;
+        const meta = document.createElement('span');
+        meta.className = 'file-meta';
+        if (previews) {
+          const pages = document.createElement('span');
+          pages.className = 'file-pages';
+          meta.append(pages);
+        }
         const size = document.createElement('span');
         size.className = 'file-size';
         size.textContent = formatBytes(f.size);
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.className = 'button button-quiet';
-        remove.textContent = 'Remove';
-        remove.setAttribute('aria-label', copy.remove(f.name));
-        remove.addEventListener('click', () => {
-          files.splice(i, 1);
+        meta.append(size);
+        main.append(name, meta);
+        const actions = document.createElement('span');
+        actions.className = 'file-actions';
+        if (reorderable) {
+          const up = button(copy.moveUpLabel, copy.moveUp(f.name), () => moveFile(files.indexOf(f), files.indexOf(f) - 1, 'up'));
+          up.dataset.move = 'up';
+          up.disabled = i === 0;
+          const down = button(copy.moveDownLabel, copy.moveDown(f.name), () => moveFile(files.indexOf(f), files.indexOf(f) + 1, 'down'));
+          down.dataset.move = 'down';
+          down.disabled = i === files.length - 1;
+          actions.append(up, down);
+          // Drag and drop for a mouse. The buttons do the same for keyboards, screen readers and touch.
+          li.draggable = true;
+          li.addEventListener('dragstart', (e) => {
+            dragFrom = files.indexOf(f);
+            li.dataset.dragging = 'true';
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', String(dragFrom));
+            }
+          });
+          li.addEventListener('dragend', () => {
+            dragFrom = null;
+            delete li.dataset.dragging;
+          });
+          li.addEventListener('dragover', (e) => {
+            if (dragFrom === null) return;
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+          });
+          li.addEventListener('drop', (e) => {
+            if (dragFrom === null) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const from = dragFrom;
+            dragFrom = null;
+            moveFile(from, files.indexOf(f));
+          });
+        }
+        const remove = button(copy.removeLabel, copy.remove(f.name), () => {
+          const at = files.indexOf(f);
+          if (at >= 0) files.splice(at, 1);
+          previews?.remove(f);
           renderFiles();
           say(copy.selected(files.length));
           fileInput?.focus();
         });
-        li.append(name, size, remove);
+        actions.append(remove);
+        li.append(main, actions);
+        fillPreview(li, f);
         return li;
       }),
     );
@@ -104,7 +216,10 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     if (!incoming || incoming.length === 0 || def.input.kind !== 'files') return;
     clearError();
     const list = Array.from(incoming);
-    files = def.input.multiple ? [...files, ...list] : list.slice(0, 1);
+    const kept = def.input.multiple ? list : list.slice(0, 1);
+    if (!def.input.multiple) for (const f of files) previews?.remove(f);
+    files = def.input.multiple ? [...files, ...kept] : kept;
+    previews?.add(kept);
     renderFiles();
     say(copy.selected(files.length));
   };
@@ -220,6 +335,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
 
     const job = new AbortController();
     controller = job;
+    previews?.pause();
     progress.removeAttribute('value');
     show('busy');
     say(copy.working);
@@ -250,6 +366,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       }
     } finally {
       if (controller === job) controller = null;
+      previews?.resume();
     }
   };
 
@@ -258,6 +375,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   resetBtn.addEventListener('click', () => {
     releaseUrls();
     files = [];
+    previews?.clear();
     renderFiles();
     if (fileInput) fileInput.value = '';
     if (textInput) textInput.value = '';
@@ -291,7 +409,10 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   window.addEventListener('drop', (e) => e.preventDefault());
   // Keep download links working when the page is restored from the back/forward cache.
   window.addEventListener('pagehide', (e) => {
-    if (!e.persisted) releaseUrls();
+    if (!e.persisted) {
+      releaseUrls();
+      previews?.clear();
+    }
   });
 
   show('input');
