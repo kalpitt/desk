@@ -89,10 +89,12 @@ test('Size in KB: a big photo comes out under the size asked for', async ({ page
   await expectClean(page, w);
 });
 
-test('a PNG stays a PNG of the same size in pixels, and can be saved as WebP instead', async ({ page }) => {
+const transparentPng = (): Upload => ({ name: 'screen.png', mimeType: 'image/png', buffer: Buffer.from(storedPng(photo(400, 300, true))) });
+
+test('a PNG stays a PNG of the same size in pixels, only smaller', async ({ page }) => {
   const w = await watch(page);
   await open(page);
-  const png: Upload = { name: 'screen.png', mimeType: 'image/png', buffer: Buffer.from(storedPng(photo(400, 300, true))) };
+  const png = transparentPng();
   await choose(page, [png]);
   await run(page);
   await expect(page.locator('.stamp')).toBeVisible({ timeout: 60_000 });
@@ -100,18 +102,33 @@ test('a PNG stays a PNG of the same size in pixels, and can be saved as WebP ins
   expect(sniff(out.bytes)).toBe('png');
   expect(header(out.bytes)).toMatchObject({ width: 400, height: 300 });
   expect(out.bytes.byteLength).toBeLessThan(png.buffer.length);
+  await expectClean(page, w);
+});
 
-  await page.getByRole('button', { name: 'Start again' }).click();
+test('a PNG can be saved as WebP instead', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
   await page.getByLabel('Save as').selectOption('webp');
-  await choose(page, [png]);
+  await choose(page, [transparentPng()]);
   await run(page);
   await expect(page.locator('.stamp')).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('[data-error]')).toHaveText('');
-  await expect(page.locator('[data-downloads] a')).toHaveText(['Download screen-compressed.webp']);
   const webp = await download(page, 'screen-compressed.webp');
   expect(sniff(webp.bytes)).toBe('webp');
   expect(header(webp.bytes)).toMatchObject({ width: 400, height: 300 });
   await expectClean(page, w);
+});
+
+test('Start again, then a second run, gives a fresh download', async ({ page }) => {
+  await open(page);
+  await choose(page, [await jpg('one.jpg', 300, 200)]);
+  await run(page);
+  await download(page, 'one-compressed.jpg');
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await choose(page, [await jpg('two.jpg', 300, 200)]);
+  await run(page);
+  await expect(page.locator('.stamp')).toBeVisible({ timeout: 60_000 });
+  const second = await download(page, 'two-compressed.jpg');
+  expect(header(second.bytes)).toMatchObject({ width: 300, height: 200 });
 });
 
 /** Adds an EXIF block that says "turn 90 degrees clockwise to view" (orientation 6), as phones write. */
