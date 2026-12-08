@@ -25,6 +25,14 @@ Done 8 Dec 2026: default branch `develop`; Protect Main targets `main` by name; 
 
 Read the checkpoint PR, approve it on GitHub, then approve the deploy. Neon review when it is a milestone.
 
+## Preview links (one time, works from a phone)
+
+Every PR and `develop` get their own link on a separate Worker, `desk-preview`. Production is not touched.
+
+1. Cloudflare dashboard, Workers & Pages, Create, start from "Hello World". Name it `desk-preview` and deploy. (A token can only be limited to a Worker that exists.)
+2. Cloudflare, My Profile, API Tokens, Create Token, Custom token. Permission: Workers, `desk-preview` only, Editor. Copy the token.
+3. GitHub, [Environments](https://github.com/kalpitt/desk/settings/environments), New environment `preview`. No reviewers. Add two environment secrets: `CLOUDFLARE_PREVIEW_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID` (same value as in `production`).
+
 ## Cloudflare and kalpit.me
 
 - Attach desk.kalpit.me as a Custom Domain after the first deploy (a Mac thread can do it in your Chrome). Delete any old `desk` CNAME first.
