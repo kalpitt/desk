@@ -11,9 +11,13 @@ export interface FileInput {
   kind: 'files';
   accepts: readonly FileKind[];
   multiple: boolean;
+  /** Fewest files a run needs, for example 2 for Merge PDF. Default 1. */
+  minFiles?: number;
   maxFiles: number;
   maxFileBytes: number;
   maxTotalBytes: number;
+  /** The order of the files matters: ToolShell lets the user reorder them (drag, or Move up / Move down). */
+  reorder?: boolean;
 }
 
 export interface TextInput {
@@ -75,6 +79,8 @@ export interface ToolDefinition {
   privacyNote: string;
   questions: readonly Question[];
   related: readonly string[];
+  /** The worker also makes a small preview of each chosen file (defineWorker's preview handler). */
+  preview?: boolean;
   /** Built only for tests (DESK_TEST_TOOLS=1). Never shipped. */
   testOnly?: boolean;
 }
@@ -106,6 +112,7 @@ export type JobInput = { kind: 'files'; files: InputFile[] } | { kind: 'text'; t
 
 export type ErrorCode =
   | 'no-input'
+  | 'too-few'
   | 'empty-file'
   | 'empty-text'
   | 'wrong-type'
@@ -121,14 +128,23 @@ export type ErrorCode =
   | 'out-of-memory'
   | 'failed';
 
+/** Image types a preview may use. ToolShell drops anything else. */
+export type PreviewImageType = 'image/png' | 'image/jpeg' | 'image/webp';
+
+/** A small preview of one chosen file: an image (for example the first page) and, for documents, the page count. */
+export interface PreviewResult {
+  image?: { bytes: ArrayBuffer; type: PreviewImageType };
+  pages?: number;
+}
+
 /** Messages between ToolShell (main thread) and a tool worker. */
 export type ToMain =
   | { type: 'progress'; value: number }
   | { type: 'done'; result: ToolResult }
-  | { type: 'error'; code: ErrorCode; fileIndex?: number };
+  | { type: 'error'; code: ErrorCode; fileIndex?: number }
+  | { type: 'preview-done'; result: PreviewResult }
+  | { type: 'preview-error' };
 
-export interface ToWorker {
-  type: 'run';
-  input: JobInput;
-  options: OptionValues;
-}
+export type ToWorker =
+  | { type: 'run'; input: JobInput; options: OptionValues }
+  | { type: 'preview'; file: InputFile };

@@ -204,8 +204,13 @@ test('the whole flow works with the keyboard alone', async ({ page }) => {
   await (await chooser).setFiles([pdf('keys.pdf'), { name: 'pic.png', mimeType: 'image/png', buffer: Buffer.from(makePng(4, 4)) }]);
   await expect(status(page)).toHaveText('2 files chosen.');
 
-  await page.keyboard.press('Tab'); // Remove keys.pdf
+  // keys.pdf is first, so its Up button is disabled and skipped.
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Move keys.pdf down' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Remove keys.pdf' })).toBeFocused();
+  await page.keyboard.press('Tab'); // Move pic.png up (its Down button is disabled)
+  await expect(page.getByRole('button', { name: 'Move pic.png up' })).toBeFocused();
   await page.keyboard.press('Tab'); // Remove pic.png
   await page.keyboard.press('Tab'); // Behaviour select
   await expect(page.getByLabel('Behaviour')).toBeFocused();
@@ -256,4 +261,88 @@ test('status and error regions are live regions', async ({ page }) => {
   await open(page);
   await expect(status(page)).toHaveAttribute('role', 'status');
   await expect(error(page)).toHaveAttribute('role', 'alert');
+});
+
+const names = (page: Page) => page.locator('[data-file-list] .file-name').allTextContents();
+
+test('files can be reordered with Up and Down, focus follows the file, and the job gets the new order', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  await choose(page, [pdf('one.pdf', 'First'), pdf('two.pdf', 'Second'), pdf('three.pdf', 'Third')]);
+  await expect(page.getByRole('button', { name: 'Move one.pdf up' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Move three.pdf down' })).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Move one.pdf down' }).click();
+  expect(await names(page)).toEqual(['two.pdf', 'one.pdf', 'three.pdf']);
+  await expect(status(page)).toHaveText('one.pdf is now number 2 of 3.');
+  await expect(page.getByRole('button', { name: 'Move one.pdf down' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  expect(await names(page)).toEqual(['two.pdf', 'three.pdf', 'one.pdf']);
+  // At the bottom, Down is disabled, so focus moves to Up on the same file.
+  await expect(page.getByRole('button', { name: 'Move one.pdf up' })).toBeFocused();
+  await page.getByRole('button', { name: 'Move three.pdf up' }).click();
+  expect(await names(page)).toEqual(['three.pdf', 'two.pdf', 'one.pdf']);
+
+  await run(page);
+  await expect(page.locator('.stamp')).toBeVisible();
+  const links = await page.locator('[data-downloads] a').allTextContents();
+  expect(links.map((t) => t.replace(/^Download /, ''))).toEqual(['echo-three.pdf', 'echo-two.pdf', 'echo-one.pdf']);
+  // Each download is still the right file's bytes, not just the right name.
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: /echo-three\.pdf/ }).click()]);
+  expect((await readFile((await download.path())!)).toString('latin1')).toContain('(Third)');
+  await expectClean(page, w);
+});
+
+test('files can be reordered by dragging', async ({ page }) => {
+  await open(page);
+  await choose(page, [pdf('one.pdf'), pdf('two.pdf'), pdf('three.pdf')]);
+  await page.locator('[data-file-list] li', { hasText: 'three.pdf' }).dragTo(page.locator('[data-file-list] li', { hasText: 'one.pdf' }));
+  expect(await names(page)).toEqual(['three.pdf', 'one.pdf', 'two.pdf']);
+  await expect(status(page)).toHaveText('three.pdf is now number 1 of 3.');
+});
+
+test('a single file shows no move buttons', async ({ page }) => {
+  await open(page);
+  await choose(page, [pdf('only.pdf')]);
+  await expect(page.locator('[data-move]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Remove only.pdf' })).toBeVisible();
+});
+
+test('previews come from the worker and show the image and page count', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  await choose(page, [pdf('doc.pdf'), { name: 'pic.png', mimeType: 'image/png', buffer: Buffer.from(makePng(4, 4)) }]);
+  const docRow = page.locator('[data-file-list] li', { hasText: 'doc.pdf' });
+  const picRow = page.locator('[data-file-list] li', { hasText: 'pic.png' });
+  await expect(docRow.locator('.file-pages')).toHaveText('1 page');
+  await expect(picRow.locator('.file-thumb img')).toHaveAttribute('src', /^blob:/);
+  expect(await picRow.locator('.file-thumb img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(4);
+  // A preview survives reordering.
+  await page.getByRole('button', { name: 'Move pic.png up' }).click();
+  await expect(page.locator('[data-file-list] li').first().locator('.file-thumb img')).toBeVisible();
+  await expectClean(page, w);
+});
+
+test('a preview that answers with the wrong kind of data is dropped', async ({ page }) => {
+  await open(page);
+  await choose(page, [pdf('junk.pdf'), pdf('fine.pdf')]);
+  await expect(page.locator('[data-file-list] li', { hasText: 'fine.pdf' }).locator('.file-pages')).toHaveText('1 page');
+  const junk = page.locator('[data-file-list] li', { hasText: 'junk.pdf' });
+  await expect(junk.locator('.file-thumb img')).toHaveCount(0);
+  await expect(junk.locator('.file-pages')).toHaveText('');
+});
+
+test('a preview that never finishes does not block the job', async ({ page }) => {
+  await open(page);
+  await choose(page, [pdf('hang.pdf'), pdf('next.pdf')]);
+  await run(page);
+  await expect(page.locator('.stamp')).toBeVisible();
+  await expect(page.locator('[data-downloads] li')).toHaveCount(2);
+});
+
+test('a file that is not an accepted type gets no preview', async ({ page }) => {
+  await open(page);
+  await choose(page, [{ name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('not an image at all') }]);
+  await page.waitForTimeout(500);
+  await expect(page.locator('.file-thumb img')).toHaveCount(0);
 });

@@ -34,10 +34,17 @@ export const copy = {
     `${input.multiple ? 'or drop them here' : 'or drop it here'}. ${listKinds(input.accepts)} only.`,
   fileLimits: (input: FileInput) =>
     input.multiple
-      ? `Limits on this tool: ${formatNumber(input.maxFiles)} files at most, each up to ${formatBytes(input.maxFileBytes)} and ${formatBytes(input.maxTotalBytes)} together.`
+      ? `Limits on this tool: ${(input.minFiles ?? 1) > 1 ? `${formatNumber(input.minFiles ?? 1)} to ${formatNumber(input.maxFiles)} files` : `${formatNumber(input.maxFiles)} files at most`}, each up to ${formatBytes(input.maxFileBytes)} and ${formatBytes(input.maxTotalBytes)} together.`
       : `Limit on this tool: ${formatBytes(input.maxFileBytes)} per file.`,
   textLimits: (input: TextInput) => `Limit on this tool: ${formatNumber(input.maxChars)} characters.`,
   remove: (name: string) => `Remove ${name}`,
+  removeLabel: 'Remove',
+  moveUpLabel: 'Up',
+  moveDownLabel: 'Down',
+  moveUp: (name: string) => `Move ${name} up`,
+  moveDown: (name: string) => `Move ${name} down`,
+  moved: (name: string, position: number, total: number) => `${name} is now number ${formatNumber(position)} of ${formatNumber(total)}.`,
+  pages: (n: number) => (n === 1 ? '1 page' : `${formatNumber(n)} pages`),
   selected: (n: number) => (n === 1 ? '1 file chosen.' : `${formatNumber(n)} files chosen.`),
   working: 'Working on it.',
   workingPct: (pct: number) => `Working on it: ${pct}%.`,
@@ -59,6 +66,10 @@ export const copy = {
     switch (code) {
       case 'no-input':
         return ctx.input?.kind === 'text' ? 'Paste or type some text first.' : 'Choose a file first.';
+      case 'too-few':
+        return ctx.input?.kind === 'files'
+          ? `Choose at least ${formatNumber(ctx.input.minFiles ?? 1)} files.`
+          : 'Choose more files.';
       case 'empty-file':
         return `${file} is empty (0 bytes). Choose another file.`;
       case 'empty-text':

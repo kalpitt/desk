@@ -35,6 +35,7 @@ Plain static pages, built by our own small script. No framework, few dependencie
    - Throw `new ToolError('damaged', fileIndex)`, `'locked'`, `'too-complex'` and so on. Never write your own error text.
    - Call `ctx.progress(0..1)` on long jobs.
    - Check sizes before allocating (pixel counts, page counts, ZIP entry sizes). Return `notice: 'not-smaller'` and the original file when output would be bigger.
+   - Optional: set `input.reorder: true` when file order matters (ToolShell adds drag and Up/Down buttons), `input.minFiles` when a run needs several files, and `preview: true` with a second handler, `defineWorker(run, preview)`, that returns a small image and page count for one file. ToolShell previews one file at a time, with a 15-second limit each, pauses previews while a job runs, and drops any answer that is not a small PNG, JPEG or WebP.
 3. Add tests that check real outcomes (AGENTS.md rule 2) and feed every file from `hostileFiles()` to the worker.
 4. If the tool ships a new package, add it to `licenses/notes.json`. Its licence must be on the allowed list.
 5. Do not add layout, buttons or wording inside the tool. If ToolShell is missing something, change ToolShell in its own PR.

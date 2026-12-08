@@ -11,7 +11,7 @@ const tool: ToolDefinition = {
   description: 'Test page for ToolShell. Not part of the site.',
   lead: 'Gives your file back unchanged.',
   action: 'Echo files',
-  input: { kind: 'files', accepts: ['pdf', 'png', 'text'], multiple: true, maxFiles: 3, maxFileBytes: 1_000_000, maxTotalBytes: 2_000_000 },
+  input: { kind: 'files', accepts: ['pdf', 'png', 'text'], multiple: true, maxFiles: 3, maxFileBytes: 1_000_000, maxTotalBytes: 2_000_000, reorder: true },
   options: [
     {
       type: 'select',
@@ -37,6 +37,7 @@ const tool: ToolDefinition = {
   privacyNote: 'This page exists only for automated tests.',
   questions: [{ q: 'Is this a real tool?', a: 'No. It only exists in test builds.' }],
   related: [],
+  preview: true,
   testOnly: true,
 };
 
