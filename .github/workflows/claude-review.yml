@@ -5,14 +5,11 @@
 # Changes to this file need Kalpit's approval (.github/CODEOWNERS).
 # Secrets: on pull_request_target GitHub runs this file from the default branch, so a branch cannot edit it to read
 # the secrets. The working tree is the base branch; the PR's commits are only fetched, never checked out or run,
-# so the PR's own .claude settings, hooks and scripts never load. The pull_request trigger goes in a follow-up PR
-# once the pull_request_target run is shown to report this check on the PR.
+# so the PR's own .claude settings, hooks and scripts never load. Needs: default branch = develop, and the repo's
+# Actions policy allowing pull_request_target for this file (GitHub blocks it by default in public repos).
 name: Claude review
 
 on:
-  pull_request:
-    branches: [develop]
-    types: [opened, synchronize, reopened, ready_for_review]
   pull_request_target:
     branches: [develop]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -20,7 +17,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: claude-review-${{ github.event_name }}-${{ github.event.pull_request.number }}
+  group: claude-review-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:

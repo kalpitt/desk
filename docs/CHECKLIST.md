@@ -14,6 +14,8 @@ Account `kalpit-agent`, Write collaborator, connected to your claude.ai, so clou
 
 Done 7 Dec 2026: Code Owners review on Protect develop; 1 approval and the required check `Comes from develop` on Protect Main; Prevent self-review on production.
 
+Done 8 Dec 2026: default branch `develop`; Protect Main targets `main` by name; stale approvals dismissed on both branches; production deploys from `main` only; Actions policy allows `pull_request_target` for `claude-review.yml` only.
+
 ## Per checkpoint
 
 Read the checkpoint PR, approve it on GitHub, then approve the deploy. Neon review when it is a milestone.
