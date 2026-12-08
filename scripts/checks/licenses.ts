@@ -1,5 +1,5 @@
 // Licence check (PLAN.md Phase 1): everything shipped to the browser must use an allowed licence and be
-// listed on /licenses with its licence text. Banned libraries fail even as build tools.
+// listed on /licenses with its licence text. That includes any package esbuild bundles, even a dev dependency. Banned libraries fail even as build tools.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -54,6 +54,20 @@ if (import.meta.main) {
       problems.push(`${name}: no licence file in the package, so /licenses cannot ship its text`);
     }
     if (licencesPage && !licencesPage.includes(`>${name}<`)) problems.push(`${name} is shipped but not listed on /licenses`);
+  }
+
+  // Packages esbuild actually bundled (written by scripts/build.ts), even if package.json lists them as dev only.
+  const bundledFile = join(ROOT, '.build/bundled-packages.json');
+  if (!existsSync(bundledFile)) problems.push('.build/bundled-packages.json is missing: run npm run build first');
+  else {
+    for (const name of JSON.parse(await read(bundledFile)) as string[]) {
+      const entry = lock.packages[`node_modules/${name}`];
+      const licence = entry?.license ?? 'UNKNOWN';
+      if (BANNED.test(name)) problems.push(`${name} is bundled and banned`);
+      const isFont = name.startsWith('@fontsource/') || name.startsWith('@fontsource-variable/');
+      if (!spdxAllowed(licence, (id) => ALLOWED.has(id) || (isFont && id === FONT_ONLY))) problems.push(`${name} is bundled into the site with licence "${licence}", which is not allowed`);
+      if (licencesPage && !licencesPage.includes(`>${name}<`)) problems.push(`${name} is bundled into the site but not listed on /licenses`);
+    }
   }
 
   for (const e of manifest.entries) {

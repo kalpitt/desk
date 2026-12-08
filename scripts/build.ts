@@ -130,6 +130,16 @@ async function main() {
   // Workers are self-contained bundles, so a tool's heavy code never lands in the page's first load.
   const workers = tools.length > 0 ? await build({ ...common, entryPoints: workerEntries, splitting: false }) : null;
 
+  // Every npm package that ends up in the browser bundle, dev dependency or not, for scripts/checks/licenses.ts.
+  const bundled = new Set<string>();
+  for (const meta of [pages.metafile, workers?.metafile]) {
+    for (const input of Object.keys(meta?.inputs ?? {})) {
+      const m = /(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(input);
+      if (m) bundled.add(m[1]!);
+    }
+  }
+  await writeFile(join(GEN, 'bundled-packages.json'), JSON.stringify([...bundled].sort(), null, 2));
+
   const assets: Assets = { css: outputFor(pages.metafile, pageEntries.site!), fonts: PRELOAD_FONTS };
   const visible = tools.map((t) => t.def);
   const bySlug = new Map(visible.map((t) => [t.slug, t]));

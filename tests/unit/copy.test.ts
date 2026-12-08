@@ -23,6 +23,10 @@ function allStrings(): string[] {
 }
 
 describe('shared wording', () => {
+  it('keeps the privacy promise word for word (AGENTS.md rule 7)', () => {
+    expect(copy.promise).toBe('Your files never leave your device.');
+  });
+
   it('has a message for every error code, naming the file where there is one', () => {
     for (const c of ALL_CODES) {
       const text = copy.error(c, { input, fileName: 'report.pdf', timeoutMs: 60_000 });

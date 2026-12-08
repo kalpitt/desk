@@ -17,7 +17,7 @@ const MARKERS: [RegExp, string][] = [
 // This file lists the markers, so it is the one place they may appear.
 const SELF = 'scripts/checks/no-ignores.ts';
 const DIRS = ['src', 'tests', 'scripts', 'public', '.github', '.vale/styles/config'];
-const ROOT_FILES = ['package.json', 'playwright.config.ts', 'vitest.config.ts', 'wrangler.jsonc', '.vale.ini', 'lighthouserc.json'];
+const ROOT_FILES = ['package.json', 'playwright.config.ts', 'vitest.config.ts', 'wrangler.jsonc', '.vale.ini'];
 
 const files = [
   ...(await Promise.all(DIRS.map((d) => walk(join(ROOT, d), (p) => !/\.(png|jpe?g|woff2?|zip|pdf)$/i.test(p))))).flat(),

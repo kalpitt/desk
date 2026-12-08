@@ -19,7 +19,8 @@ export default defineConfig({
     trace: 'off',
   },
   webServer: {
-    command: 'npm run build:test && npm run serve',
+    // Called directly, not through package.json scripts, so editing package.json cannot change what the tests serve.
+    command: 'DESK_TEST_TOOLS=1 node scripts/build.ts && npx wrangler dev --port 8788 --ip 127.0.0.1 --local',
     url: `http://127.0.0.1:${PORT}/`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

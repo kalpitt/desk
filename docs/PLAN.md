@@ -73,7 +73,7 @@ The rules are in [AGENTS.md](../AGENTS.md#rules) (one source).
 
 ## 3. Phases
 
-### Phase 0: research and setup (now)
+### Phase 0: research and setup (done 6 Dec 2026)
 
 Research threads, each writing a short, sourced report to [docs/research/](research/):
 
@@ -103,7 +103,7 @@ Then wait for Kalpit to say **"go"**.
 ### Branches, merging and reviews
 How agents work, merge and get reviewed is in [AGENTS.md](../AGENTS.md) (one source). Kalpit's one-time setup: [CHECKLIST.md](CHECKLIST.md). Changed on 2026-12-07 after a governance review: agents get their own GitHub account, the required per-PR review is the "Claude review" CI check, Hydrogen is advice, and protected files need Kalpit's approval through CODEOWNERS.
 
-### Phase 1: foundations and 3 example tools (after "go")
+### Phase 1: foundations and 3 example tools (now)
 - Foundations (ToolShell, workers, tests, checks, CI, deploy), including everything Kalpit approved on 2026-12-06 ([decisions](research/decisions-2026-12-06.md) 16 and N1–N4):
   - Checks: no requests to other hosts (allow only the Cloudflare Web Analytics beacon); tool-specific text not over ~50% the same as another tool page (ToolShell and shared privacy text excluded, tuned after 10 pages); Lighthouse budgets; no `vale off` comments.
   - Deploy job behind the `production` Environment; rollback steps for Kalpit; live smoke test after each deploy (200, CSP header, real 404, domain attached, kalpit.me/desk redirects to desk.kalpit.me).

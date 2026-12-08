@@ -1,5 +1,5 @@
 // Cloudflare Workers Static Assets, assets only (no Worker script), so public/_headers applies to every response.
-// Changing this file is a P1 review finding: such a PR waits for Kalpit (AGENTS.md).
+// Changes need Kalpit's approval (.github/CODEOWNERS).
 // The custom domain desk.kalpit.me is attached by Kalpit in the dashboard, so there are no routes here
 // and the agent deploy token needs no zone rights.
 {

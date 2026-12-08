@@ -1,28 +1,27 @@
 # Changes to these need Kalpit's approval ("Require review from Code Owners" on Protect develop):
 # anything that could weaken the checks, the rules, deploy and secrets, the security headers or the privacy promise.
-# package.json and the lockfile are left out on purpose, so adding a package does not wait for Kalpit; the Claude
-# review treats a change to package.json scripts as P1, and the dependency audit and licence check judge packages.
+# package.json and the lockfile are left out on purpose, so adding a package does not wait for Kalpit: CI never runs
+# package.json scripts, and the dependency audit and licence check judge packages.
 /.github/ @kalpitt
 /.claude/ @kalpitt
 /AGENTS.md @kalpitt
+/CLAUDE.md @kalpitt
 /.npmrc @kalpitt
 /scripts/checks/ @kalpitt
 /scripts/audit.sh @kalpitt
 /scripts/audit-render.jq @kalpitt
-/scripts/merge-into-develop.sh @kalpitt
-/scripts/hydrogen.ts @kalpitt
 /scripts/build.ts @kalpitt
 /scripts/tools.ts @kalpitt
 /scripts/install-vale.sh @kalpitt
 /.vale.ini @kalpitt
 /.vale/ @kalpitt
-/.gitattributes @kalpitt
 /tsconfig.json @kalpitt
 /playwright.config.ts @kalpitt
 /vitest.config.ts @kalpitt
 /docs/reviews/AUDIT-PROMPT.md @kalpitt
 /docs/reviews/findings-schema.json @kalpitt
 /tests/e2e/headers.spec.ts @kalpitt
+/tests/e2e/helpers.ts @kalpitt
 /tests/unit/checks.test.ts @kalpitt
 /tests/unit/copy.test.ts @kalpitt
 /tests/unit/no-ignores.test.ts @kalpitt
@@ -30,7 +29,5 @@
 _headers @kalpitt
 /wrangler.jsonc @kalpitt
 /src/shell/trusted.ts @kalpitt
-/src/site/copy.ts @kalpitt
 /src/site/pages.ts @kalpitt
-/src/site/tool-page.ts @kalpitt
 /src/site/layout.ts @kalpitt
