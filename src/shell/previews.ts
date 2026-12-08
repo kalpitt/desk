@@ -149,7 +149,12 @@ export class PreviewQueue {
       this.worker = worker;
     }
     const answer = new Promise<ToMain | null>((resolve) => {
-      worker.onmessage = (e: MessageEvent<ToMain>) => resolve(e.data);
+      // Only a preview answer counts. Libraries inside the worker may post messages of their own
+      // (pdf.js announces itself when it loads), and those must not be taken for the answer.
+      worker.onmessage = (e: MessageEvent<ToMain>) => {
+        const type = (e.data as { type?: unknown } | null)?.type;
+        if (type === 'preview-done' || type === 'preview-error') resolve(e.data);
+      };
       worker.onerror = (e) => {
         e.preventDefault();
         resolve(null);
