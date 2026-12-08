@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { unzipSync } from 'fflate';
 import { readFile } from 'node:fs/promises';
 import { hostileFiles, makePdf, makePng } from '../fixtures/hostile.ts';
 import { expectClean, watch } from './helpers.ts';
@@ -237,6 +238,10 @@ test('the whole flow works with the keyboard alone', async ({ page }) => {
   await page.keyboard.press('Tab'); // checkbox
   await page.keyboard.press('Space');
   await expect(page.getByLabel('Also count bytes')).toBeChecked();
+  await page.keyboard.press('Tab'); // Level slider
+  await expect(page.getByLabel('Level')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('[data-slider-value]')).toHaveText('41 %');
   await page.keyboard.press('Tab'); // Run
   await expect(page.getByRole('button', { name: 'Echo files' })).toBeFocused();
   await page.keyboard.press('Enter');
@@ -365,4 +370,62 @@ test('a file that is not an accepted type gets no preview', async ({ page }) => 
   await choose(page, [{ name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('not an image at all') }]);
   await page.waitForTimeout(500);
   await expect(page.locator('.file-thumb img')).toHaveCount(0);
+});
+
+test('a slider shows its value, and an option shown only in one mode appears with that mode', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  const slider = page.getByLabel('Level');
+  await expect(slider).toHaveAttribute('type', 'range');
+  await expect(page.locator('[data-slider-value]')).toHaveText('40 %');
+  await slider.fill('73');
+  await expect(page.locator('[data-slider-value]')).toHaveText('73 %');
+
+  const keep = page.getByLabel('Bytes to keep');
+  await expect(keep).toBeHidden();
+  await mode(page, 'shrink');
+  await expect(keep).toBeVisible();
+  await mode(page, 'echo');
+  await expect(keep).toBeHidden();
+  await mode(page, 'shrink');
+  await keep.fill('5');
+
+  await choose(page, [pdf('a.pdf'), pdf('b.pdf')]);
+  await run(page);
+  await expect(page.locator('.stamp')).toBeVisible();
+  // The worker got the slider's value.
+  await expect(page.locator('[data-metrics]')).toContainText('73');
+  await expectClean(page, w);
+});
+
+test('several files back: each shows its saving, and Download all gives a ZIP of exactly those files', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  await mode(page, 'shrink');
+  await page.getByLabel('Bytes to keep').fill('8');
+  // Two files with the same name: the ZIP must keep both.
+  const a = pdf('same.pdf', 'first');
+  const b = pdf('same.pdf', 'second ₹ हिन्दी');
+  await choose(page, [a, b]);
+  await run(page);
+
+  const rows = page.locator('[data-downloads] li');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).locator('.file-size')).toHaveText(/^8 bytes, was \d+ bytes, 9\d% smaller$/);
+
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download all as ZIP' }).click()]);
+  expect(download.suggestedFilename()).toBe('test-echo-files.zip');
+  const entries = unzipSync(new Uint8Array(await readFile((await download.path())!)));
+  expect(Object.keys(entries).sort()).toEqual(['same (2).pdf', 'same.pdf']);
+  expect(Buffer.from(entries['same.pdf']!).equals(a.buffer.subarray(0, 8))).toBe(true);
+  expect(Buffer.from(entries['same (2).pdf']!).equals(b.buffer.subarray(0, 8))).toBe(true);
+  await expectClean(page, w);
+});
+
+test('one file back gets no ZIP button', async ({ page }) => {
+  await open(page);
+  await choose(page, [pdf()]);
+  await run(page);
+  await expect(page.locator('.stamp')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download all as ZIP' })).toHaveCount(0);
 });

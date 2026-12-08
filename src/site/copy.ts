@@ -52,6 +52,11 @@ export const copy = {
   cancelled: 'Stopped. Nothing was saved.',
   done: 'Done.',
   download: 'Download',
+  downloadAll: 'Download all as ZIP',
+  zipName: (slug: string) => `${slug}-files.zip`,
+  /** Next to one download, for tools that give one file back per file in. */
+  fileSaving: (before: number, after: number, saving: string) =>
+    saving ? `was ${formatBytes(before)}, ${saving}` : after === before ? 'unchanged, it could not be made smaller' : `was ${formatBytes(before)}`,
   startAgain: 'Start again',
   resultHeading: 'Your result',
   sizes: (before: number, after: number, saving: string) =>
@@ -59,6 +64,7 @@ export const copy = {
 
   notice: {
     'not-smaller': 'This file could not be made smaller, so you get the original back, unchanged.',
+    'target-missed': 'At least one file could not get down to the size you asked for, so you get the smallest version Desk could make of it.',
   } satisfies Record<NoticeCode, string>,
 
   error(code: ErrorCode, ctx: ErrorContext): string {

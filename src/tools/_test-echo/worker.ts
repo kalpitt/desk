@@ -26,6 +26,18 @@ defineWorker(
       const n = input.files.reduce((t, f) => t + f.bytes.byteLength, 0);
       return { files, sizes: { before: n, after: n }, metrics: [{ label: 'WASM 2 + 3', value: add(2, 3) }] };
     }
+    if (mode === 'shrink') {
+      // One file back per file in, each smaller, with its original size: ToolShell shows the saving and offers a ZIP.
+      const keep = Number(options.keep);
+      const files = input.files.map((f) => ({
+        name: f.name,
+        type: f.type || 'application/octet-stream',
+        bytes: f.bytes.slice(0, Math.min(keep, f.bytes.byteLength)),
+        before: f.bytes.byteLength,
+      }));
+      const before = input.files.reduce((n, f) => n + f.bytes.byteLength, 0);
+      return { files, sizes: { before, after: files.reduce((n, f) => n + f.bytes.byteLength, 0) }, metrics: [{ label: 'Level', value: Number(options.level) }] };
+    }
     if (mode === 'damaged') throw new ToolError('damaged', input.files.length - 1);
     if (mode === 'locked') throw new ToolError('locked', 0);
     if (mode === 'crash') throw new Error('unexpected: secret file text must never be shown');

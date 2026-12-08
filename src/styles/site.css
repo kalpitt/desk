@@ -258,6 +258,7 @@ main {
 .file-list li,
 .downloads li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
   padding: 0.4rem 0;
@@ -350,6 +351,28 @@ main {
   flex-direction: column;
   gap: 0.25rem;
   margin-top: 0.75rem;
+}
+
+.field[hidden] {
+  display: none;
+}
+
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.slider-row input[type='range'] {
+  flex: 1;
+  max-width: 24rem;
+  min-height: 2.75rem;
+  accent-color: var(--ink);
+}
+
+.slider-row output {
+  font-family: var(--mono);
+  min-width: 4ch;
 }
 
 .field-check {
