@@ -9,7 +9,7 @@ While a job runs, the busy stage of ToolShell shows four things:
 1. **Pencil round the sheet.** A line is drawn round the edge of the white work area. All the way round = done. A small pencil sits at the tip of the line.
 2. **Filling stamp.** The tool's own stamp word (`stamp` in `tool.ts`: MERGED, COMPRESSED...) is shown big and pale, centred, and fills with red ink from left to right as the job moves. It is a progress indicator only: when the job ends, the result stage and its existing stamp take over as today.
 3. **Status line.** The existing screen-reader status, with "File 2 of 4" added when it is known (below).
-4. **One fact per job.** A big word or number with a highlighter stroke under it, then one short line. The fact does not change during a job. Each new job in the same visit shows the next fact (a counter in memory, no storage).
+4. **Rotating facts.** A big word or number with a highlighter stroke under it, then one short line. The fact changes every 6 s. Beside it: a visible **Pause** button (it becomes **Play**) and one dot button per fact. Each new job in the same visit starts on the next fact (a counter in memory, no storage).
 
 ## How it adapts to each tool
 
@@ -76,16 +76,19 @@ All in ToolShell, behind the same `data-stage="busy"` element.
 - The pencil, line and stamp are decoration: `aria-hidden="true"`. They are not used as the only sign of state, so their pale colours do not need 3:1 contrast (WCAG 1.4.11); the status text carries the state.
 - The existing `<progress>` stays in the page, visually hidden, with the same value, so screen readers and the current tests keep working.
 - The status line stays the only live region and still announces every 25% only. The fact is not announced (it would interrupt), but it is normal text a screen reader can reach.
-- **No auto-updating content**, so WCAG 2.2.2 (Pause, Stop, Hide) does not apply: the fact stays put, and the line and stamp are progress indicators tied to real progress.
-- **`prefers-reduced-motion: reduce`:** the `requestAnimationFrame` loop never starts. `--p` is set straight from each progress message: no pencil, no easing, no moving dash, no highlighter sweep. The line and stamp still fill in steps.
+- **Rotating facts meet WCAG 2.2.2 (Pause, Stop, Hide)** with a visible text button, **Pause** / **Play** (`aria-pressed`), at least 44 x 44 px like `.button`. Rotation also pauses while the pointer is over the facts or focus is inside them, and stops for good once the user picks a fact with a dot. The line and stamp are progress indicators tied to real progress, so 2.2.2 does not cover them.
+- **Dots** are real `<button>`s with a 24 x 24 px hit area or more (WCAG 2.5.8), `aria-label="Fact 2 of 4"`, and `aria-current="true"` on the shown one. The shown dot is `--ink`, the others have an `--ink-soft` outline, which is over 3:1 on white (WCAG 1.4.11).
+- The facts block is not a live region: a change of fact is never announced.
+- **`prefers-reduced-motion: reduce`:** facts do not rotate on their own (they start paused; the dots and Play still work). The `requestAnimationFrame` loop never starts. `--p` is set straight from each progress message: no pencil, no easing, no moving dash, no highlighter sweep. The line and stamp still fill in steps.
 - Colours: stamp red and ink on white pass 4.5:1. Highlighter yellow sits behind ink text; the text-on-yellow contrast is checked in the unit test.
 
 ## Tests
 
-- **Unit:** the facts list (no `{placeholder}` left; every tool's stamp is one word of 12 letters or fewer); the progress smoother (never goes past the real value, reaches 1 at the end); `runJob` rejects bad `file` values; text-on-highlighter contrast is at least 4.5:1.
+- **Unit:** the facts list (no `{placeholder}` left; the rotation timer pauses on Pause, hover, focus and a dot press; every tool's stamp is one word of 12 letters or fewer); the progress smoother (never goes past the real value, reaches 1 at the end); `runJob` rejects bad `file` values; text-on-highlighter contrast is at least 4.5:1.
 - **CI check:** `scripts/checks/facts.ts` fails when `src/site/facts.json` does not match the counted tests.
 - **Browser** (`tests/e2e/shell.spec.ts`, using the test-only Test echo tool, with its slow mode kept well over 400 ms):
-  - a slow job shows the frame, the stamp word and one fact, and still announces 25% steps;
+  - a slow job shows the frame, the stamp word and a fact, and still announces 25% steps;
+  - the fact changes after 6 s; Pause stops it (and says Play, `aria-pressed`); a dot shows its fact and stops rotation; Tab reaches Pause, the dots and Cancel;
   - a job under 400 ms never shows the busy stage, and focus never lands on `<body>`;
   - focus is on Run during the first 400 ms, then on Cancel;
   - Cancel still works and stops the loop; the two existing tests that expect Cancel at once ("Cancel stops the job at once", "a runaway job is stopped by the time limit") wait for the busy stage first;
@@ -108,7 +111,7 @@ Each PR has its own preview link to try on a phone before merge.
 | --- | --- | --- | --- |
 | 1 | Test and browser counts overcount | Yes | Unique tests only; browsers named, not counted |
 | 2 | "this phone" is wrong on tablets | Yes | Always "this device" |
-| 3, 5 | Rotating facts and dot buttons fail WCAG 2.2.2, 2.5.8, 1.4.11 | Yes, Kalpit to confirm | One fact per job, no dots |
+| 3, 5 | Rotating facts and dot buttons fail WCAG 2.2.2, 2.5.8, 1.4.11 | Partly | Kalpit chose to keep rotation (9 Dec). Fixed with a visible Pause/Play button, pause on hover and focus, 24 px dot buttons with labels, `--ink-soft` dots, no rotation with reduced motion |
 | 4 | 400 ms delay drops focus | Yes | `aria-disabled` on Run, focus moves only when a stage shows |
 | 6 | Reduced-motion test misses the JS loop | Yes | No loop at all with reduced motion; test checks `--p` too |
 | 7 | 60 fps repaints on slow phones | Yes | Loop stops when caught up; `--p` on leaves; `pathLength="1000"` |
