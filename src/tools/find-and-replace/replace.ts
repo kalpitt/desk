@@ -18,7 +18,8 @@ export interface ReplaceResult {
 const WORD_CHAR = '[\\p{L}\\p{M}\\p{N}_]';
 
 function escapeRegex(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&');
+  // Only syntax characters and '/' may be escaped under the 'u' flag: '\-' is an error there.
+  return s.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&');
 }
 
 export function buildPattern(o: ReplaceOptions): RegExp {

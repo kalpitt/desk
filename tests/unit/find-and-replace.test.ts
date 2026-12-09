@@ -18,6 +18,14 @@ describe('find and replace', () => {
     expect(run('(x) [y] \\z/', { find: '(x) [y] \\z/', replace: 'ok' }).text).toBe('ok');
   });
 
+  it('finds hyphens and every other printable ASCII character as plain text', () => {
+    expect(run('e-mail on 2024-01-05', { find: '-', replace: '/' })).toEqual({ text: 'e/mail on 2024/01/05', count: 3 });
+    for (let c = 0x21; c < 0x7f; c++) {
+      const ch = String.fromCharCode(c);
+      expect(run(`«${ch}»`, { find: ch, replace: '¤' })).toEqual({ text: '«¤»', count: 1 });
+    }
+  });
+
   it('matches whole words only, in English and Hindi', () => {
     expect(run('cat category cat_x concat cat.', { find: 'cat', replace: 'dog', wholeWords: true })).toEqual({ text: 'dog category cat_x concat dog.', count: 2 });
     // "कि" inside "किताब" is not a whole word; the vowel sign after क counts as part of the word.
