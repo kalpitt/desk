@@ -120,7 +120,10 @@ export interface InputFile {
 }
 
 export interface OutputFile {
-  name: string;
+  /** Extension without the dot, for example "pdf". ToolShell names the file (src/shell/names.ts). */
+  ext: string;
+  /** Index of the chosen file this one was made from; its name goes into the download name. Default 0 (the first file). */
+  from?: number;
   type: string;
   bytes: ArrayBuffer;
   /** Size of the file this one was made from, for tools that give one file back per file in (ToolShell shows the saving). */
@@ -134,8 +137,8 @@ export interface ToolResult {
   files?: OutputFile[];
   /** Text result. ToolShell shows it with Copy and Download buttons. */
   text?: string;
-  /** File name for downloading `text`. Default "<slug>.txt". */
-  textName?: string;
+  /** Extension for downloading `text`, without the dot. Default "txt". ToolShell names the file (src/shell/names.ts). */
+  textExt?: string;
   metrics?: { label: string; value: number }[];
   sizes?: { before: number; after: number };
   notice?: NoticeCode;

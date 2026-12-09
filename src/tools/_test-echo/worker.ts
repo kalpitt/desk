@@ -5,6 +5,9 @@ import addWasmUrl from './add.wasm';
 
 const PNG = [0x89, 0x50, 0x4e, 0x47];
 
+/** The same extension back: "report.pdf" -> "pdf". */
+const extOf = (name: string) => (name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : 'bin');
+
 // Like pdf.js, which posts a "ready" message when it loads: ToolShell must ignore messages that are not its own.
 (globalThis as unknown as { postMessage(m: unknown): void }).postMessage({ sourceName: 'worker', targetName: 'main', action: 'ready' });
 
@@ -22,15 +25,16 @@ defineWorker(
       // Proves the site can ship and run WASM: served as application/wasm, compiled under the CSP, in a worker.
       const { instance } = await WebAssembly.instantiateStreaming(fetch(addWasmUrl), {});
       const add = instance.exports.add as (a: number, b: number) => number;
-      const files = input.files.map((f) => ({ name: `echo-${f.name}`, type: f.type || 'application/octet-stream', bytes: f.bytes }));
+      const files = input.files.map((f, i) => ({ ext: extOf(f.name), from: i, type: f.type || 'application/octet-stream', bytes: f.bytes }));
       const n = input.files.reduce((t, f) => t + f.bytes.byteLength, 0);
       return { files, sizes: { before: n, after: n }, metrics: [{ label: 'WASM 2 + 3', value: add(2, 3) }] };
     }
     if (mode === 'shrink') {
       // One file back per file in, each smaller, with its original size: ToolShell shows the saving and offers a ZIP.
       const keep = Number(options.keep);
-      const files = input.files.map((f) => ({
-        name: f.name,
+      const files = input.files.map((f, i) => ({
+        ext: extOf(f.name),
+        from: i,
         type: f.type || 'application/octet-stream',
         bytes: f.bytes.slice(0, Math.min(keep, f.bytes.byteLength)),
         before: f.bytes.byteLength,
@@ -53,7 +57,7 @@ defineWorker(
       }
     }
     const before = input.files.reduce((n, f) => n + f.bytes.byteLength, 0);
-    const files = input.files.map((f) => ({ name: `echo-${f.name}`, type: f.type || 'application/octet-stream', bytes: f.bytes }));
+    const files = input.files.map((f, i) => ({ ext: extOf(f.name), from: i, type: f.type || 'application/octet-stream', bytes: f.bytes }));
     return {
       files,
       sizes: { before, after: before },
