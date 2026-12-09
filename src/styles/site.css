@@ -559,9 +559,35 @@ textarea {
   gap: 0.25rem;
 }
 
+/* Icon button: 44px hit area, a pause or play icon in ink (WCAG 2.5.8, 1.4.11). */
 .facts-pause {
-  min-height: 2.75rem;
-  min-width: 2.75rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--ink-soft);
+  border-radius: 50%;
+  background: var(--sheet);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.facts-pause:hover {
+  background: var(--paper);
+}
+
+.facts-pause svg {
+  fill: currentColor;
+}
+
+.facts-pause .icon-play,
+.facts-pause[data-paused='true'] .icon-pause {
+  display: none;
+}
+
+.facts-pause[data-paused='true'] .icon-play {
+  display: block;
 }
 
 .facts-dots {

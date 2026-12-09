@@ -103,7 +103,7 @@ function waitArea(t: ToolDefinition): Safe {
 <div class="facts-head">
 <p class="facts-label" aria-hidden="true">${copy.factsLabel}</p>
 <div class="facts-controls">
-<button type="button" class="button button-quiet facts-pause" data-facts-pause>${copy.factsPause}</button>
+<button type="button" class="facts-pause" data-facts-pause aria-label="${copy.factsPause}"><svg class="icon-pause" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><rect x="3" y="2" width="3.5" height="12" rx="1"></rect><rect x="9.5" y="2" width="3.5" height="12" rx="1"></rect></svg><svg class="icon-play" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M4 2.5v11a1 1 0 0 0 1.5.86l9-5.5a1 1 0 0 0 0-1.72l-9-5.5A1 1 0 0 0 4 2.5z"></path></svg></button>
 <div class="facts-dots">${copy.facts.map((_, i) => html`<button type="button" class="facts-dot" data-fact-dot="${i}" aria-label="${copy.factDot(i + 1, n)}"></button>`)}</div>
 </div>
 </div>

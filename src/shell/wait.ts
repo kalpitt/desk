@@ -162,7 +162,10 @@ export function mountWait(stage: HTMLElement, fileCount: () => number): Wait {
   };
   const rotator = new FactRotator(facts.length, showFact);
   const syncPause = () => {
-    if (pauseBtn) pauseBtn.textContent = rotator.userPaused ? copy.factsPlay : copy.factsPause;
+    if (!pauseBtn) return;
+    // The icon swaps with CSS (data-paused); the name says what a press will do.
+    pauseBtn.setAttribute('aria-label', rotator.userPaused ? copy.factsPlay : copy.factsPause);
+    pauseBtn.dataset.paused = String(rotator.userPaused);
   };
   pauseBtn?.addEventListener('click', () => {
     rotator.toggle();

@@ -9,7 +9,7 @@ While a job runs, the busy stage of ToolShell shows four things:
 1. **Pencil round the sheet.** A line is drawn round the edge of the white work area. All the way round = done. A small pencil sits at the tip of the line.
 2. **Filling stamp.** The tool's own stamp word (`stamp` in `tool.ts`: MERGED, COMPRESSED...) is shown big and pale, centred, and fills with red ink from left to right as the job moves. It is a progress indicator only: when the job ends, the result stage and its existing stamp take over as today.
 3. **Status line.** The existing screen-reader status, with "File 2 of 4" added when it is known (below).
-4. **Rotating facts.** A big word or number with a highlighter stroke under it, then one short line. The fact changes every 6 s. Beside it: a visible **Pause** button (it becomes **Play**) and one dot button per fact. Each new job in the same visit starts on the next fact (a counter in memory, no storage).
+4. **Rotating facts.** A big word or number with a highlighter stroke under it, then one short line. The fact changes every 6 s. Beside it: a round pause icon button (it becomes a play icon) and one dot button per fact. Each new job in the same visit starts on the next fact (a counter in memory, no storage).
 
 ## How it adapts to each tool
 
@@ -30,10 +30,10 @@ All wording lives in `copy.ts` (AGENTS.md rule 5). Every number is generated, ne
 
 | Hero | Line | Source |
 | --- | --- | --- |
-| Stays here | Your files never leave this device. There is no upload server: it all runs in your browser. | The privacy promise, enforced by the CSP and tests. Not a number, so it cannot read as a live counter |
+| Your files | never leave this device. Your browser does all the work. | The privacy promise, enforced by the CSP and tests. Not a number, so it cannot read as a live counter |
 | {n} tests | check {tool} in Chrome, Firefox and Safari, phone included, before every release. | `n` = unique test cases in `tests/unit/<slug>.test.ts` and `tests/e2e/<slug>.spec.ts` (Playwright entries de-duplicated by file + title path, so one test run in 5 projects counts once). The browsers are named from `playwright.config.ts` engines, not counted |
-| AI-built | Agents wrote this tool. Tests and a second AI review check every change. | None |
-| Kalpit | made Desk in Bengaluru, as proof that AI-built tools can be reliable. | None |
+| Built by AI | agents, then checked by tests before every release. | None |
+| Kalpit | made Desk in Bengaluru to show AI-built tools can be trusted. | None |
 
 "this device", never "this phone": `pointer: coarse` also matches tablets and touch laptops.
 
@@ -76,7 +76,7 @@ All in ToolShell, behind the same `data-stage="busy"` element.
 - The pencil, line and stamp are decoration: `aria-hidden="true"`. They are not used as the only sign of state, so their pale colours do not need 3:1 contrast (WCAG 1.4.11); the status text carries the state.
 - The existing `<progress>` stays in the page, visually hidden, with the same value, so screen readers and the current tests keep working.
 - The status line stays the only live region and still announces every 25% only. The fact is not announced (it would interrupt), but it is normal text a screen reader can reach.
-- **Rotating facts meet WCAG 2.2.2 (Pause, Stop, Hide)** with a visible text button, **Pause** / **Play** (the label changes; no `aria-pressed`, since a toggle whose name changes would be announced twice over), at least 44 x 44 px like `.button`. Rotation also pauses while the pointer is over the facts or focus is inside them, and stops for good once the user picks a fact with a dot. The line and stamp are progress indicators tied to real progress, so 2.2.2 does not cover them.
+- **Rotating facts meet WCAG 2.2.2 (Pause, Stop, Hide)** with a visible icon button (pause or play icon, named "Pause facts" / "Play facts"; no `aria-pressed`, since its name already changes), 44 x 44 px, ink icon with an `--ink-soft` ring (3:1 or more). Rotation also pauses while the pointer is over the facts or focus is inside them, and stops for good once the user picks a fact with a dot. The line and stamp are progress indicators tied to real progress, so 2.2.2 does not cover them.
 - **Dots** are real `<button>`s with a 24 x 24 px hit area or more (WCAG 2.5.8), `aria-label="Fact 2 of 4"`, and `aria-current="true"` on the shown one. The shown dot is `--ink`, the others have an `--ink-soft` outline, which is over 3:1 on white (WCAG 1.4.11).
 - The facts block is not a live region: a change of fact is never announced.
 - **`prefers-reduced-motion: reduce`:** facts do not rotate on their own (they start paused; the dots and Play still work). The `requestAnimationFrame` loop never starts. `--p` is set straight from each progress message: no pencil, no easing, no moving dash, no highlighter sweep. The line and stamp still fill in steps.
@@ -120,6 +120,6 @@ Each PR has its own preview link to try on a phone before merge.
 | 10 | "File N of M" and "Starting" can mislead | Yes | Only with a real file index; "Working on it." until the first progress event |
 | 11 | CSP and Trusted Types traps | Yes | Written down as rules above |
 | 12 | Busy stamp choreographed into result stamp | Yes | Busy stamp is a progress indicator only |
-| Q1 | "0 uploads" reads like a live counter | Yes | Hero is "Stays here" |
+| Q1 | "0 uploads" reads like a live counter | Yes | Hero is "Your files" (no number) |
 | Q2 | 400 ms, no minimum time | Yes | As planned |
 | Q4 | Run press feels slow while files are read | Yes | Busy look on Run on the first frame |

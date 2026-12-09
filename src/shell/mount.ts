@@ -408,7 +408,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     const showBusy = () => {
       busyShown = true;
       show('busy');
-      say(lastPct < 0 ? copy.working : copy.workingPct(lastPct));
+      say(lastPct < 25 ? copy.working : copy.workingPct(Math.floor(lastPct / 25) * 25));
       wait.start();
       if (lastPct >= 0) wait.progress(lastPct / 100);
       cancelBtn.focus();
@@ -421,8 +421,8 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         onProgress: (v, file) => {
           const pct = Math.round(v * 100);
           progress.value = pct;
-          // Announce in steps of 25% so screen readers are not flooded, and only once the wait screen is up.
-          if (busyShown && Math.floor(pct / 25) !== Math.floor(lastPct / 25)) say(copy.workingPct(pct));
+          // Announce each 25% step passed (25, 50, 75, 100) so screen readers are not flooded, and only once the wait screen is up.
+          if (busyShown && Math.floor(pct / 25) !== Math.floor(lastPct / 25)) say(copy.workingPct(Math.floor(pct / 25) * 25));
           lastPct = pct;
           if (busyShown) wait.progress(v, file);
         },

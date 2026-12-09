@@ -52,14 +52,14 @@ export const copy = {
   waitLine: (pct: number | null, file?: { n: number; of: number }) =>
     pct === null ? 'Working on it.' : file ? `File ${formatNumber(file.n)} of ${formatNumber(file.of)} · ${pct}%` : `${pct}%`,
   factsLabel: 'While you wait',
-  factsPause: 'Pause',
-  factsPlay: 'Play',
+  factsPause: 'Pause facts',
+  factsPlay: 'Play facts',
   factDot: (n: number, of: number) => `Fact ${n} of ${of}`,
   /** Facts on the wait screen. Every number in them must be counted, never typed (AGENTS.md "Voice": no fake numbers). */
   facts: [
-    { hero: 'Stays here', line: 'Your files never leave this device. There is no upload server: it all runs in your browser.' },
-    { hero: 'AI-built', line: 'Agents wrote this tool. Tests and a second AI review check every change.' },
-    { hero: 'Kalpit', line: 'made Desk in Bengaluru, as proof that AI-built tools can be reliable.' },
+    { hero: 'Your files', line: 'never leave this device. Your browser does all the work.' },
+    { hero: 'Built by AI', line: 'agents, then checked by tests before every release.' },
+    { hero: 'Kalpit', line: 'made Desk in Bengaluru to show AI-built tools can be trusted.' },
   ] as readonly { hero: string; line: string }[],
   cancel: 'Cancel',
   cancelled: 'Stopped. Nothing was saved.',

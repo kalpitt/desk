@@ -494,11 +494,14 @@ test('facts can be paused and picked, and keyboard users reach every control', a
   const busy = page.locator('[data-stage="busy"]');
   await expect(busy).toBeVisible();
   const pause = busy.locator('[data-facts-pause]');
-  await expect(pause).toHaveText('Pause');
+  await expect(pause).toHaveAccessibleName('Pause facts');
+  await expect(pause.locator('.icon-pause')).toBeVisible();
   await pause.click();
-  await expect(pause).toHaveText('Play');
+  await expect(pause).toHaveAccessibleName('Play facts');
+  await expect(pause.locator('.icon-play')).toBeVisible();
+  await expect(pause.locator('.icon-pause')).toBeHidden();
   await pause.click();
-  await expect(pause).toHaveText('Pause');
+  await expect(pause).toHaveAccessibleName('Pause facts');
 
   const dots = busy.locator('[data-fact-dot]');
   const n = await dots.count();
@@ -507,7 +510,7 @@ test('facts can be paused and picked, and keyboard users reach every control', a
   await expect(dots.nth(n - 1)).toHaveAttribute('aria-current', 'true');
   await expect(busy.locator(`[data-fact="${n - 1}"]`)).toBeVisible();
   await expect(busy.locator('[data-fact]:not([hidden])')).toHaveCount(1);
-  await expect(pause).toHaveText('Play');
+  await expect(pause).toHaveAccessibleName('Play facts');
   await expect(dots.nth(n - 1)).toHaveAccessibleName(`Fact ${n} of ${n}`);
 
   // Tab order: Pause, the dots, then Cancel.
@@ -541,7 +544,7 @@ test('with reduced motion nothing on the wait screen animates', async ({ page })
   await expect(busy).toBeVisible();
   await expect(busy.locator('[data-wait-pencil]')).toBeHidden();
   // Facts start paused: they do not change on their own.
-  await expect(busy.locator('[data-facts-pause]')).toHaveText('Play');
+  await expect(busy.locator('[data-facts-pause]')).toHaveAccessibleName('Play facts');
   await expect(status(page)).toHaveText(/Working on it: (25|50|75|100)%\./);
   const live = await page.evaluate(() => ({
     animations: document.getAnimations().length,
