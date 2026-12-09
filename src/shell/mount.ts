@@ -15,6 +15,8 @@ type Stage = 'input' | 'busy' | 'result';
 
 /** Wait this long before showing the busy stage (docs/design/wait-screen.md). */
 const BUSY_DELAY_MS = 400;
+/** Result files that get a picture preview. */
+const PREVIEW_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
 function q<T extends Element>(root: ParentNode, sel: string): T {
   const el = root.querySelector<T>(sel);
@@ -372,6 +374,17 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
             ? formatBytes(after)
             : `${formatBytes(after)}, ${copy.fileSaving(f.before, after, formatSaving(f.before, after))}`;
         li.append(a, size);
+        // Pictures get a small preview, so the result can be seen before it is downloaded (QR codes, resized images).
+        // Only types the browser shows as plain pictures; an SVG could carry script, so it is never previewed here.
+        if (PREVIEW_TYPES.has(f.type)) {
+          const img = document.createElement('img');
+          img.className = 'result-preview';
+          img.src = url;
+          img.alt = copy.previewOf(f.name);
+          img.loading = 'lazy';
+          img.decoding = 'async';
+          li.append(img);
+        }
         downloads.append(li);
       }
       if (r.files.length > 1) {

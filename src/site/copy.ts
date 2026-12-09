@@ -74,6 +74,7 @@ export const copy = {
   done: 'Done.',
   download: 'Download',
   copyText: 'Copy text',
+  previewOf: (name: string) => `Preview of ${name}`,
   diffRemoved: 'Removed: ',
   diffAdded: 'Added: ',
   diffFirst: 'First text',
