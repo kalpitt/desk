@@ -2,7 +2,6 @@
 // Files are stored, not compressed again: tool outputs (images, PDFs) are already compressed, so storing is fast
 // and the ZIP is barely bigger than the files added together.
 import { zipSync, type Zippable } from 'fflate';
-import type { OutputFile } from './types.ts';
 
 /** A safe name for a ZIP entry: no folders, no ".." tricks, no control characters, never empty. */
 export function entryName(name: string): string {
@@ -33,7 +32,7 @@ export function uniqueNames(names: readonly string[]): string[] {
   });
 }
 
-export function zipFiles(files: readonly OutputFile[]): Uint8Array {
+export function zipFiles(files: readonly { name: string; bytes: ArrayBuffer }[]): Uint8Array {
   const names = uniqueNames(files.map((f) => f.name));
   const entries: Zippable = {};
   files.forEach((f, i) => {

@@ -19,9 +19,10 @@ async function open(page: Page) {
 const choose = (page: Page, files: Upload[]) => page.locator('[data-file-input]').setInputFiles(files);
 const row = (page: Page, name: string) => page.locator('[data-file-list] li', { hasText: name });
 
-async function download(page: Page): Promise<Uint8Array> {
-  const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: /Download merged\.pdf/ }).click()]);
-  expect(d.suggestedFilename()).toBe('merged.pdf');
+/** The merged file is named after the first file in the list (src/shell/names.ts). */
+async function download(page: Page, name: string): Promise<Uint8Array> {
+  const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: `Download ${name}` }).click()]);
+  expect(d.suggestedFilename()).toBe(name);
   return new Uint8Array(await readFile((await d.path())!));
 }
 
@@ -54,7 +55,8 @@ test('merges files in the order shown, with text selectable and a bookmark per f
 
   await expect(page.locator('.stamp')).toHaveText('MERGED');
   await expect(page.locator('[data-sizes]')).toContainText('before');
-  const result = await inspect(await download(page));
+  // Named after the first file as shown after reordering, not the first one chosen.
+  const result = await inspect(await download(page, 'second-merged-by-desk.pdf'));
   expect(result.texts).toEqual(['Page from second', 'Page from first', 'Page from third']);
   expect(result.outline).toEqual(['second', 'first', 'रिपोर्ट ₹']);
   await expectClean(page, w);
@@ -65,7 +67,7 @@ test('the bookmark option can be turned off', async ({ page }) => {
   await choose(page, [pdf('a.pdf', 'A'), pdf('b.pdf', 'B')]);
   await page.getByLabel('Add a bookmark for each file').uncheck();
   await page.getByRole('button', { name: 'Merge PDFs' }).click();
-  const result = await inspect(await download(page));
+  const result = await inspect(await download(page, 'a-merged-by-desk.pdf'));
   expect(result.texts).toEqual(['A', 'B']);
   expect(result.outline).toEqual([]);
 });
@@ -113,7 +115,7 @@ test('a locked file is named, and the others can still be merged after removing 
   await expect(page.locator('[data-error]')).toHaveText('secret.pdf is password-protected. Unlock it first, then try again.');
   await page.getByRole('button', { name: 'Remove secret.pdf' }).click();
   await page.getByRole('button', { name: 'Merge PDFs' }).click();
-  expect((await inspect(await download(page))).texts).toEqual(['A', 'B']);
+  expect((await inspect(await download(page, 'a-merged-by-desk.pdf'))).texts).toEqual(['A', 'B']);
 });
 
 test('a cut-off file is named as damaged', async ({ page }) => {
@@ -134,7 +136,7 @@ test('120 files merge in order without freezing the page @memory', async ({ page
   await page.getByRole('button', { name: 'Merge PDFs' }).click();
   // The page stays responsive while previews and the merge run in workers.
   await expect(page.locator('.stamp')).toBeVisible({ timeout: 60_000 });
-  const result = await inspect(await download(page));
+  const result = await inspect(await download(page, 'part-001-merged-by-desk.pdf'));
   expect(result.texts.length).toBe(120);
   expect(result.texts[0]).toBe('Part 1');
   expect(result.texts[119]).toBe('Part 120');

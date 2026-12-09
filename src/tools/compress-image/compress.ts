@@ -42,13 +42,6 @@ const SHRINK_QUALITY = 70;
 const MIME: Record<ImageKind, string> = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 const EXT: Record<ImageKind, string> = { jpeg: 'jpg', png: 'png', webp: 'webp' };
 
-/** "holiday.PNG" saved as JPG becomes "holiday-compressed.jpg". */
-export function outputName(name: string, kind: ImageKind): string {
-  const dot = name.lastIndexOf('.');
-  const stem = (dot >= 0 ? name.slice(0, dot) : name) || 'image';
-  return `${stem}-compressed.${EXT[kind]}`;
-}
-
 /** JPG has no transparency: see-through pixels are put on white, as image viewers show them. */
 export function onWhite(px: Pixels): Pixels {
   const data = new Uint8ClampedArray(px.data.length);
@@ -116,7 +109,7 @@ export async function compressImage(
 ): Promise<Compressed> {
   const header = readHeader(file.bytes, fileIndex);
   const original = (missedTarget: boolean): Compressed => ({
-    file: { name: file.name, type: MIME[header.kind], bytes: file.bytes, before: file.bytes.byteLength },
+    file: { ext: EXT[header.kind], from: fileIndex, type: MIME[header.kind], bytes: file.bytes, before: file.bytes.byteLength },
     missedTarget,
   });
   // Checked before decoding, so a hostile header cannot make the browser allocate gigabytes.
@@ -130,7 +123,7 @@ export async function compressImage(
     // Never give back a bigger file than the user started with.
     if (bytes.byteLength >= file.bytes.byteLength) return original(missedTarget && file.bytes.byteLength > opts.targetBytes);
     const out = bytes.buffer.byteLength === bytes.byteLength ? (bytes.buffer as ArrayBuffer) : bytes.slice().buffer;
-    return { file: { name: outputName(file.name, outKind), type: MIME[outKind], bytes: out, before: file.bytes.byteLength }, missedTarget };
+    return { file: { ext: EXT[outKind], from: fileIndex, type: MIME[outKind], bytes: out, before: file.bytes.byteLength }, missedTarget };
   };
 
   // A PNG staying PNG: oxipng works on the file itself, losslessly, keeping every pixel exactly.

@@ -16,7 +16,6 @@ defineWorker(async (input, options) => {
   const out = (options.mode === 'lower' ? text.toLowerCase() : text.toUpperCase()) + String(options.suffix ?? '');
   return {
     text: out,
-    textName: 'changed.txt',
     metrics: [
       { label: 'Characters', value: [...text].length },
       { label: 'Second text characters', value: [...String(options.second ?? '')].length },

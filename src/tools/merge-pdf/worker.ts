@@ -9,5 +9,5 @@ defineWorker(async (input, options, ctx) => {
   const merged = await mergePdfs(input.files, { fileBookmarks: options.fileBookmarks === true, onProgress: (v, file) => ctx.progress(v, file === undefined ? undefined : { file }) });
   // A copy into a buffer of exactly the right size, so it can be moved to the page without extra bytes.
   const bytes = merged.slice().buffer;
-  return { files: [{ name: 'merged.pdf', type: 'application/pdf', bytes }], sizes: { before, after: bytes.byteLength } };
+  return { files: [{ ext: 'pdf', from: 0, type: 'application/pdf', bytes }], sizes: { before, after: bytes.byteLength } };
 }, previewPdf);

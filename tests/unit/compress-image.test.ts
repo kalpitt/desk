@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
 import { sniff } from '../../src/shell/sniff.ts';
 import { Codecs, type Pixels } from '../../src/tools/compress-image/codecs.ts';
-import { compressImage, LIMITS, outputName, type CompressOptions, type Decoder } from '../../src/tools/compress-image/compress.ts';
+import { compressImage, LIMITS, type CompressOptions, type Decoder } from '../../src/tools/compress-image/compress.ts';
 import { readHeader } from '../../src/tools/compress-image/header.ts';
 import { hostileFiles } from '../fixtures/hostile.ts';
 import { photo, storedPng } from '../support/images.ts';
@@ -73,7 +73,7 @@ describe('Compress image', () => {
     const r = await compressImage({ name: 'वेतन ₹ photo.jpg', bytes: input }, 0, opts({ quality: 70 }), deps);
     expect(r.file.bytes.byteLength).toBeLessThan(input.byteLength * 0.6);
     expect(r.file.before).toBe(input.byteLength);
-    expect(r.file.name).toBe('वेतन ₹ photo-compressed.jpg');
+    expect(r.file).toMatchObject({ ext: 'jpg', from: 0 });
     expect(r.file.type).toBe('image/jpeg');
     expect(sniff(new Uint8Array(r.file.bytes))).toBe('jpeg');
     const out = await decodeJpeg(r.file.bytes);
@@ -103,7 +103,7 @@ describe('Compress image', () => {
     const input = storedPng(px);
     const r = await compressImage({ name: 'shot.png', bytes: input }, 0, opts({ quality: 10 }), deps);
     expect(r.file.bytes.byteLength).toBeLessThan(input.byteLength);
-    expect(r.file.name).toBe('shot-compressed.png');
+    expect(r.file.ext).toBe('png');
     const out = await decodePng(r.file.bytes);
     expect([out.width, out.height]).toEqual([300, 200]);
     expect(Buffer.from(out.data.buffer).equals(Buffer.from(px.data.buffer))).toBe(true);
@@ -112,7 +112,7 @@ describe('Compress image', () => {
   it('saving a transparent PNG as JPG puts the see-through parts on white', async () => {
     const px = photo(200, 100, true);
     const r = await compressImage({ name: 'logo.png', bytes: storedPng(px) }, 0, opts({ format: 'jpeg', quality: 90 }), deps);
-    expect(r.file.name).toBe('logo-compressed.jpg');
+    expect(r.file.ext).toBe('jpg');
     const out = await decodeJpeg(r.file.bytes);
     const at = (x: number, y: number) => Array.from(out.data.subarray((y * 200 + x) * 4, (y * 200 + x) * 4 + 3));
     for (const v of at(10, 50)) expect(v).toBeGreaterThan(245);
@@ -131,7 +131,7 @@ describe('Compress image', () => {
     const input = buf(await codecs.encodeJpeg(photo(300, 200), 20));
     const r = await compressImage({ name: 'tiny.jpg', bytes: input }, 0, opts({ quality: 95 }), deps);
     expect(r.file.bytes).toBe(input);
-    expect(r.file.name).toBe('tiny.jpg');
+    expect(r.file).toMatchObject({ ext: 'jpg', from: 0 });
     expect(r.missedTarget).toBe(false);
   });
 
@@ -205,10 +205,9 @@ describe('Compress image', () => {
     }
   });
 
-  it('names output files by their new type', () => {
-    expect(outputName('Holiday.PNG', 'jpeg')).toBe('Holiday-compressed.jpg');
-    expect(outputName('noext', 'webp')).toBe('noext-compressed.webp');
-    expect(outputName('.png', 'png')).toBe('image-compressed.png');
+  it('says which file each output was made from, so ToolShell can name it', async () => {
+    const r = await compressImage({ name: 'logo.png', bytes: storedPng(photo(20, 10)) }, 3, opts({ format: 'webp' }), deps);
+    expect(r.file).toMatchObject({ ext: 'webp', from: 3 });
   });
 });
 

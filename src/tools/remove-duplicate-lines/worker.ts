@@ -11,7 +11,6 @@ defineWorker(async (input, options) => {
   });
   return {
     text: r.text,
-    textName: 'unique-lines.txt',
     metrics: [
       { label: 'Lines removed', value: r.removed },
       { label: 'Lines kept', value: r.kept },

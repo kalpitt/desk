@@ -8,8 +8,8 @@ describe('ZIP of results', () => {
   it('keeps every file, byte for byte, with Hindi and ₹ names', () => {
     const out = unzipSync(
       zipFiles([
-        { name: 'वेतन ₹.jpg', type: 'image/jpeg', bytes: bytes('one') },
-        { name: 'b.png', type: 'image/png', bytes: bytes('two') },
+        { name: 'वेतन ₹.jpg', bytes: bytes('one') },
+        { name: 'b.png', bytes: bytes('two') },
       ]),
     );
     expect(Object.keys(out)).toEqual(['वेतन ₹.jpg', 'b.png']);
