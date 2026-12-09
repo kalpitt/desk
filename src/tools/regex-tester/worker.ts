@@ -11,5 +11,5 @@ defineWorker(async (input, options) => {
     dotAll: options.dotAll === true,
     unicode: options.unicode === true,
   });
-  return { text: r.report, textName: 'regex-matches.txt', metrics: [{ label: 'Matches', value: r.count }] };
+  return { text: r.report, metrics: [{ label: 'Matches', value: r.count }] };
 });

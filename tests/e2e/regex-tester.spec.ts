@@ -23,7 +23,7 @@ test('lists matches with positions and groups as you type', async ({ page }) => 
   await expectClean(page, w);
 });
 
-test('every runaway pattern is stopped after 2 seconds and the tab keeps working', async ({ page }) => {
+test('every runaway pattern is stopped after 2 seconds and the tab keeps working', async ({ page, browserName }) => {
   test.setTimeout(60_000);
   const w = await watch(page);
   await open(page);
@@ -31,7 +31,15 @@ test('every runaway pattern is stopped after 2 seconds and the tab keeps working
   for (const c of REDOS_CASES) {
     await page.getByLabel('Text to search').fill(c.input);
     await pattern(page).fill(c.pattern);
-    await expect(error).toHaveText('This took longer than 2 seconds, so it was stopped. Try shorter text or a simpler pattern.', { timeout: 10_000 });
+    if (browserName === 'webkit') {
+      // JavaScriptCore has its own backtracking limit: it gives up on these patterns quickly and
+      // reports no match, so our 2 second stop never fires there (Kalpit approved this check,
+      // 9 Dec, as for Find and replace). The tab must still answer quickly with a result and no error.
+      await expect(page.locator('[data-metrics]')).toBeVisible({ timeout: 2_000 });
+      await expect(error).toHaveText('');
+    } else {
+      await expect(error).toHaveText('This took longer than 2 seconds, so it was stopped. Try shorter text or a simpler pattern.', { timeout: 10_000 });
+    }
     // The page still responds: a simple pattern works straight after.
     await pattern(page).fill('\\w');
     await expect(error).toHaveText('');

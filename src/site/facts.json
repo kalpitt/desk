@@ -11,6 +11,9 @@
   "merge-pdf": {
     "tests": 18
   },
+  "regex-tester": {
+    "tests": 10
+  },
   "remove-duplicate-lines": {
     "tests": 7
   },
