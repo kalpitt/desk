@@ -8,6 +8,9 @@
   "find-and-replace": {
     "tests": 11
   },
+  "json-formatter": {
+    "tests": 8
+  },
   "merge-pdf": {
     "tests": 18
   },

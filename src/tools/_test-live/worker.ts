@@ -26,6 +26,7 @@ defineWorker(async (input, options) => {
       },
     };
   }
+  if (text.startsWith('invalid')) return { notice: 'invalid-input', metrics: [{ label: 'Line', value: 1 }], text: `${text}\n^` };
   if (text.startsWith('slow')) await new Promise((r) => setTimeout(r, 600));
   const out = (options.mode === 'lower' ? text.toLowerCase() : text.toUpperCase()) + String(options.suffix ?? '');
   return {

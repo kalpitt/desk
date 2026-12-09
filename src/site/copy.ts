@@ -89,6 +89,7 @@ export const copy = {
   notice: {
     'not-smaller': 'This file could not be made smaller, so you get the original back, unchanged.',
     identical: 'The two texts are the same.',
+    'invalid-input': 'This is not valid. The first problem is at the line and column shown below, marked with ^.',
     'target-missed': 'At least one file could not get down to the size you asked for, so you get the smallest version Desk could make of it.',
   } satisfies Record<NoticeCode, string>,
 
