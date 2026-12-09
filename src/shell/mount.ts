@@ -5,11 +5,15 @@ import { ToolError } from './errors.ts';
 import { formatBytes, formatNumber, formatSaving } from './format.ts';
 import { PreviewQueue } from './previews.ts';
 import { runJob } from './runner.ts';
+import { mountWait } from './wait.ts';
 import type { ErrorCode, JobInput, OptionValues, ToolDefinition, ToolResult } from './types.ts';
 import { validateFiles, validateText } from './validate.ts';
 import { zipFiles } from './zip.ts';
 
 type Stage = 'input' | 'busy' | 'result';
+
+/** Wait this long before showing the busy stage (docs/design/wait-screen.md). */
+const BUSY_DELAY_MS = 400;
 
 function q<T extends Element>(root: ParentNode, sel: string): T {
   const el = root.querySelector<T>(sel);
@@ -55,6 +59,9 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   const textInput = opt<HTMLTextAreaElement>(root, '[data-text-input]');
 
   let files: File[] = [];
+  // Files in the job that is running, for "File 2 of 4" on the wait screen.
+  let jobFileCount = 0;
+  const wait = mountWait(stages.busy, () => jobFileCount);
   let controller: AbortController | null = null;
   let running = false;
   let objectUrls: string[] = [];
@@ -356,12 +363,14 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     // One job at a time: a second tap while files are still being read must not start a second worker.
     if (running || !runBtn) return;
     running = true;
-    runBtn.disabled = true;
+    // aria-disabled, not disabled: a disabled button would drop keyboard focus to the page while the files are
+    // read and during the short wait before the busy stage shows. The running flag already blocks a second run.
+    runBtn.setAttribute('aria-disabled', 'true');
     try {
       await runOnce();
     } finally {
       running = false;
-      runBtn.disabled = false;
+      runBtn.removeAttribute('aria-disabled');
     }
   };
 
@@ -392,24 +401,38 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     controller = job;
     previews?.pause();
     progress.removeAttribute('value');
-    show('busy');
-    say(copy.working);
-    cancelBtn.focus();
+    jobFileCount = input.kind === 'files' ? input.files.length : 0;
     let lastPct = -1;
+    // Jobs that finish within BUSY_DELAY_MS go straight to the result: no flash of the wait screen, and no added delay.
+    let busyShown = false;
+    const showBusy = () => {
+      busyShown = true;
+      show('busy');
+      say(lastPct < 0 ? copy.working : copy.workingPct(lastPct));
+      wait.start();
+      if (lastPct >= 0) wait.progress(lastPct / 100);
+      cancelBtn.focus();
+    };
+    const busyTimer = setTimeout(showBusy, BUSY_DELAY_MS);
     try {
       const result = await runJob(workerUrl, input, readOptions(), {
         signal: job.signal,
         timeoutMs: def.timeoutMs,
-        onProgress: (v) => {
+        onProgress: (v, file) => {
           const pct = Math.round(v * 100);
           progress.value = pct;
-          // Announce in steps of 25% so screen readers are not flooded.
-          if (Math.floor(pct / 25) !== Math.floor(lastPct / 25)) say(copy.workingPct(pct));
+          // Announce in steps of 25% so screen readers are not flooded, and only once the wait screen is up.
+          if (busyShown && Math.floor(pct / 25) !== Math.floor(lastPct / 25)) say(copy.workingPct(pct));
           lastPct = pct;
+          if (busyShown) wait.progress(v, file);
         },
       });
+      clearTimeout(busyTimer);
+      wait.stop();
       showResult(result);
     } catch (err) {
+      clearTimeout(busyTimer);
+      wait.stop();
       show('input');
       const code = err instanceof ToolError ? err.code : 'failed';
       if (code === 'cancelled') {

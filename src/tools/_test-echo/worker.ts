@@ -48,7 +48,8 @@ defineWorker(
     if (mode === 'slow') {
       for (let i = 1; i <= 10; i++) {
         await new Promise((r) => setTimeout(r, 150));
-        ctx.progress(i / 10);
+        // Says which file it is on, so ToolShell can show "File N of M".
+        ctx.progress(i / 10, { file: Math.min(input.files.length - 1, Math.floor(((i - 1) / 10) * input.files.length)) });
       }
     }
     const before = input.files.reduce((n, f) => n + f.bytes.byteLength, 0);
