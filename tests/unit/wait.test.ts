@@ -200,3 +200,21 @@ describe('wait screen colours', () => {
     expect(contrast(token('ink-soft'), token('sheet'))).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe('test-count fact', async () => {
+  const { toolFacts } = await import('../../src/site/tool-page.ts');
+  const counted = (await import('../../src/site/facts.json', { with: { type: 'json' } })).default as Record<string, { tests: number }>;
+  const mergePdf = (await import('../../src/tools/merge-pdf/tool.ts')).default;
+
+  it('uses the counted number for a tool, second in the list', () => {
+    const n = counted['merge-pdf']?.tests;
+    expect(n).toBeGreaterThan(0);
+    const facts = toolFacts(mergePdf);
+    expect(facts).toHaveLength(copy.facts.length + 1);
+    expect(facts[1]).toEqual({ hero: `${n} tests`, line: 'check Merge PDF in Chrome, Firefox and Safari before every release.' });
+  });
+
+  it('leaves the fact out for a tool that has not been counted', () => {
+    expect(toolFacts({ ...mergePdf, slug: 'not-counted' })).toEqual(copy.facts);
+  });
+});

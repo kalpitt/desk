@@ -1,6 +1,6 @@
 # Wait screen: plan
 
-Status: **being built** (PR 1 of 3: the ToolShell wait screen). Kalpit picked the design on 9 Dec 2026 (mockup: "Combined" in the Desk wait animation concepts canvas). This file says how to build it into ToolShell so every tool gets it with no tool code. Reviewed by Gemini 4 Neon on 9 Dec ([answer](../reviews/2026-12-09-neon-wait-screen.md)); the changes it led to are listed at the end.
+Status: **being built.** PR 1 (ToolShell wait screen) merged in #43. PR 2: the test-count fact. Kalpit picked the design on 9 Dec 2026 (mockup: "Combined" in the Desk wait animation concepts canvas). This file says how to build it into ToolShell so every tool gets it with no tool code. Reviewed by Gemini 4 Neon on 9 Dec ([answer](../reviews/2026-12-09-neon-wait-screen.md)); the changes it led to are listed at the end.
 
 ## What the user sees
 
@@ -31,13 +31,13 @@ All wording lives in `copy.ts` (AGENTS.md rule 5). Every number is generated, ne
 | Hero | Line | Source |
 | --- | --- | --- |
 | Your files | never leave this device. Your browser does all the work. | The privacy promise, enforced by the CSP and tests. Not a number, so it cannot read as a live counter |
-| {n} tests | check {tool} in Chrome, Firefox and Safari, phone included, before every release. | `n` = unique test cases in `tests/unit/<slug>.test.ts` and `tests/e2e/<slug>.spec.ts` (Playwright entries de-duplicated by file + title path, so one test run in 5 projects counts once). The browsers are named from `playwright.config.ts` engines, not counted |
+| {n} tests | check {tool} in Chrome, Firefox and Safari before every release. | `n` = unique test cases in `tests/unit/<slug>.test.ts` and `tests/e2e/<slug>.spec.ts` (Playwright entries de-duplicated by file + title path, so one test run in 5 projects counts once). The browsers are named from `playwright.config.ts` engines, not counted |
 | Built by AI | agents, then checked by tests before every release. | None |
 | Kalpit | made Desk in Bengaluru to show AI-built tools can be trusted. | None |
 
 "this device", never "this phone": `pointer: coarse` also matches tablets and touch laptops.
 
-**Where `n` comes from.** Not from the build: `scripts/build.ts` stays a fast esbuild + HTML step with no test runners. A new script, `scripts/facts.ts`, runs `vitest list --json` and `playwright test --list --reporter=json`, and writes `src/site/facts.json` (`{ "merge-pdf": { "tests": 18 } }`). The build only reads that file. A CI check (`scripts/checks/facts.ts`) runs the same count and fails if `facts.json` is out of date, so a tool PR that adds tests also updates the file. A tool missing from the file gets no test-count fact (the other three still show).
+**Where `n` comes from.** Not from the build: `scripts/build.ts` stays a fast esbuild + HTML step with no test runners. A script, `scripts/facts.ts`, runs `vitest list --json` and `playwright test --list --reporter=json`, and writes `src/site/facts.json` (`{ "merge-pdf": { "tests": 18 } }`). The build only reads that file. A CI check (`scripts/checks/facts.ts`) runs the same count and fails if `facts.json` is out of date, so a tool PR that adds tests also updates the file. A tool missing from the file gets no test-count fact (the other three still show).
 
 ## When it shows
 
@@ -100,7 +100,7 @@ All in ToolShell, behind the same `data-stage="busy"` element.
 ## Pull requests, in order
 
 1. **ToolShell wait screen** (`tool-page.ts`, `mount.ts`, `runner.ts`, `worker-host.ts`, `types.ts`, new `wait.ts`, `site.css`, `copy.ts`, tests). Facts without the test count for now.
-2. **Test count fact**: `scripts/facts.ts`, `src/site/facts.json`, `scripts/checks/facts.ts`, CI step, and reading the file in `scripts/build.ts`. These files are protected, so **Kalpit approves this PR**.
+2. **Test count fact**: `scripts/facts.ts`, `src/site/facts.json`, `scripts/checks/facts.ts`, a CI step, and `tool-page.ts` reading the file (so `scripts/build.ts` does not change). The check and the CI step are protected, so **Kalpit approves this PR**.
 3. **Finer progress** in Merge PDF, then Compress image, one PR each.
 
 Each PR has its own preview link to try on a phone before merge.

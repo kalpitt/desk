@@ -34,6 +34,8 @@ jobs:
       - run: node scripts/build.ts
       - name: Every tool has its own browser test
         run: node scripts/checks/tool-tests.ts
+      - name: Wait screen numbers match the tests
+        run: node scripts/checks/facts.ts
       - name: No ignore comments or skipped tests
         run: node scripts/checks/no-ignores.ts
       - name: Voice (banned words, exclamation marks, emoji)

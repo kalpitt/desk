@@ -9,7 +9,7 @@ Plain static pages, built by our own small script. No framework, few dependencie
 | `scripts/build.ts` | Builds `dist/`: renders every page to HTML, bundles JavaScript and CSS with esbuild, copies fonts and licence texts, writes `sitemap.xml` |
 | `scripts/tools.ts` | Finds every tool in `src/tools/` and checks its definition (slug, stamp, limits, page text) |
 | `src/shell/` | **ToolShell**: the one tool frame (AGENTS.md rule 5). Validation, worker runner, Cancel, time limit, results, downloads |
-| `src/site/` | Page layout, the static half of ToolShell (`tool-page.ts`), other pages, and **all shared wording** (`copy.ts`) |
+| `src/site/` | Page layout, the static half of ToolShell (`tool-page.ts`), other pages, and **all shared wording** (`copy.ts`). `facts.json`: each tool's test count for the wait screen, written by `scripts/facts.ts` |
 | `src/styles/` | The Paper desk styles and self-hosted fonts |
 | `src/tools/<slug>/` | One folder per tool: `tool.ts` (data) and `worker.ts` (processing) |
 | `src/tools/_test-echo/`, `_test-live/` | Test-only tools used to test ToolShell (file tools and live text tools). Built only with `DESK_TEST_TOOLS=1`, never shipped |
@@ -40,7 +40,7 @@ Plain static pages, built by our own small script. No framework, few dependencie
    - Text tools: return `text` (ToolShell adds Copy and Download, named by `textName`, default `<slug>.txt`) and/or `metrics`. Set `input.live: true` to run as the user types or changes an option (200 ms after they stop): the result shows under the text box, with no run button, stamp or busy stage. Each live run is still a fresh worker with the time limit, and a newer run cancels the older one.
    - A `text` option is a box the user types in (a search term, a pattern), cut at `maxChars`. With `multiline: true` it is a large box under the main text box, for tools that need two texts.
    - Optional: set `input.reorder: true` when file order matters (ToolShell adds drag and Up/Down buttons), `input.minFiles` when a run needs several files, and `preview: true` with a second handler, `defineWorker(run, preview)`, that returns a small image and page count for one file. ToolShell previews one file at a time, with a 15-second limit each, pauses previews while a job runs, and drops any answer that is not a small PNG, JPEG or WebP.
-3. Add tests that check real outcomes (AGENTS.md rule 2) and feed every file from `hostileFiles()` to the worker.
+3. Add tests that check real outcomes (AGENTS.md rule 2) and feed every file from `hostileFiles()` to the worker. Then run `node scripts/facts.ts` and commit `src/site/facts.json`: the wait screen shows the tool's test count from it, and CI (`scripts/checks/facts.ts`) fails when it is out of date.
 4. Licences. `npm run build` then `node scripts/checks/licenses.ts` tells you what is missing.
    - Every package that ends up in `dist/` needs a line in `licenses/notes.json` (what it does, in plain words), including dependencies of dependencies that esbuild bundles. You don't need to add them to `package.json`.
    - The licence text comes from the package's own licence files, plus any in the folders of files we ship (for example `pdfjs-dist/wasm/LICENSE_*`). A package without one: copy its licence text from its source repository into `licenses/texts/<name>.txt` (`@scope/pkg` becomes `scope__pkg.txt`).
