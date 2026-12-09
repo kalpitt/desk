@@ -150,7 +150,12 @@ describe('Compress image', () => {
 
     it('makes the picture smaller in pixels when quality alone is not enough, keeping its shape', async () => {
       const input = buf(await codecs.encodeJpeg(photo(1200, 900), 95));
-      const r = await compressImage({ name: 'form.jpg', bytes: input }, 0, opts({ mode: 'size', targetBytes: 8_000 }), deps);
+      const steps: number[] = [];
+      const r = await compressImage({ name: 'form.jpg', bytes: input }, 0, opts({ mode: 'size', targetBytes: 8_000 }), deps, (f) => steps.push(f));
+      // Progress inside one file: several steps, only going up, never reaching 1 before the file is done.
+      expect(steps.length).toBeGreaterThan(5);
+      expect(steps).toEqual([...steps].sort((a, b) => a - b));
+      expect(Math.max(...steps)).toBeLessThan(1);
       expect(r.missedTarget).toBe(false);
       expect(r.file.bytes.byteLength).toBeLessThanOrEqual(8_000);
       const out = await decodeJpeg(r.file.bytes);

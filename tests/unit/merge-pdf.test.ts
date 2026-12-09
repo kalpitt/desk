@@ -191,11 +191,20 @@ describe('mergePdfs', () => {
     }
   });
 
-  it('reports progress up to 1', async () => {
+  it('reports progress up to 1, and which file it is on', async () => {
     const seen: number[] = [];
-    await mergePdfs([{ name: 'a.pdf', bytes: makePdf('A') }, { name: 'b.pdf', bytes: makePdf('B') }], { fileBookmarks: true, onProgress: (v) => seen.push(v) });
+    const files: (number | undefined)[] = [];
+    await mergePdfs([{ name: 'a.pdf', bytes: makePdf('A') }, { name: 'b.pdf', bytes: makePdf('B') }], {
+      fileBookmarks: true,
+      onProgress: (v, file) => {
+        seen.push(v);
+        files.push(file);
+      },
+    });
     expect(seen.at(-1)).toBe(1);
     expect(seen).toEqual([...seen].sort((a, b) => a - b));
+    // File 1 is reported before file 2, and saving (the last step) belongs to no single file.
+    expect(files).toEqual([0, 0, 1, 1, undefined]);
   });
 
   it('merges the shared fixture PDF with ₹ in it and keeps the text', async () => {
