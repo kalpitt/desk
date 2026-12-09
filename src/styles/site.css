@@ -589,3 +589,8 @@ progress {
   padding-top: 1rem;
   border-top: 1px solid var(--rule);
 }
+
+/* Large text options (a second text box) sit under the main text box. */
+.text-boxes {
+  margin-top: 0.75rem;
+}

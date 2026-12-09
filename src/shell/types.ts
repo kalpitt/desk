@@ -59,6 +59,19 @@ export type OptionSpec = (
       slider?: boolean;
     }
   | { type: 'checkbox'; id: string; label: string; default: boolean }
+  | {
+      /** Text the user types, such as a search term or a pattern. Longer text is cut at maxChars. */
+      type: 'text';
+      id: string;
+      label: string;
+      default: string;
+      maxChars: number;
+      /**
+       * A large box shown next to the main text box instead of among the options, for tools that need
+       * two texts (Text compare: the original and the changed text).
+       */
+      multiline?: boolean;
+    }
 ) & { showIf?: ShowIf };
 
 export type OptionValues = Record<string, string | number | boolean>;
@@ -143,6 +156,7 @@ export type ErrorCode =
   | 'damaged'
   | 'locked'
   | 'too-complex'
+  | 'bad-pattern'
   | 'timeout'
   | 'cancelled'
   | 'out-of-memory'

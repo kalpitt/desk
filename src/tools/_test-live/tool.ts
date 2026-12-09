@@ -23,6 +23,8 @@ const tool: ToolDefinition = {
         { value: 'lower', label: 'Lower case' },
       ],
     },
+    { type: 'text', id: 'suffix', label: 'Add at the end', default: '', maxChars: 10 },
+    { type: 'text', id: 'second', label: 'Second text', default: '', maxChars: 20, multiline: true },
   ],
   timeoutMs: 2_000,
   howTo: ['Type some text.', 'Read the result under it.'],
