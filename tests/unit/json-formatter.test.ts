@@ -78,5 +78,12 @@ describe('JSON formatter', () => {
     const r = ok(fmt(big));
     expect(performance.now() - start).toBeLessThan(5_000);
     expect(JSON.parse(r.text)).toEqual(JSON.parse(big));
+    // The outline of the same file: about 360,000 lines, in order, without a crash.
+    const t0 = performance.now();
+    const lines = ok(fmt(big, 'tree')).text.split('\n');
+    expect(performance.now() - t0).toBeLessThan(5_000);
+    expect(lines[0]).toBe('(top) (array, 60000 items)');
+    expect(lines.slice(-6)).toEqual(['  [59999] (object, 3 keys)', '    "id": 59999', '    "name": "item 59999"', '    "tags" (array, 2 items)', '      [0]: "a"', '      [1]: "b"']);
+    expect(lines).toHaveLength(1 + 60_000 * 6);
   });
 });

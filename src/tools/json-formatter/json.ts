@@ -132,10 +132,11 @@ function run(text: string, mode: Mode, indent: string): JsonOk {
   const describe = (type: '{' | '[', count: number) =>
     type === '{' ? `object, ${count} ${count === 1 ? 'key' : 'keys'}` : `array, ${count} ${count === 1 ? 'item' : 'items'}`;
 
-  // Tree mode builds lines for each container after it closes, so it can show the item count.
-  const treeStack: { head: string; lines: string[]; type: '{' | '['; count: number }[] = [];
+  // Tree mode writes every line once, in order, into one array. A container's own line is reserved when it opens
+  // and filled in when it closes, once its item count is known. No copying, so large files stay linear.
+  const treeStack: { head: string; at: number; type: '{' | '[' }[] = [];
   const treeRoot: string[] = [];
-  const treeAdd = (line: string) => (treeStack.at(-1)?.lines ?? treeRoot).push(line);
+  const treeAdd = (line: string) => treeRoot.push(`${'  '.repeat(treeStack.length)}${line}`);
 
   const value = (): void => {
     skipWs();
@@ -149,7 +150,10 @@ function run(text: string, mode: Mode, indent: string): JsonOk {
       stack.push({ type, count: 0 });
       depth = Math.max(depth, stack.length);
       if (mode !== 'minify' && stack.length > MAX_INDENT_DEPTH) throw new ToolError('too-complex');
-      if (mode === 'tree') treeStack.push({ head: label ?? '(top)', lines: [], type, count: 0 });
+      if (mode === 'tree') {
+        treeStack.push({ head: `${'  '.repeat(treeStack.length)}${label ?? '(top)'}`, at: treeRoot.length, type });
+        treeRoot.push('');
+      }
       label = null;
       skipWs();
       if (text[i] === close) {
@@ -172,10 +176,7 @@ function run(text: string, mode: Mode, indent: string): JsonOk {
   const endTree = (count: number) => {
     const t = treeStack.pop();
     if (!t) return;
-    const lines = [`${t.head} (${describe(t.type, count)})`, ...t.lines.map((l) => `  ${l}`)];
-    const parent = treeStack.at(-1);
-    if (parent) parent.lines.push(...lines);
-    else treeRoot.push(...lines);
+    treeRoot[t.at] = `${t.head} (${describe(t.type, count)})`;
   };
 
   skipWs();
