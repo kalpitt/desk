@@ -48,6 +48,19 @@ export const copy = {
   selected: (n: number) => (n === 1 ? '1 file chosen.' : `${formatNumber(n)} files chosen.`),
   working: 'Working on it.',
   workingPct: (pct: number) => `Working on it: ${pct}%.`,
+  /** The line under the filling stamp while a job runs. Shown only, never announced: the status line does that. */
+  waitLine: (pct: number | null, file?: { n: number; of: number }) =>
+    pct === null ? 'Working on it.' : file ? `File ${formatNumber(file.n)} of ${formatNumber(file.of)} · ${pct}%` : `${pct}%`,
+  factsLabel: 'While you wait',
+  factsPause: 'Pause facts',
+  factsPlay: 'Play facts',
+  factDot: (n: number, of: number) => `Fact ${n} of ${of}`,
+  /** Facts on the wait screen. Every number in them must be counted, never typed (AGENTS.md "Voice": no fake numbers). */
+  facts: [
+    { hero: 'Your files', line: 'never leave this device. Your browser does all the work.' },
+    { hero: 'Built by AI', line: 'agents, then checked by tests before every release.' },
+    { hero: 'Kalpit', line: 'made Desk in Bengaluru to show AI-built tools can be trusted.' },
+  ] as readonly { hero: string; line: string }[],
   cancel: 'Cancel',
   cancelled: 'Stopped. Nothing was saved.',
   done: 'Done.',

@@ -1,6 +1,6 @@
 # Wait screen: plan
 
-Status: **proposal, not built.** Kalpit picked the design on 9 Dec 2026 (mockup: "Combined" in the Desk wait animation concepts canvas). This file says how to build it into ToolShell so every tool gets it with no tool code. Reviewed by Gemini 4 Neon on 9 Dec ([answer](../reviews/2026-12-09-neon-wait-screen.md)); the changes it led to are listed at the end.
+Status: **being built** (PR 1 of 3: the ToolShell wait screen). Kalpit picked the design on 9 Dec 2026 (mockup: "Combined" in the Desk wait animation concepts canvas). This file says how to build it into ToolShell so every tool gets it with no tool code. Reviewed by Gemini 4 Neon on 9 Dec ([answer](../reviews/2026-12-09-neon-wait-screen.md)); the changes it led to are listed at the end.
 
 ## What the user sees
 
@@ -9,7 +9,7 @@ While a job runs, the busy stage of ToolShell shows four things:
 1. **Pencil round the sheet.** A line is drawn round the edge of the white work area. All the way round = done. A small pencil sits at the tip of the line.
 2. **Filling stamp.** The tool's own stamp word (`stamp` in `tool.ts`: MERGED, COMPRESSED...) is shown big and pale, centred, and fills with red ink from left to right as the job moves. It is a progress indicator only: when the job ends, the result stage and its existing stamp take over as today.
 3. **Status line.** The existing screen-reader status, with "File 2 of 4" added when it is known (below).
-4. **Rotating facts.** A big word or number with a highlighter stroke under it, then one short line. The fact changes every 6 s. Beside it: a visible **Pause** button (it becomes **Play**) and one dot button per fact. Each new job in the same visit starts on the next fact (a counter in memory, no storage).
+4. **Rotating facts.** A big word or number with a highlighter stroke under it, then one short line. The fact changes every 6 s. Beside it: a round pause icon button (it becomes a play icon) and one dot button per fact. Each new job in the same visit starts on the next fact (a counter in memory, no storage).
 
 ## How it adapts to each tool
 
@@ -30,10 +30,10 @@ All wording lives in `copy.ts` (AGENTS.md rule 5). Every number is generated, ne
 
 | Hero | Line | Source |
 | --- | --- | --- |
-| Stays here | Your files never leave this device. There is no upload server: it all runs in your browser. | The privacy promise, enforced by the CSP and tests. Not a number, so it cannot read as a live counter |
+| Your files | never leave this device. Your browser does all the work. | The privacy promise, enforced by the CSP and tests. Not a number, so it cannot read as a live counter |
 | {n} tests | check {tool} in Chrome, Firefox and Safari, phone included, before every release. | `n` = unique test cases in `tests/unit/<slug>.test.ts` and `tests/e2e/<slug>.spec.ts` (Playwright entries de-duplicated by file + title path, so one test run in 5 projects counts once). The browsers are named from `playwright.config.ts` engines, not counted |
-| AI-built | Agents wrote this tool. Tests and a second AI review check every change. | None |
-| Kalpit | made Desk in Bengaluru, as proof that AI-built tools can be reliable. | None |
+| Built by AI | agents, then checked by tests before every release. | None |
+| Kalpit | made Desk in Bengaluru to show AI-built tools can be trusted. | None |
 
 "this device", never "this phone": `pointer: coarse` also matches tablets and touch laptops.
 
@@ -50,7 +50,7 @@ All wording lives in `copy.ts` (AGENTS.md rule 5). Every number is generated, ne
 Today some tools jump: Compress image reports once per file, so one big photo goes 0 to 100 in one step.
 
 - **Smoothing, not faking.** The display eases towards the last real value over 300 ms. It never goes past the real value.
-- **No progress yet** (for example while WASM loads): the pencil draws a short dash that moves round the edge, with no percent. After 5 s with no progress event the status line says "Working on it." (`copy.working`), so a tool that never reports progress still reads as alive. With reduced motion there is no moving dash: the edge stays still.
+- **No progress yet** (for example while WASM loads): the pencil draws a short dash that moves round the edge, with no percent. Until the first progress event the line under the stamp says "Working on it." (`copy.working`), with no percent, so a tool that never reports progress still reads as alive. With reduced motion there is no moving dash: the edge stays still.
 - **File index.** `WorkerContext.progress(value, { file })` gets an optional second argument. `ToMain`'s progress message gains `file?: number`, which `runJob` checks (whole number, within the file count) before passing it on. The 100 ms throttle in `worker-host.ts` always lets a message through when `file` changes.
 - **Finer steps** in tool code (separate PR per tool): Merge PDF reports per page copied and passes the file index. Compress image reports per encode attempt inside a file (the "to a size in KB" mode tries several qualities).
 
@@ -64,9 +64,9 @@ All in ToolShell, behind the same `data-stage="busy"` element.
   - The line: SVG `rect` with `pathLength="1000"` (not 1, which can round badly in WebKit) and `stroke-dashoffset`.
   - The pencil: moved with `transform` only. Its position is worked out from the sheet's size, read by a `ResizeObserver` that ignores 0 x 0 sizes (while hidden) and is disconnected when the busy stage closes.
   - The red stamp word: `clip-path: inset(0 X% 0 0)`.
-  - Values are set with `style.setProperty('--p', ...)` on each leaf element that uses them (the line, the pencil, the red word), never on the busy stage itself, so a change does not restyle everything inside it.
+  - Values are set with `style.setProperty(...)` directly on each leaf element that uses them (`stroke-dashoffset` on the line, `transform` on the pencil, `clip-path` on the red word), never on the busy stage itself, so a change does not restyle everything inside it. The red word's text comes from `data-word` via CSS `content: attr(data-word)`, so the page text holds the word once.
 - **CSP and Trusted Types rules for this code:**
-  - Starting values (`--p: 0`) go in `src/styles/site.css`, never in a `style=""` attribute in the HTML (blocked by `style-src 'self'`).
+  - Starting values go in `src/styles/site.css`, never in a `style=""` attribute in the HTML (blocked by `style-src 'self'`).
   - `wait.ts` may only use `textContent`, `hidden`, `dataset` and `style.setProperty`. No `innerHTML` (blocked by Trusted Types: our `desk` policy only creates script URLs).
 - **Styles** (`src/styles/site.css`): existing tokens (`--stamp`, `--ink`, `--rule`, `--paper`), plus one new highlighter yellow behind ink text. No gradients, glows or shadows.
 - **Cost:** about 3 KB of JS and 1 KB of CSS, gzipped. Between progress messages the main thread does nothing, so Cancel stays responsive on a slow phone.
@@ -76,7 +76,7 @@ All in ToolShell, behind the same `data-stage="busy"` element.
 - The pencil, line and stamp are decoration: `aria-hidden="true"`. They are not used as the only sign of state, so their pale colours do not need 3:1 contrast (WCAG 1.4.11); the status text carries the state.
 - The existing `<progress>` stays in the page, visually hidden, with the same value, so screen readers and the current tests keep working.
 - The status line stays the only live region and still announces every 25% only. The fact is not announced (it would interrupt), but it is normal text a screen reader can reach.
-- **Rotating facts meet WCAG 2.2.2 (Pause, Stop, Hide)** with a visible text button, **Pause** / **Play** (`aria-pressed`), at least 44 x 44 px like `.button`. Rotation also pauses while the pointer is over the facts or focus is inside them, and stops for good once the user picks a fact with a dot. The line and stamp are progress indicators tied to real progress, so 2.2.2 does not cover them.
+- **Rotating facts meet WCAG 2.2.2 (Pause, Stop, Hide)** with a visible icon button (pause or play icon, named "Pause facts" / "Play facts"; no `aria-pressed`, since its name already changes), 44 x 44 px, ink icon with an `--ink-soft` ring (3:1 or more). Rotation also pauses while the pointer is over the facts or focus is inside them, and stops for good once the user picks a fact with a dot. The line and stamp are progress indicators tied to real progress, so 2.2.2 does not cover them.
 - **Dots** are real `<button>`s with a 24 x 24 px hit area or more (WCAG 2.5.8), `aria-label="Fact 2 of 4"`, and `aria-current="true"` on the shown one. The shown dot is `--ink`, the others have an `--ink-soft` outline, which is over 3:1 on white (WCAG 1.4.11).
 - The facts block is not a live region: a change of fact is never announced.
 - **`prefers-reduced-motion: reduce`:** facts do not rotate on their own (they start paused; the dots and Play still work). The `requestAnimationFrame` loop never starts. `--p` is set straight from each progress message: no pencil, no easing, no moving dash, no highlighter sweep. The line and stamp still fill in steps.
@@ -88,7 +88,7 @@ All in ToolShell, behind the same `data-stage="busy"` element.
 - **CI check:** `scripts/checks/facts.ts` fails when `src/site/facts.json` does not match the counted tests.
 - **Browser** (`tests/e2e/shell.spec.ts`, using the test-only Test echo tool, with its slow mode kept well over 400 ms):
   - a slow job shows the frame, the stamp word and a fact, and still announces 25% steps;
-  - the fact changes after 6 s; Pause stops it (and says Play, `aria-pressed`); a dot shows its fact and stops rotation; Tab reaches Pause, the dots and Cancel;
+  - the fact changes after 6 s; Pause stops it (and then says Play); a dot shows its fact and stops rotation; Tab reaches Pause, the dots and Cancel;
   - a job under 400 ms never shows the busy stage, and focus never lands on `<body>`;
   - focus is on Run during the first 400 ms, then on Cancel;
   - Cancel still works and stops the loop; the two existing tests that expect Cancel at once ("Cancel stops the job at once", "a runaway job is stopped by the time limit") wait for the busy stage first;
@@ -117,9 +117,9 @@ Each PR has its own preview link to try on a phone before merge.
 | 7 | 60 fps repaints on slow phones | Yes | Loop stops when caught up; `--p` on leaves; `pathLength="1000"` |
 | 8 | Test runners inside the build | Yes | Separate script writes `facts.json`; CI checks it |
 | 9 | Long stamps overflow at 320 px | Yes | Container-relative size, `nowrap`, 12-letter cap |
-| 10 | "File N of M" and "Starting" can mislead | Yes | Only with a real file index; "Working on it." after 5 s |
+| 10 | "File N of M" and "Starting" can mislead | Yes | Only with a real file index; "Working on it." until the first progress event |
 | 11 | CSP and Trusted Types traps | Yes | Written down as rules above |
 | 12 | Busy stamp choreographed into result stamp | Yes | Busy stamp is a progress indicator only |
-| Q1 | "0 uploads" reads like a live counter | Yes | Hero is "Stays here" |
+| Q1 | "0 uploads" reads like a live counter | Yes | Hero is "Your files" (no number) |
 | Q2 | 400 ms, no minimum time | Yes | As planned |
 | Q4 | Run press feels slow while files are read | Yes | Busy look on Run on the first frame |

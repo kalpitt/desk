@@ -98,6 +98,30 @@ function limitItems(t: ToolDefinition): Safe {
 <li>Each run stops after ${Math.round(t.timeoutMs / 1000)} seconds, so a slow job cannot freeze your browser.</li>`;
 }
 
+/**
+ * The wait screen (docs/design/wait-screen.md): a pencil line round the stage, the tool's stamp filling with ink,
+ * and facts about Desk. The drawing is decoration (aria-hidden); the hidden <progress> and the status line carry the state.
+ * All text is here at build time. src/shell/wait.ts only shows, hides and moves things.
+ */
+function waitArea(t: ToolDefinition): Safe {
+  const n = copy.facts.length;
+  return html`<svg class="wait-frame" aria-hidden="true" focusable="false"><rect class="wait-track" width="100%" height="100%" rx="4" pathLength="1000"></rect><rect class="wait-line" data-wait-line width="100%" height="100%" rx="4" pathLength="1000"></rect></svg>
+<svg class="wait-pencil" data-wait-pencil aria-hidden="true" focusable="false" viewBox="-28 -38 32 40" width="32" height="40"><g transform="rotate(-35)"><rect class="pencil-body" x="-3.5" y="-34" width="7" height="25"></rect><rect class="pencil-end" x="-3.5" y="-39" width="7" height="5"></rect><polygon class="pencil-tip" points="-3.5,-9 3.5,-9 0,0"></polygon></g></svg>
+<div class="wait-stamp" data-wait-stamp aria-hidden="true"><span class="wait-stamp-pale">${t.stamp}</span><span class="wait-stamp-ink" data-wait-ink data-word="${t.stamp}"></span></div>
+<progress class="visually-hidden" data-progress max="100" aria-label="Progress"></progress>
+<p class="wait-text" data-wait-text aria-hidden="true">${copy.waitLine(null)}</p>
+<section class="facts" aria-label="${copy.factsLabel}" data-facts>
+<div class="facts-head">
+<p class="facts-label" aria-hidden="true">${copy.factsLabel}</p>
+<div class="facts-controls">
+<button type="button" class="facts-pause" data-facts-pause aria-label="${copy.factsPause}"><svg class="icon-pause" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><rect x="3" y="2" width="3.5" height="12" rx="1"></rect><rect x="9.5" y="2" width="3.5" height="12" rx="1"></rect></svg><svg class="icon-play" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M4 2.5v11a1 1 0 0 0 1.5.86l9-5.5a1 1 0 0 0 0-1.72l-9-5.5A1 1 0 0 0 4 2.5z"></path></svg></button>
+<div class="facts-dots">${copy.facts.map((_, i) => html`<button type="button" class="facts-dot" data-fact-dot="${i}" aria-label="${copy.factDot(i + 1, n)}"></button>`)}</div>
+</div>
+</div>
+${copy.facts.map((f, i) => html`<div class="fact" data-fact="${i}" hidden><p class="fact-hero"><span class="fact-mark">${f.hero}</span></p><p class="fact-line">${f.line}</p></div>`)}
+</section>`;
+}
+
 export function toolPageBody(t: ToolDefinition, workerUrl: string, related: readonly ToolDefinition[]): Safe {
   const cat = CATEGORIES[t.category];
   const live = t.input.kind === 'text' && t.input.live === true;
@@ -115,9 +139,9 @@ ${boxes.length > 0 ? html`<div class="text-boxes" data-options>${boxes.map((o) =
 ${small.length > 0 ? html`<fieldset class="options" data-options><legend>Options</legend>${small.map((o) => option(o, t.options))}</fieldset>` : ''}
 ${live ? '' : html`<button type="button" class="button button-primary button-run" data-run>${t.action}</button>`}
 </div>
-<div class="shell-stage" data-stage="busy" hidden>
-<progress data-progress max="100" aria-label="Progress"></progress>
-<button type="button" class="button" data-cancel>${copy.cancel}</button>
+<div class="shell-stage wait" data-stage="busy" hidden>
+${live ? html`<progress class="visually-hidden" data-progress max="100" aria-label="Progress"></progress>` : waitArea(t)}
+<button type="button" class="button wait-cancel" data-cancel>${copy.cancel}</button>
 </div>
 <div class="shell-stage shell-result" data-stage="result"${live ? html` data-live` : ''} hidden>
 ${live ? '' : html`<div class="stamp" aria-hidden="true">${t.stamp}</div>`}

@@ -5,7 +5,8 @@ import type { JobInput, OptionValues, ToMain, ToolResult, ToWorker } from './typ
 export interface RunOptions {
   signal: AbortSignal;
   timeoutMs: number;
-  onProgress?: (value: number) => void;
+  /** `file` is the index of the input file being worked on, only when the worker says so and it is a real index. */
+  onProgress?: (value: number, file?: number) => void;
 }
 
 /** Buffers in the input, so they can be moved to the worker instead of copied. */
@@ -37,6 +38,7 @@ export function runJob(
       return;
     }
     let settled = false;
+    const fileCount = input.kind === 'files' ? input.files.length : 0;
 
     const finish = (fn: () => void) => {
       if (settled) return;
@@ -53,7 +55,13 @@ export function runJob(
     worker.onmessage = (e: MessageEvent<ToMain>) => {
       const msg = e.data;
       if (msg.type === 'progress') {
-        if (!settled && Number.isFinite(msg.value)) onProgress?.(Math.min(1, Math.max(0, msg.value)));
+        if (!settled && Number.isFinite(msg.value)) {
+          const value = Math.min(1, Math.max(0, msg.value));
+          const f = msg.file;
+          const valid = Number.isInteger(f) && (f as number) >= 0 && (f as number) < fileCount;
+          if (valid) onProgress?.(value, f);
+          else onProgress?.(value);
+        }
       } else if (msg.type === 'done') {
         finish(() => resolve(msg.result));
       } else if (msg.type === 'error') {

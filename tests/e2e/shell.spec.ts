@@ -429,3 +429,151 @@ test('one file back gets no ZIP button', async ({ page }) => {
   await expect(page.locator('.stamp')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download all as ZIP' })).toHaveCount(0);
 });
+
+// The wait screen (docs/design/wait-screen.md).
+
+test('the wait screen shows the stamp word, a fact and which file is being worked on', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  await choose(page, [pdf('a.pdf'), pdf('b.pdf')]);
+  await mode(page, 'slow');
+  await run(page);
+  const busy = page.locator('[data-stage="busy"]');
+  await expect(busy).toBeVisible();
+  await expect(busy.locator('.wait-stamp-pale')).toHaveText('ECHOED');
+  await expect(busy.locator('[data-fact]:not([hidden])')).toHaveCount(1);
+  await expect(busy.locator('[data-wait-text]')).toHaveText(/^File [12] of 2 · \d+%$/);
+  await expect(status(page)).toHaveText(/Working on it: (25|50|75|100)%\./);
+  // Real progress moves the line: it is never left at the start once progress is known.
+  await expect
+    .poll(() => busy.locator('[data-wait-line]').evaluate((el) => Number(getComputedStyle(el).strokeDashoffset.replace('px', ''))))
+    .toBeLessThan(1000);
+  await expect(page.locator('.stamp')).toBeVisible();
+  await expect(busy).toBeHidden();
+  await expectClean(page, w);
+});
+
+test('a job that ends within 400 ms never shows the wait screen, and focus stays on the button', async ({ page }) => {
+  await open(page);
+  await choose(page, [pdf()]);
+  await page.evaluate(() => {
+    const busy = document.querySelector<HTMLElement>('[data-stage="busy"]')!;
+    const seen = { busy: false, body: false };
+    (window as unknown as { __seen: typeof seen }).__seen = seen;
+    new MutationObserver(() => {
+      if (!busy.hidden) seen.busy = true;
+    }).observe(busy, { attributes: true });
+    document.addEventListener('focusout', () => setTimeout(() => {
+      if (document.activeElement === document.body) seen.body = true;
+    }));
+  });
+  await run(page);
+  await expect(page.locator('.stamp')).toBeVisible();
+  const seen = await page.evaluate(() => (window as unknown as { __seen: { busy: boolean; body: boolean } }).__seen);
+  expect(seen).toEqual({ busy: false, body: false });
+  await expect(page.locator('[data-result-heading]')).toBeFocused();
+});
+
+test('focus stays on the run button until the wait screen shows, then moves to Cancel', async ({ page }) => {
+  await open(page);
+  await choose(page, [pdf()]);
+  await mode(page, 'slow');
+  const button = page.getByRole('button', { name: 'Echo files' });
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await expect(button).toBeFocused();
+  await expect(button).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused();
+});
+
+test('facts can be paused and picked, and keyboard users reach every control', async ({ page }) => {
+  await open(page);
+  await choose(page, [pdf()]);
+  await mode(page, 'hang');
+  await run(page);
+  const busy = page.locator('[data-stage="busy"]');
+  await expect(busy).toBeVisible();
+  const pause = busy.locator('[data-facts-pause]');
+  await expect(pause).toHaveAccessibleName('Pause facts');
+  await expect(pause.locator('.icon-pause')).toBeVisible();
+  await pause.click();
+  await expect(pause).toHaveAccessibleName('Play facts');
+  await expect(pause.locator('.icon-play')).toBeVisible();
+  await expect(pause.locator('.icon-pause')).toBeHidden();
+  await pause.click();
+  await expect(pause).toHaveAccessibleName('Pause facts');
+
+  const dots = busy.locator('[data-fact-dot]');
+  const n = await dots.count();
+  expect(n).toBeGreaterThan(1);
+  await dots.nth(n - 1).click();
+  await expect(dots.nth(n - 1)).toHaveAttribute('aria-current', 'true');
+  await expect(busy.locator(`[data-fact="${n - 1}"]`)).toBeVisible();
+  await expect(busy.locator('[data-fact]:not([hidden])')).toHaveCount(1);
+  await expect(pause).toHaveAccessibleName('Play facts');
+  await expect(dots.nth(n - 1)).toHaveAccessibleName(`Fact ${n} of ${n}`);
+
+  // Tab order: Pause, the dots, then Cancel.
+  await pause.focus();
+  for (let i = 0; i < n; i++) {
+    await page.keyboard.press('Tab');
+    await expect(dots.nth(i)).toBeFocused();
+  }
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(status(page)).toHaveText('Stopped. Nothing was saved.');
+});
+
+test('with reduced motion nothing on the wait screen animates', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    const w = window as unknown as { __raf: number };
+    w.__raf = 0;
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => {
+      w.__raf++;
+      return raf(cb);
+    };
+  });
+  await open(page);
+  await choose(page, [pdf()]);
+  await mode(page, 'slow');
+  await run(page);
+  const busy = page.locator('[data-stage="busy"]');
+  await expect(busy).toBeVisible();
+  await expect(busy.locator('[data-wait-pencil]')).toBeHidden();
+  // Facts start paused: they do not change on their own.
+  await expect(busy.locator('[data-facts-pause]')).toHaveAccessibleName('Play facts');
+  await expect(status(page)).toHaveText(/Working on it: (25|50|75|100)%\./);
+  const live = await page.evaluate(() => ({
+    animations: document.getAnimations().length,
+    raf: (window as unknown as { __raf: number }).__raf,
+  }));
+  expect(live).toEqual({ animations: 0, raf: 0 });
+  await expect(page.locator('.stamp')).toBeVisible();
+});
+
+test('a long stamp word fits the wait screen on a 320px phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await open(page);
+  await choose(page, [pdf()]);
+  await mode(page, 'hang');
+  await run(page);
+  const busy = page.locator('[data-stage="busy"]');
+  await expect(busy).toBeVisible();
+  // Planned stamps run up to 11 letters (WATERMARKED); scripts/tools.ts allows 14.
+  for (const word of ['WATERMARKED', 'ABCDEFGHIJKLMN']) {
+    const fits = await busy.evaluate((stage, word) => {
+      const stamp = stage.querySelector<HTMLElement>('[data-wait-stamp]')!;
+      stamp.querySelector<HTMLElement>('.wait-stamp-pale')!.textContent = word;
+      stamp.querySelector<HTMLElement>('[data-wait-ink]')!.dataset.word = word;
+      stamp.style.setProperty('--len', String(word.length));
+      const box = stamp.getBoundingClientRect();
+      const area = stage.getBoundingClientRect();
+      return box.left >= area.left && box.right <= area.right && document.documentElement.scrollWidth <= window.innerWidth;
+    }, word);
+    expect(fits, word).toBe(true);
+  }
+  await page.getByRole('button', { name: 'Cancel' }).click();
+});
