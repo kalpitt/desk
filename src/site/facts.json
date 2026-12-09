@@ -5,6 +5,9 @@
   "compress-image": {
     "tests": 27
   },
+  "find-and-replace": {
+    "tests": 11
+  },
   "merge-pdf": {
     "tests": 18
   },
