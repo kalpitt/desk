@@ -6,6 +6,7 @@ import { CATEGORIES } from './config.ts';
 import { canonical } from './layout.ts';
 import { copy, KIND_LABEL } from './copy.ts';
 import { html, type Safe } from './html.ts';
+import counted from './facts.json' with { type: 'json' };
 
 const ACCEPT_ATTR: Record<FileKind, string> = {
   pdf: '.pdf,application/pdf',
@@ -103,8 +104,17 @@ function limitItems(t: ToolDefinition): Safe {
  * and facts about Desk. The drawing is decoration (aria-hidden); the hidden <progress> and the status line carry the state.
  * All text is here at build time. src/shell/wait.ts only shows, hides and moves things.
  */
+/** The facts for one tool: the shared ones, with the tool's own test count second when it has been counted. */
+export function toolFacts(t: ToolDefinition): readonly { hero: string; line: string }[] {
+  const tests = (counted as Record<string, { tests: number } | undefined>)[t.slug]?.tests;
+  if (!tests) return copy.facts;
+  const [first, ...rest] = copy.facts;
+  return [...(first ? [first] : []), copy.testFact(tests, t.name), ...rest];
+}
+
 function waitArea(t: ToolDefinition): Safe {
-  const n = copy.facts.length;
+  const facts = toolFacts(t);
+  const n = facts.length;
   return html`<svg class="wait-frame" aria-hidden="true" focusable="false"><rect class="wait-track" width="100%" height="100%" rx="4" pathLength="1000"></rect><rect class="wait-line" data-wait-line width="100%" height="100%" rx="4" pathLength="1000"></rect></svg>
 <svg class="wait-pencil" data-wait-pencil aria-hidden="true" focusable="false" viewBox="-28 -38 32 40" width="32" height="40"><g transform="rotate(-35)"><rect class="pencil-body" x="-3.5" y="-34" width="7" height="25"></rect><rect class="pencil-end" x="-3.5" y="-39" width="7" height="5"></rect><polygon class="pencil-tip" points="-3.5,-9 3.5,-9 0,0"></polygon></g></svg>
 <div class="wait-stamp" data-wait-stamp aria-hidden="true"><span class="wait-stamp-pale">${t.stamp}</span><span class="wait-stamp-ink" data-wait-ink data-word="${t.stamp}"></span></div>
@@ -115,10 +125,10 @@ function waitArea(t: ToolDefinition): Safe {
 <p class="facts-label" aria-hidden="true">${copy.factsLabel}</p>
 <div class="facts-controls">
 <button type="button" class="facts-pause" data-facts-pause aria-label="${copy.factsPause}"><svg class="icon-pause" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><rect x="3" y="2" width="3.5" height="12" rx="1"></rect><rect x="9.5" y="2" width="3.5" height="12" rx="1"></rect></svg><svg class="icon-play" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M4 2.5v11a1 1 0 0 0 1.5.86l9-5.5a1 1 0 0 0 0-1.72l-9-5.5A1 1 0 0 0 4 2.5z"></path></svg></button>
-<div class="facts-dots">${copy.facts.map((_, i) => html`<button type="button" class="facts-dot" data-fact-dot="${i}" aria-label="${copy.factDot(i + 1, n)}"></button>`)}</div>
+<div class="facts-dots">${facts.map((_, i) => html`<button type="button" class="facts-dot" data-fact-dot="${i}" aria-label="${copy.factDot(i + 1, n)}"></button>`)}</div>
 </div>
 </div>
-${copy.facts.map((f, i) => html`<div class="fact" data-fact="${i}" hidden><p class="fact-hero"><span class="fact-mark">${f.hero}</span></p><p class="fact-line">${f.line}</p></div>`)}
+${facts.map((f, i) => html`<div class="fact" data-fact="${i}" hidden><p class="fact-hero"><span class="fact-mark">${f.hero}</span></p><p class="fact-line">${f.line}</p></div>`)}
 </section>`;
 }
 

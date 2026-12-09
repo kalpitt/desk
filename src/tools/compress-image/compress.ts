@@ -83,14 +83,20 @@ function encoder(kind: ImageKind, codecs: Codecs): (px: Pixels, quality: number)
 }
 
 /** Highest quality from 10 to 95 whose file fits in `target` bytes, by halving the range: at most 7 tries. */
-async function fitByQuality(encode: (q: number) => Promise<Uint8Array>, target: number): Promise<{ bytes: Uint8Array; fits: boolean }> {
+async function fitByQuality(
+  encode: (q: number) => Promise<Uint8Array>,
+  target: number,
+  onTry: (n: number) => void = () => {},
+): Promise<{ bytes: Uint8Array; fits: boolean }> {
   let lo = 10;
   let hi = 95;
   let best: Uint8Array | null = null;
   let smallest: Uint8Array | null = null;
+  let tries = 0;
   while (lo <= hi) {
     const q = Math.floor((lo + hi) / 2);
     const bytes = await encode(q);
+    onTry(++tries);
     if (!smallest || bytes.byteLength < smallest.byteLength) smallest = bytes;
     if (bytes.byteLength <= target) {
       best = bytes;
@@ -105,6 +111,8 @@ export async function compressImage(
   fileIndex: number,
   opts: CompressOptions,
   deps: { codecs: Codecs; decoder: Decoder },
+  /** How far through this one file the work is, from 0 to below 1: decode, then each encode try. Only ever goes up. */
+  onStep: (fraction: number) => void = () => {},
 ): Promise<Compressed> {
   const header = readHeader(file.bytes, fileIndex);
   const original = (missedTarget: boolean): Compressed => ({
@@ -136,6 +144,7 @@ export async function compressImage(
   let px = await deps.decoder.decode(file.bytes, header, fileIndex);
   if (px.width * px.height > LIMITS.maxPixels) throw new ToolError('too-complex', fileIndex);
   if (outKind === 'jpeg' && hasTransparency(px)) px = onWhite(px);
+  onStep(0.15);
 
   if (opts.mode === 'quality') return done(await encode(px, opts.quality), false);
 
@@ -143,7 +152,7 @@ export async function compressImage(
   const first =
     outKind === 'png'
       ? { bytes: await encode(px, 0), fits: false }
-      : await fitByQuality((q) => encode(px, q), opts.targetBytes);
+      : await fitByQuality((q) => encode(px, q), opts.targetBytes, (n) => onStep(0.15 + 0.55 * Math.min(1, n / 7)));
   if (first.bytes.byteLength <= opts.targetBytes) return done(first.bytes, false);
   if (first.fits || !opts.allowShrink) return done(first.bytes, !first.fits);
 
@@ -157,6 +166,7 @@ export async function compressImage(
     px = await shrink(px, width, height);
     // One encode per step, at a middle quality: from here on, detail comes from pixels rather than quality.
     const bytes = await encode(px, SHRINK_QUALITY);
+    onStep(0.7 + 0.25 * ((tries + 1) / 12));
     if (bytes.byteLength <= opts.targetBytes) return done(bytes, false);
     if (bytes.byteLength < smallest.byteLength) smallest = bytes;
   }

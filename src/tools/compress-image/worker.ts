@@ -75,10 +75,13 @@ defineWorker(async (input, options, ctx) => {
   const files: OutputFile[] = [];
   let missed = false;
   for (const [i, f] of input.files.entries()) {
-    const r = await compressImage(f, i, opts, { codecs, decoder });
+    const n = input.files.length;
+    ctx.progress(i / n, { file: i });
+    // Steps inside one file, so a single big photo does not jump from 0 to 100%.
+    const r = await compressImage(f, i, opts, { codecs, decoder }, (part) => ctx.progress((i + part) / n, { file: i }));
     files.push(r.file);
     missed ||= r.missedTarget;
-    ctx.progress((i + 1) / input.files.length);
+    ctx.progress((i + 1) / n, { file: i });
   }
   const before = input.files.reduce((n, f) => n + f.bytes.byteLength, 0);
   const after = files.reduce((n, f) => n + f.bytes.byteLength, 0);

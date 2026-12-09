@@ -26,7 +26,8 @@ export interface MergeInput {
 export interface MergeOptions {
   /** Add one top-level bookmark per file, with that file's own bookmarks under it. */
   fileBookmarks: boolean;
-  onProgress?: (value: number) => void;
+  /** Progress from 0 to 1, and the index of the file being merged (for "File 2 of 4"). */
+  onProgress?: (value: number, file?: number) => void;
 }
 
 /** Limits that keep a hostile file from using up the browser. */
@@ -281,6 +282,7 @@ export async function mergePdfs(files: readonly MergeInput[], { fileBookmarks, o
   let totalPages = 0;
 
   for (const [i, file] of files.entries()) {
+    onProgress?.((i / files.length) * 0.8, i);
     const doc = await open(file, i);
     const pages = doc.getPages();
     totalPages += pages.length;
@@ -309,7 +311,7 @@ export async function mergePdfs(files: readonly MergeInput[], { fileBookmarks, o
     const own = offset(bookmarks);
     if (fileBookmarks) outline.push({ title: titleFor(file.name), target: { page: first, view: [N('Fit')] }, open: false, children: own });
     else outline.push(...own);
-    onProgress?.(((i + 1) / files.length) * 0.8);
+    onProgress?.(((i + 1) / files.length) * 0.8, i);
   }
 
   if (outline.length > 0) {
