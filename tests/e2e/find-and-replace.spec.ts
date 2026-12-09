@@ -35,14 +35,22 @@ test('regular expressions with groups, and a broken pattern gets a plain message
   await expect(page.locator('[data-error]')).toContainText('not a valid regular expression');
 });
 
-test('a pattern that would run forever is stopped after 3 seconds, and the page keeps working', async ({ page }) => {
+test('a pattern that would run forever is stopped after 3 seconds, and the page keeps working', async ({ page, browserName }) => {
   const w = await watch(page);
   await open(page);
   const bad = REDOS_CASES[0]!;
   await page.getByLabel('Find is a regular expression').check();
   await page.getByLabel('Your text').fill(bad.input);
   await page.getByLabel('Find', { exact: true }).fill(bad.pattern);
-  await expect(page.locator('[data-error]')).toHaveText('This took longer than 3 seconds, so it was stopped. Try shorter text or a simpler pattern.', { timeout: 10_000 });
+  if (browserName === 'webkit') {
+    // JavaScriptCore has its own backtracking limit: it gives up on this pattern quickly and
+    // reports no match, so our 3 second stop never fires there (Kalpit approved this check,
+    // 9 Dec). The tab must still answer quickly with a result and no error.
+    await expect(page.locator('[data-metrics]')).toBeVisible({ timeout: 3_000 });
+    await expect(page.locator('[data-error]')).toHaveText('');
+  } else {
+    await expect(page.locator('[data-error]')).toHaveText('This took longer than 3 seconds, so it was stopped. Try shorter text or a simpler pattern.', { timeout: 10_000 });
+  }
   await page.getByLabel('Find', { exact: true }).fill('a');
   await expect(page.locator('[data-error]')).toHaveText('');
   await expect(page.locator('[data-metrics]')).toBeVisible();
