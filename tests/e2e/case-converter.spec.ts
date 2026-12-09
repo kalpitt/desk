@@ -32,7 +32,8 @@ test('downloads exactly the changed text as UTF-8', async ({ page }) => {
   await page.getByLabel('Change to').selectOption('snake');
   await page.getByLabel('Your text').fill('First Name\nकिताब कि');
   await expect(output(page)).toHaveValue('first_name\nकिताब_कि');
-  const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download snake-case.txt' }).click()]);
+  const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download converted-by-desk.txt' }).click()]);
+  expect(d.suggestedFilename()).toBe('converted-by-desk.txt');
   expect(await readFile((await d.path())!, 'utf8')).toBe('first_name\nकिताब_कि');
   await expectClean(page, w);
 });

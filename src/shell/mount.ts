@@ -5,10 +5,11 @@ import { ToolError } from './errors.ts';
 import { formatBytes, formatNumber, formatSaving } from './format.ts';
 import { PreviewQueue } from './previews.ts';
 import { runJob } from './runner.ts';
+import { fileName, plainName } from './names.ts';
 import { mountWait } from './wait.ts';
 import type { ErrorCode, JobInput, OptionValues, ToolDefinition, ToolResult } from './types.ts';
 import { validateFiles, validateText } from './validate.ts';
-import { zipFiles } from './zip.ts';
+import { uniqueNames, zipFiles } from './zip.ts';
 
 type Stage = 'input' | 'busy' | 'result';
 
@@ -264,7 +265,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   };
 
   /** "Download all as ZIP": the ZIP is only made when pressed, so a big batch does not take twice the memory up front. */
-  const zipButton = (out: NonNullable<ToolResult['files']>): HTMLButtonElement => {
+  const zipButton = (out: readonly { name: string; bytes: ArrayBuffer }[]): HTMLButtonElement => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'button';
@@ -278,7 +279,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         }
         const a = document.createElement('a');
         a.href = url;
-        a.download = copy.zipName(def.slug);
+        a.download = plainName(def.stamp, 'zip');
         a.hidden = true;
         downloadAll.append(a);
         a.click();
@@ -290,8 +291,11 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     return btn;
   };
 
-  /** Fill the result area. Used by both normal and live runs. */
-  const renderResult = (r: ToolResult) => {
+  /**
+   * Fill the result area. Used by both normal and live runs. `sources` are the names of the chosen files, which go
+   * into the download names (src/shell/names.ts); repeats get a number, so the list and the ZIP match.
+   */
+  const renderResult = (r: ToolResult, sources: readonly string[] = []) => {
     releaseUrls();
     downloads.replaceChildren();
     downloadAll.replaceChildren();
@@ -307,7 +311,12 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       notice.hidden = false;
     }
     if (r.files && r.files.length > 0) {
-      for (const f of r.files) {
+      const names = uniqueNames(r.files.map((f) => {
+        const source = sources[f.from ?? 0];
+        return source === undefined ? plainName(def.stamp, f.ext) : fileName(source, def.stamp, f.ext);
+      }));
+      const named = r.files.map((f, i) => ({ ...f, name: names[i] as string }));
+      for (const f of named) {
         const url = URL.createObjectURL(new Blob([f.bytes], { type: f.type }));
         objectUrls.push(url);
         const li = document.createElement('li');
@@ -327,7 +336,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         downloads.append(li);
       }
       if (r.files.length > 1) {
-        downloadAll.replaceChildren(zipButton(r.files));
+        downloadAll.replaceChildren(zipButton(named));
         downloadAll.hidden = false;
       }
       downloads.hidden = false;
@@ -347,7 +356,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       textOut.hidden = false;
       const url = URL.createObjectURL(new Blob([r.text], { type: 'text/plain;charset=utf-8' }));
       objectUrls.push(url);
-      const name = r.textName ?? `${def.slug}.txt`;
+      const name = plainName(def.stamp, r.textExt ?? 'txt');
       downloadText.href = url;
       downloadText.download = name;
       downloadText.textContent = `${copy.download} ${name}`;
@@ -355,8 +364,8 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     }
   };
 
-  const showResult = (r: ToolResult) => {
-    renderResult(r);
+  const showResult = (r: ToolResult, sources: readonly string[]) => {
+    renderResult(r, sources);
     show('result');
     say(copy.done);
     resultHeading.focus();
@@ -432,7 +441,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       });
       clearTimeout(busyTimer);
       wait.stop();
-      showResult(result);
+      showResult(result, chosen.map((f) => f.name));
     } catch (err) {
       clearTimeout(busyTimer);
       wait.stop();

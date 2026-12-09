@@ -10,5 +10,5 @@ defineWorker(async (input, options) => {
     joinWith: options.joinWith === 'nothing' ? 'nothing' : 'space',
     joinHyphens: options.joinHyphens === true,
   });
-  return { text: r.text, textName: 'text-without-line-breaks.txt', metrics: [{ label: 'Line breaks removed', value: r.breaksRemoved }] };
+  return { text: r.text, metrics: [{ label: 'Line breaks removed', value: r.breaksRemoved }] };
 });

@@ -55,17 +55,17 @@ test('compresses a batch of JPGs: each smaller, same picture size, and all of th
   await expect(page.locator('.stamp')).toHaveText('COMPRESSED', { timeout: 60_000 });
   await expect(page.locator('[data-downloads] .file-size')).toHaveText([/was .*, \d+% smaller$/, /was .*, \d+% smaller$/]);
 
-  const first = await download(page, 'holiday-compressed.jpg');
+  const first = await download(page, 'holiday-compressed-by-desk.jpg');
   expect(sniff(first.bytes)).toBe('jpeg');
   expect(header(first.bytes)).toMatchObject({ width: 900, height: 600 });
   expect(first.bytes.byteLength).toBeLessThan(a.buffer.length * 0.6);
 
   const [z] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download all as ZIP' }).click()]);
-  expect(z.suggestedFilename()).toBe('compress-image-files.zip');
+  expect(z.suggestedFilename()).toBe('compressed-by-desk.zip');
   const entries = unzipSync(new Uint8Array(await readFile((await z.path())!)));
-  expect(Object.keys(entries).sort()).toEqual(['holiday-compressed.jpg', 'वेतन ₹ फोटो-compressed.jpg']);
-  expect(Buffer.from(entries['holiday-compressed.jpg']!).equals(Buffer.from(first.bytes))).toBe(true);
-  expect(header(entries['वेतन ₹ फोटो-compressed.jpg']!)).toMatchObject({ width: 600, height: 800 });
+  expect(Object.keys(entries).sort()).toEqual(['holiday-compressed-by-desk.jpg', 'वेतन ₹ फोटो-compressed-by-desk.jpg']);
+  expect(Buffer.from(entries['holiday-compressed-by-desk.jpg']!).equals(Buffer.from(first.bytes))).toBe(true);
+  expect(header(entries['वेतन ₹ फोटो-compressed-by-desk.jpg']!)).toMatchObject({ width: 600, height: 800 });
   await expectClean(page, w);
 });
 
@@ -80,7 +80,7 @@ test('Size in KB: a big photo comes out under the size asked for', async ({ page
   await choose(page, [big]);
   await run(page);
   await expect(page.locator('.stamp')).toBeVisible({ timeout: 90_000 });
-  const out = await download(page, 'form-photo-compressed.jpg');
+  const out = await download(page, 'form-photo-compressed-by-desk.jpg');
   expect(sniff(out.bytes)).toBe('jpeg');
   expect(out.bytes.byteLength).toBeLessThanOrEqual(30_000);
   const h = header(out.bytes);
@@ -98,7 +98,7 @@ test('a PNG stays a PNG of the same size in pixels, only smaller', async ({ page
   await choose(page, [png]);
   await run(page);
   await expect(page.locator('.stamp')).toBeVisible({ timeout: 60_000 });
-  const out = await download(page, 'screen-compressed.png');
+  const out = await download(page, 'screen-compressed-by-desk.png');
   expect(sniff(out.bytes)).toBe('png');
   expect(header(out.bytes)).toMatchObject({ width: 400, height: 300 });
   expect(out.bytes.byteLength).toBeLessThan(png.buffer.length);
@@ -112,12 +112,12 @@ test('PNGs can be saved as WebP instead, keeping their size in pixels', async ({
   await choose(page, [transparentPng(), { ...transparentPng(), name: 'second.png' }]);
   await run(page);
   await expect(page.locator('.stamp')).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('[data-downloads] a')).toHaveText(['Download screen-compressed.webp', 'Download second-compressed.webp']);
+  await expect(page.locator('[data-downloads] a')).toHaveText(['Download screen-compressed-by-desk.webp', 'Download second-compressed-by-desk.webp']);
   // Checked through the ZIP: Firefox opens a downloaded WebP image in a tab by default, and under Playwright
   // clicking its link never reports a download.
   const [z] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download all as ZIP' }).click()]);
   const entries = unzipSync(new Uint8Array(await readFile((await z.path())!)));
-  for (const name of ['screen-compressed.webp', 'second-compressed.webp']) {
+  for (const name of ['screen-compressed-by-desk.webp', 'second-compressed-by-desk.webp']) {
     expect(sniff(entries[name]!)).toBe('webp');
     expect(header(entries[name]!)).toMatchObject({ width: 400, height: 300 });
   }
@@ -128,12 +128,12 @@ test('Start again, then a second run, gives a fresh download', async ({ page }) 
   await open(page);
   await choose(page, [await jpg('one.jpg', 300, 200)]);
   await run(page);
-  await download(page, 'one-compressed.jpg');
+  await download(page, 'one-compressed-by-desk.jpg');
   await page.getByRole('button', { name: 'Start again' }).click();
   await choose(page, [await jpg('two.jpg', 300, 200)]);
   await run(page);
   await expect(page.locator('.stamp')).toBeVisible({ timeout: 60_000 });
-  const second = await download(page, 'two-compressed.jpg');
+  const second = await download(page, 'two-compressed-by-desk.jpg');
   expect(header(second.bytes)).toMatchObject({ width: 300, height: 200 });
 });
 
@@ -152,7 +152,7 @@ test('a sideways phone photo comes out the right way up, without its EXIF data',
   await choose(page, [{ ...plain, buffer: withOrientation6(plain.buffer) }]);
   await run(page);
   await expect(page.locator('.stamp')).toBeVisible({ timeout: 60_000 });
-  const out = await download(page, 'sideways-compressed.jpg');
+  const out = await download(page, 'sideways-compressed-by-desk.jpg');
   expect(header(out.bytes)).toMatchObject({ width: 200, height: 300 });
   expect(Buffer.from(out.bytes).includes(Buffer.from('Exif', 'latin1'))).toBe(false);
   await expectClean(page, w);
@@ -166,7 +166,8 @@ test('an image that cannot get smaller comes back unchanged, and says so', async
   await page.getByLabel('Quality').fill('95');
   await run(page);
   await expect(page.locator('[data-notice]')).toHaveText('This file could not be made smaller, so you get the original back, unchanged.', { timeout: 60_000 });
-  const out = await download(page, 'small.jpg');
+  // Still named by the rule, so it never takes the original's place in the Downloads folder.
+  const out = await download(page, 'small-compressed-by-desk.jpg');
   expect(Buffer.from(out.bytes).equals(small.buffer)).toBe(true);
   await expectClean(page, w);
 });
@@ -189,7 +190,7 @@ test('a 12-megapixel phone-sized photo compresses on a small memory budget @memo
   await choose(page, [big]);
   await run(page);
   await expect(page.locator('.stamp')).toBeVisible({ timeout: 150_000 });
-  const out = await download(page, 'phone-compressed.jpg');
+  const out = await download(page, 'phone-compressed-by-desk.jpg');
   expect(header(out.bytes)).toMatchObject({ width: 4000, height: 3000 });
   expect(out.bytes.byteLength).toBeLessThan(big.buffer.length);
   await expectClean(page, w);

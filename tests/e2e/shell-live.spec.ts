@@ -55,8 +55,8 @@ test('Download gives exactly the result text, as UTF-8', async ({ page }) => {
   await open(page);
   await box(page).fill('हिंदी ₹ text');
   await expect(output(page)).toHaveValue('हिंदी ₹ TEXT');
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download changed.txt' }).click()]);
-  expect(download.suggestedFilename()).toBe('changed.txt');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download live-by-desk.txt' }).click()]);
+  expect(download.suggestedFilename()).toBe('live-by-desk.txt');
   expect(await readFile((await download.path())!, 'utf8')).toBe('हिंदी ₹ TEXT');
 });
 

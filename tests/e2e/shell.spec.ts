@@ -42,8 +42,8 @@ test('a finished job shows the stamp and downloads exactly the processed bytes',
   await expect(page.locator('[data-result-heading]')).toBeFocused();
   await expect(page.locator('[data-metrics]')).toContainText(new Intl.NumberFormat('en-IN').format(input.buffer.length));
 
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: /Download echo-report\.pdf/ }).click()]);
-  expect(download.suggestedFilename()).toBe('echo-report.pdf');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: /Download report-echoed-by-desk\.pdf/ }).click()]);
+  expect(download.suggestedFilename()).toBe('report-echoed-by-desk.pdf');
   const got = await readFile((await download.path())!);
   expect(Buffer.compare(got, input.buffer)).toBe(0);
 
@@ -248,7 +248,7 @@ test('the whole flow works with the keyboard alone', async ({ page }) => {
   await expect(page.locator('[data-result-heading]')).toBeFocused();
   await expect(status(page)).toHaveText('Done.');
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: /Download echo-keys\.pdf/ })).toBeFocused();
+  await expect(page.getByRole('link', { name: /Download keys-echoed-by-desk\.pdf/ })).toBeFocused();
 });
 
 test('a second tap while starting does not start a second job', async ({ page }) => {
@@ -274,7 +274,7 @@ test('download links still work after going away and coming back', async ({ page
   await page.goto('/privacy');
   await page.goBack();
   if (await page.locator('[data-stage="result"]').isVisible()) {
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: /Download echo-back\.pdf/ }).click()]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: /Download back-echoed-by-desk\.pdf/ }).click()]);
     expect(Buffer.compare(await readFile((await download.path())!), input.buffer)).toBe(0);
   } else {
     // Not restored from the back/forward cache: a fresh page with the input stage is also fine.
@@ -311,9 +311,9 @@ test('files can be reordered with Up and Down, focus follows the file, and the j
   await run(page);
   await expect(page.locator('.stamp')).toBeVisible();
   const links = await page.locator('[data-downloads] a').allTextContents();
-  expect(links.map((t) => t.replace(/^Download /, ''))).toEqual(['echo-three.pdf', 'echo-two.pdf', 'echo-one.pdf']);
+  expect(links.map((t) => t.replace(/^Download /, ''))).toEqual(['three-echoed-by-desk.pdf', 'two-echoed-by-desk.pdf', 'one-echoed-by-desk.pdf']);
   // Each download is still the right file's bytes, not just the right name.
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: /echo-three\.pdf/ }).click()]);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: /three-echoed-by-desk\.pdf/ }).click()]);
   expect((await readFile((await download.path())!)).toString('latin1')).toContain('(Third)');
   await expectClean(page, w);
 });
@@ -403,7 +403,7 @@ test('several files back: each shows its saving, and Download all gives a ZIP of
   await open(page);
   await mode(page, 'shrink');
   await page.getByLabel('Bytes to keep').fill('8');
-  // Two files with the same name: the ZIP must keep both.
+  // Two files with the same name: the list and the ZIP must keep both, with the same names.
   const a = pdf('same.pdf', 'first');
   const b = pdf('same.pdf', 'second ₹ हिन्दी');
   await choose(page, [a, b]);
@@ -411,14 +411,15 @@ test('several files back: each shows its saving, and Download all gives a ZIP of
 
   const rows = page.locator('[data-downloads] li');
   await expect(rows).toHaveCount(2);
+  await expect(rows.locator('a')).toHaveText(['Download same-echoed-by-desk.pdf', 'Download same-echoed-by-desk (2).pdf']);
   await expect(rows.nth(0).locator('.file-size')).toHaveText(/^8 bytes, was \d+ bytes, 9\d% smaller$/);
 
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download all as ZIP' }).click()]);
-  expect(download.suggestedFilename()).toBe('test-echo-files.zip');
+  expect(download.suggestedFilename()).toBe('echoed-by-desk.zip');
   const entries = unzipSync(new Uint8Array(await readFile((await download.path())!)));
-  expect(Object.keys(entries).sort()).toEqual(['same (2).pdf', 'same.pdf']);
-  expect(Buffer.from(entries['same.pdf']!).equals(a.buffer.subarray(0, 8))).toBe(true);
-  expect(Buffer.from(entries['same (2).pdf']!).equals(b.buffer.subarray(0, 8))).toBe(true);
+  expect(Object.keys(entries).sort()).toEqual(['same-echoed-by-desk (2).pdf', 'same-echoed-by-desk.pdf']);
+  expect(Buffer.from(entries['same-echoed-by-desk.pdf']!).equals(a.buffer.subarray(0, 8))).toBe(true);
+  expect(Buffer.from(entries['same-echoed-by-desk (2).pdf']!).equals(b.buffer.subarray(0, 8))).toBe(true);
   await expectClean(page, w);
 });
 

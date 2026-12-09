@@ -69,7 +69,6 @@ export const copy = {
   copied: 'Copied.',
   copyFailed: 'Your browser did not allow copying. Select the text and copy it yourself.',
   downloadAll: 'Download all as ZIP',
-  zipName: (slug: string) => `${slug}-files.zip`,
   /** Next to one download, for tools that give one file back per file in. */
   fileSaving: (before: number, after: number, saving: string) =>
     saving ? `was ${formatBytes(before)}, ${saving}` : after === before ? 'unchanged, it could not be made smaller' : `was ${formatBytes(before)}`,
