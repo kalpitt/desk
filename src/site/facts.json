@@ -1,0 +1,23 @@
+{
+  "case-converter": {
+    "tests": 9
+  },
+  "compress-image": {
+    "tests": 27
+  },
+  "merge-pdf": {
+    "tests": 18
+  },
+  "remove-duplicate-lines": {
+    "tests": 7
+  },
+  "remove-line-breaks": {
+    "tests": 8
+  },
+  "sort-lines": {
+    "tests": 8
+  },
+  "word-counter": {
+    "tests": 13
+  }
+}

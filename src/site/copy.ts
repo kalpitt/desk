@@ -61,6 +61,11 @@ export const copy = {
     { hero: 'Built by AI', line: 'agents, then checked by tests before every release.' },
     { hero: 'Kalpit', line: 'made Desk in Bengaluru to show AI-built tools can be trusted.' },
   ] as readonly { hero: string; line: string }[],
+  /** The tool's own test count, from src/site/facts.json (counted by scripts/facts.ts, checked in CI). */
+  testFact: (tests: number, tool: string) => ({
+    hero: `${formatNumber(tests)} tests`,
+    line: `check ${tool} in Chrome, Firefox and Safari before every release.`,
+  }),
   cancel: 'Cancel',
   cancelled: 'Stopped. Nothing was saved.',
   done: 'Done.',
