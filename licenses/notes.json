@@ -13,5 +13,6 @@
   "@jsquash/webp": "WebP encoder, compiled to WebAssembly (Compress image)",
   "@jsquash/oxipng": "Lossless PNG optimiser, compiled to WebAssembly (Compress image)",
   "pica": "High-quality image resizing (Compress image)",
-  "wasm-feature-detect": "Checks whether the browser has faster WebAssembly features (Compress image)"
+  "wasm-feature-detect": "Checks whether the browser has faster WebAssembly features (Compress image)",
+  "diff": "Finds the differences between two texts (Text compare)"
 }

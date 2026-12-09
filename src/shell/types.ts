@@ -131,7 +131,13 @@ export interface OutputFile {
 }
 
 /** Notices ToolShell knows how to word. Tools pick a code, never write their own text. */
-export type NoticeCode = 'not-smaller' | 'target-missed';
+export type NoticeCode = 'not-smaller' | 'target-missed' | 'identical';
+
+/** One piece of a comparison of two texts: unchanged, only in the second text, or only in the first. */
+export interface DiffPart {
+  kind: 'same' | 'added' | 'removed';
+  text: string;
+}
 
 export interface ToolResult {
   files?: OutputFile[];
@@ -140,6 +146,8 @@ export interface ToolResult {
   /** Extension for downloading `text`, without the dot. Default "txt". ToolShell names the file (src/shell/names.ts). */
   textExt?: string;
   metrics?: { label: string; value: number }[];
+  /** A comparison of two texts. ToolShell shows removed and added text marked, inline or side by side. */
+  diff?: { parts: DiffPart[]; layout: 'inline' | 'side-by-side' };
   sizes?: { before: number; after: number };
   notice?: NoticeCode;
 }

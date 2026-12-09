@@ -23,6 +23,9 @@
   "sort-lines": {
     "tests": 8
   },
+  "text-compare": {
+    "tests": 8
+  },
   "word-counter": {
     "tests": 13
   }
