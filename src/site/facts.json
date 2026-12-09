@@ -1,4 +1,7 @@
 {
+  "base64": {
+    "tests": 8
+  },
   "case-converter": {
     "tests": 9
   },
