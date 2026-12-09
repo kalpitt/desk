@@ -32,6 +32,9 @@
   "text-compare": {
     "tests": 8
   },
+  "url-encode": {
+    "tests": 6
+  },
   "word-counter": {
     "tests": 13
   }
