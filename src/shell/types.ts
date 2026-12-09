@@ -30,6 +30,11 @@ export interface TextInput {
    * Every run is still a fresh worker with the time limit, and a newer run cancels an older one.
    */
   live?: boolean;
+  /**
+   * Also accept one file of any type instead of text (Base64, Hash generator). The job then gets
+   * { kind: 'files' } with that one file. Only for live tools: choosing a file runs the tool at once.
+   */
+  file?: { maxFileBytes: number };
 }
 
 /** Show an option only while a select option has a given value, for example a size box only in "By size" mode. */

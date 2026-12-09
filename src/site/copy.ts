@@ -36,7 +36,10 @@ export const copy = {
     input.multiple
       ? `Limits on this tool: ${(input.minFiles ?? 1) > 1 ? `${formatNumber(input.minFiles ?? 1)} to ${formatNumber(input.maxFiles)} files` : `${formatNumber(input.maxFiles)} files at most`}, each up to ${formatBytes(input.maxFileBytes)} and ${formatBytes(input.maxTotalBytes)} together.`
       : `Limit on this tool: ${formatBytes(input.maxFileBytes)} per file.`,
-  textLimits: (input: TextInput) => `Limit on this tool: ${formatNumber(input.maxChars)} characters.`,
+  textLimits: (input: TextInput) =>
+    `Limit on this tool: ${formatNumber(input.maxChars)} characters${input.file ? `, or one file up to ${formatBytes(input.file.maxFileBytes)}` : ''}.`,
+  chooseTextFile: 'Or choose a file',
+  textFileChosen: (name: string, size: number) => `Using the file ${name} (${formatBytes(size)}) instead of the text box.`,
   remove: (name: string) => `Remove ${name}`,
   removeLabel: 'Remove',
   moveUpLabel: 'Up',
@@ -111,9 +114,9 @@ export const copy = {
           ? `${file} is not a ${listKinds(ctx.input.accepts)} file, whatever its name says.`
           : `${file} is not a file this tool can open.`;
       case 'too-big':
-        return ctx.input?.kind === 'files'
-          ? `${file} is too big. The limit here is ${formatBytes(ctx.input.maxFileBytes)} per file.`
-          : `${file} is too big for this tool.`;
+        if (ctx.input?.kind === 'files') return `${file} is too big. The limit here is ${formatBytes(ctx.input.maxFileBytes)} per file.`;
+        if (ctx.input?.file) return `${file} is too big. The limit here is ${formatBytes(ctx.input.file.maxFileBytes)}.`;
+        return `${file} is too big for this tool.`;
       case 'too-big-total':
         return ctx.input?.kind === 'files'
           ? `These files add up to more than ${formatBytes(ctx.input.maxTotalBytes)}, the limit here. Remove some and try again.`

@@ -923,3 +923,12 @@ textarea {
   color: inherit;
   text-decoration: underline;
 }
+
+/* "Or choose a file" under a text box, for text tools that also take a file. */
+.text-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}

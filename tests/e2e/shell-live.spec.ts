@@ -156,3 +156,38 @@ test('a comparison shows removed and added text marked, as text never HTML, inli
   await expect(diff.locator('del, ins')).toHaveCount(0);
   await expectClean(page, w);
 });
+
+test('a text tool that also takes a file runs on the file at once, and typing goes back to the text', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  const fileInput = page.locator('[data-text-file]');
+  await box(page).fill('typed');
+  await expect(output(page)).toHaveValue('TYPED');
+  await fileInput.setInputFiles({ name: 'नोट.bin', mimeType: 'application/octet-stream', buffer: Buffer.from([0, 1, 2, 255, 0xe2, 0x82, 0xb9]) });
+  await expect(output(page)).toHaveValue('file नोट.bin, 7 bytes, upper');
+  await expect(page.locator('[data-text-file-name]')).toHaveText('Using the file नोट.bin (7 bytes) instead of the text box.');
+  // Options re-run on the file.
+  await page.getByLabel('Change to').selectOption('lower');
+  await expect(output(page)).toHaveValue('file नोट.bin, 7 bytes, lower');
+  // Typing drops the file.
+  await box(page).fill('again');
+  await expect(output(page)).toHaveValue('again');
+  await expect(page.locator('[data-text-file-name]')).toHaveText('');
+  // Remove also drops it.
+  await fileInput.setInputFiles({ name: 'a.bin', mimeType: 'application/octet-stream', buffer: Buffer.from([1]) });
+  await expect(output(page)).toHaveValue('file a.bin, 1 bytes, lower');
+  await page.getByRole('button', { name: 'Remove' }).click();
+  await expect(output(page)).toHaveValue('again');
+  await expectClean(page, w);
+});
+
+test('a file over the limit, an empty file and a damaged file get worded errors naming the file', async ({ page }) => {
+  await open(page);
+  const fileInput = page.locator('[data-text-file]');
+  await fileInput.setInputFiles({ name: 'big.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(101, 1) });
+  await expect(error(page)).toHaveText('big.bin is too big. The limit here is 100 bytes.');
+  await fileInput.setInputFiles({ name: 'empty.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(0) });
+  await expect(error(page)).toHaveText('empty.bin is empty (0 bytes). Choose another file.');
+  await fileInput.setInputFiles({ name: 'damaged.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(5, 1) });
+  await expect(error(page)).toHaveText('damaged.bin looks damaged, so it could not be read. Try another copy of it.');
+});
