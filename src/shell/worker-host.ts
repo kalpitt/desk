@@ -4,8 +4,11 @@ import { toErrorCode } from './errors.ts';
 import type { InputFile, JobInput, OptionValues, PreviewResult, ToMain, ToolResult, ToWorker } from './types.ts';
 
 export interface WorkerContext {
-  /** Report progress from 0 to 1. Calls are throttled. */
-  progress(value: number): void;
+  /**
+   * Report progress from 0 to 1. Calls are throttled.
+   * Pass `{ file }` (the index of the input file being worked on) so ToolShell can show "File 2 of 4".
+   */
+  progress(value: number, info?: { file?: number }): void;
 }
 
 export type WorkerHandler = (input: JobInput, options: OptionValues, ctx: WorkerContext) => Promise<ToolResult>;
@@ -25,12 +28,16 @@ function resultTransferables(result: ToolResult): ArrayBuffer[] {
 export function defineWorker(handler: WorkerHandler, preview?: PreviewHandler): void {
   const scope = globalThis as unknown as WorkerScope;
   let lastProgress = 0;
+  let lastFile: number | undefined;
   const ctx: WorkerContext = {
-    progress(value) {
+    progress(value, info) {
       const now = Date.now();
-      if (now - lastProgress < 100 && value < 1) return;
+      const file = info?.file;
+      // A new file always gets through, so "File N of M" never skips a file.
+      if (now - lastProgress < 100 && value < 1 && file === lastFile) return;
       lastProgress = now;
-      scope.postMessage({ type: 'progress', value });
+      lastFile = file;
+      scope.postMessage(file === undefined ? { type: 'progress', value } : { type: 'progress', value, file });
     },
   };
 

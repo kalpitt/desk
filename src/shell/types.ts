@@ -173,7 +173,7 @@ export interface PreviewResult {
 
 /** Messages between ToolShell (main thread) and a tool worker. */
 export type ToMain =
-  | { type: 'progress'; value: number }
+  | { type: 'progress'; value: number; file?: number }
   | { type: 'done'; result: ToolResult }
   | { type: 'error'; code: ErrorCode; fileIndex?: number }
   | { type: 'preview-done'; result: PreviewResult }
