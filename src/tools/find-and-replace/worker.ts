@@ -11,5 +11,5 @@ defineWorker(async (input, options) => {
     caseSensitive: options.caseSensitive === true,
     wholeWords: options.wholeWords === true,
   });
-  return { text: r.text, textName: 'replaced.txt', metrics: [{ label: 'Replacements', value: r.count }] };
+  return { text: r.text, metrics: [{ label: 'Replacements', value: r.count }] };
 });
