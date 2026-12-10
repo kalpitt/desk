@@ -104,6 +104,9 @@
   "watermark-image": {
     "tests": 7
   },
+  "watermark-pdf": {
+    "tests": 6
+  },
   "webp-to-jpg": {
     "tests": 11
   },
