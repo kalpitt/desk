@@ -19,10 +19,12 @@ export interface PreviewOptions {
 const IMAGE_TYPES: ReadonlySet<PreviewImageType> = new Set(['image/png', 'image/jpeg', 'image/webp']);
 /** A preview is a thumbnail: anything bigger than this is not one, so it is dropped. */
 const MAX_IMAGE_BYTES = 2_000_000;
+/** A large preview (the picture an area is picked on) may be bigger, but not without limit. */
+const MAX_BIG_IMAGE_BYTES = 8_000_000;
 const MAX_PAGES = 1_000_000;
 
 /** Keep only what ToolShell can safely show. The worker's answer is checked like any other input. */
-export function cleanPreview(r: unknown): { image?: { bytes: ArrayBuffer; type: PreviewImageType }; pages?: number } {
+export function cleanPreview(r: unknown, maxImageBytes = MAX_IMAGE_BYTES): { image?: { bytes: ArrayBuffer; type: PreviewImageType }; pages?: number } {
   const out: { image?: { bytes: ArrayBuffer; type: PreviewImageType }; pages?: number } = {};
   if (typeof r !== 'object' || r === null) return out;
   const { image, pages } = r as PreviewResult;
@@ -31,7 +33,7 @@ export function cleanPreview(r: unknown): { image?: { bytes: ArrayBuffer; type: 
     image &&
     image.bytes instanceof ArrayBuffer &&
     image.bytes.byteLength > 0 &&
-    image.bytes.byteLength <= MAX_IMAGE_BYTES &&
+    image.bytes.byteLength <= maxImageBytes &&
     IMAGE_TYPES.has(image.type)
   ) {
     out.image = { bytes: image.bytes, type: image.type };
@@ -182,5 +184,46 @@ export class PreviewQueue {
     if (preview.url === undefined && preview.pages === undefined) return;
     this.done.set(file, preview);
     this.onChange(file);
+  }
+}
+
+/**
+ * One large preview of a file (for an area picker: Crop PDF draws its box on page 1), from a worker of its own that
+ * stops as soon as it answers. Resolves to null when there is no preview, it fails or it takes too long.
+ */
+export async function bigPreview(workerUrl: string, input: FileInput, file: File, size: number, timeoutMs = 30_000): Promise<Blob | null> {
+  if (file.size === 0 || file.size > input.maxFileBytes) return null;
+  const head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer());
+  const kind = sniff(head);
+  if (kind === 'unknown' || !input.accepts.includes(kind)) return null;
+  const bytes = await file.arrayBuffer();
+  let worker: Worker;
+  try {
+    worker = new Worker(workerScriptUrl(workerUrl), { type: 'module', name: 'desk-preview' });
+  } catch {
+    return null;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const got = await new Promise<ToMain | null>((resolve) => {
+      timer = setTimeout(() => resolve(null), timeoutMs);
+      worker.onmessage = (e: MessageEvent<ToMain>) => {
+        const type = (e.data as { type?: unknown } | null)?.type;
+        if (type === 'preview-done' || type === 'preview-error') resolve(e.data);
+      };
+      worker.onerror = (e) => {
+        e.preventDefault();
+        resolve(null);
+      };
+      worker.onmessageerror = () => resolve(null);
+      const msg: ToWorker = { type: 'preview', file: { name: file.name, type: file.type, bytes }, size };
+      worker.postMessage(msg, [bytes]);
+    });
+    if (got?.type !== 'preview-done') return null;
+    const clean = cleanPreview(got.result, MAX_BIG_IMAGE_BYTES);
+    return clean.image ? new Blob([clean.image.bytes], { type: clean.image.type }) : null;
+  } finally {
+    clearTimeout(timer);
+    worker.terminate();
   }
 }

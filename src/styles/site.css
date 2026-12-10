@@ -1012,6 +1012,11 @@ textarea {
   overflow: hidden;
 }
 
+/* display: inline-block above would otherwise show the stage before a picture is ready. */
+.region-stage[hidden] {
+  display: none;
+}
+
 .region-box:focus-visible {
   outline: 3px solid var(--focus);
 }

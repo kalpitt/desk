@@ -3,7 +3,7 @@
 import { copy, type ErrorContext } from '../site/copy.ts';
 import { ToolError } from './errors.ts';
 import { formatBytes, formatNumber, formatSaving } from './format.ts';
-import { PreviewQueue } from './previews.ts';
+import { bigPreview, PreviewQueue } from './previews.ts';
 import { runJob } from './runner.ts';
 import { droppedEntries, walkEntries } from './folders.ts';
 import { mountRegion } from './region.ts';
@@ -12,6 +12,9 @@ import { mountWait } from './wait.ts';
 import type { ErrorCode, JobInput, OptionValues, ToolDefinition, ToolResult } from './types.ts';
 import { validateFiles, validateText } from './validate.ts';
 import { entryName, uniqueNames, zipFiles } from './zip.ts';
+
+/** Longest side of the page preview an area is picked on (OptionSpec 'region' with source 'preview'). */
+const REGION_PREVIEW_PX = 1600;
 
 type Stage = 'input' | 'busy' | 'result';
 
@@ -71,8 +74,11 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   const textFileInput = opt<HTMLInputElement>(root, '[data-text-file]');
   const textFileName = opt<HTMLElement>(root, '[data-text-file-name]');
   const textFileClear = opt<HTMLButtonElement>(root, '[data-text-file-clear]');
-  // Area pickers (OptionSpec 'region') show the first chosen file.
-  const regions = [...root.querySelectorAll<HTMLElement>('[data-region]')].map((f) => mountRegion(f, copy.regionSize));
+  // Area pickers (OptionSpec 'region') show the first chosen file, or a large preview of its first page.
+  const regions = [...root.querySelectorAll<HTMLElement>('[data-region]')].map((f) => {
+    const page = f.dataset.regionSource === 'preview';
+    return { page, picker: mountRegion(f, page ? copy.regionPageSize : copy.regionSize) };
+  });
   let regionFile: File | null = null;
   /** A file chosen instead of text, for text tools that also take a file (TextInput.file). */
   let textFile: File | null = null;
@@ -166,7 +172,21 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     const first = files[0] ?? null;
     if (first !== regionFile) {
       regionFile = first;
-      for (const r of regions) r.setFile(first);
+      for (const r of regions) {
+        if (!r.page) {
+          r.picker.setFile(first);
+          continue;
+        }
+        r.picker.setFile(null);
+        if (!first || !fileInputDef) continue;
+        r.picker.wait(copy.regionDrawing);
+        void bigPreview(workerUrl, fileInputDef, first, REGION_PREVIEW_PX).then((blob) => {
+          // Another file may have been chosen while this one was drawn.
+          if (regionFile !== first) return;
+          if (blob) r.picker.setFile(blob);
+          else r.picker.wait(copy.regionNoPreview);
+        });
+      }
     }
     if (!fileList) return;
     rows.clear();
@@ -288,7 +308,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       }
       if (o.type === 'checkbox') values[o.id] = (el as HTMLInputElement).checked;
       else if (o.type === 'text') values[o.id] = el.value.slice(0, o.maxChars);
-      else if (o.type === 'region') values[o.id] = /^\d+,\d+,\d+,\d+$/.test(el.value) ? el.value : '';
+      else if (o.type === 'region') values[o.id] = /^\d+(,\d+){5}$/.test(el.value) ? el.value : '';
       else if (o.type === 'color') values[o.id] = /^#[0-9a-f]{6}$/i.test(el.value) ? el.value.toLowerCase() : o.default;
       else if (o.type === 'number') {
         const n = Number(el.value);

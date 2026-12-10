@@ -13,8 +13,11 @@ export interface WorkerContext {
 
 export type WorkerHandler = (input: JobInput, options: OptionValues, ctx: WorkerContext) => Promise<ToolResult>;
 
-/** Makes a preview of one file. Throw for a file it cannot preview; ToolShell then shows none. */
-export type PreviewHandler = (file: InputFile) => Promise<PreviewResult>;
+/**
+ * Makes a preview of one file. Throw for a file it cannot preview; ToolShell then shows none.
+ * `size` asks for a large preview (longest side in pixels) for an area picker; without it, a thumbnail.
+ */
+export type PreviewHandler = (file: InputFile, size?: number) => Promise<PreviewResult>;
 
 interface WorkerScope {
   postMessage(message: ToMain, transfer?: Transferable[]): void;
@@ -46,7 +49,8 @@ export function defineWorker(handler: WorkerHandler, preview?: PreviewHandler): 
     if (msg?.type === 'preview') {
       try {
         if (!preview) throw new Error('no preview');
-        const result = await preview(msg.file);
+        const size = typeof msg.size === 'number' && Number.isFinite(msg.size) ? msg.size : undefined;
+        const result = await preview(msg.file, size);
         scope.postMessage({ type: 'preview-done', result }, result.image ? [result.image.bytes] : []);
       } catch {
         // A preview is optional. Nothing about the failure is sent: it could contain file content.

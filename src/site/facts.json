@@ -23,6 +23,9 @@
   "crop-image": {
     "tests": 14
   },
+  "crop-pdf": {
+    "tests": 13
+  },
   "csv-json": {
     "tests": 14
   },

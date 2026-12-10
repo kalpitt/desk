@@ -43,19 +43,22 @@ describe('the area picker', () => {
 
   it('turns the box into the worker\'s value and back, and treats the whole picture as nothing to cut', () => {
     expect(regionValue({ x: 0, y: 0, w: 400, h: 300 }, 400, 300)).toBe('');
-    expect(regionValue({ x: 5, y: 6, w: 7, h: 8 }, 400, 300)).toBe('5,6,7,8');
-    expect(parseRegion('5,6,7,8', 400, 300)).toEqual({ x: 5, y: 6, w: 7, h: 8 });
-    expect(parseRegion('390,290,50,50', 400, 300)).toEqual({ x: 390, y: 290, w: 10, h: 10 });
+    expect(regionValue({ x: 5, y: 6, w: 7, h: 8 }, 400, 300)).toBe('5,6,7,8,400,300');
+    expect(parseRegion('5,6,7,8,400,300', 400, 300)).toEqual({ x: 5, y: 6, w: 7, h: 8 });
+    expect(parseRegion('390,290,50,50,400,300', 400, 300)).toEqual({ x: 390, y: 290, w: 10, h: 10 });
+    // A box drawn on a picture of another size is scaled to this one.
+    expect(parseRegion('10,20,100,50,200,150', 400, 300)).toEqual({ x: 20, y: 40, w: 200, h: 100 });
     expect(parseRegion('', 400, 300)).toBeNull();
-    expect(parseRegion('a,b,c,d', 400, 300)).toBeNull();
-    expect(parseRegion('500,0,10,10', 400, 300)).toBeNull();
+    expect(parseRegion('5,6,7,8', 400, 300)).toBeNull();
+    expect(parseRegion('a,b,c,d,e,f', 400, 300)).toBeNull();
+    expect(parseRegion('500,0,10,10,400,300', 400, 300)).toBeNull();
   });
 });
 
 describe('cropImage', () => {
   it('copies the area of a PNG exactly', async () => {
     const src = photo(120, 80);
-    const r = await cropImage({ bytes: storedPng(src) }, 0, '10,20,50,30', deps);
+    const r = await cropImage({ bytes: storedPng(src) }, 0, '10,20,50,30,120,80', deps);
     expect([r.width, r.height, r.unchanged]).toEqual([50, 30, false]);
     expect(r.file.type).toBe('image/png');
     const out = await decodePng(r.file.bytes);
@@ -65,7 +68,7 @@ describe('cropImage', () => {
   it('keeps a JPG a JPG, close to the original pixels', async () => {
     const src = photo(200, 150);
     const jpg = await codecs.encodeJpeg(src, 95);
-    const r = await cropImage({ bytes: buf(jpg) }, 0, '40,30,100,80', deps);
+    const r = await cropImage({ bytes: buf(jpg) }, 0, '40,30,100,80,200,150', deps);
     expect(r.file.ext).toBe('jpg');
     const out = await decodeJpeg(r.file.bytes);
     expect([out.width, out.height]).toEqual([100, 80]);
@@ -76,7 +79,7 @@ describe('cropImage', () => {
 
   it('gives the original back when the area is the whole picture or empty', async () => {
     const png = storedPng(photo(40, 30));
-    for (const area of ['', '0,0,40,30', 'nonsense']) {
+    for (const area of ['', '0,0,40,30,40,30', '0,0,40,30', 'nonsense']) {
       const r = await cropImage({ bytes: png }, 0, area, deps);
       expect(r.unchanged).toBe(true);
       expect(r.file.bytes).toBe(png);

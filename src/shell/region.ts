@@ -75,25 +75,44 @@ export function resizeRect(r: Rect, handle: Handle, dx: number, dy: number, rati
   return clampRect({ x: left ? fx - w : fx, y: top ? fy - h : fy, w, h }, width, height);
 }
 
-/** "x,y,w,h" for the worker, or "" for the whole picture (nothing to cut). */
+/**
+ * "x,y,w,h,W,H" for the worker, or "" for the whole picture (nothing to cut). W and H are the size of the picture the
+ * box was drawn on, so a worker can scale the box to a picture of another size (a PDF page drawn as a preview).
+ */
 export function regionValue(r: Rect, width: number, height: number): string {
   if (r.x === 0 && r.y === 0 && r.w === width && r.h === height) return '';
-  return `${r.x},${r.y},${r.w},${r.h}`;
+  return `${r.x},${r.y},${r.w},${r.h},${width},${height}`;
 }
 
-/** Reads "x,y,w,h" back, clamped to the picture; null for "" or anything malformed (meaning the whole picture). */
-export function parseRegion(value: unknown, width: number, height: number): Rect | null {
+/** The box as fractions of the picture it was drawn on (0 to 1, from the top left); null for "" or anything malformed. */
+export function regionFractions(value: unknown): Rect | null {
   if (typeof value !== 'string') return null;
   const parts = value.split(',').map(Number);
-  if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) return null;
-  const [x, y, w, h] = parts as [number, number, number, number];
-  if (x >= width || y >= height || w <= 0 || h <= 0) return null;
-  return clampRect({ x, y, w: Math.min(w, width - Math.max(0, x)), h: Math.min(h, height - Math.max(0, y)) }, width, height);
+  if (parts.length !== 6 || parts.some((n) => !Number.isFinite(n) || n < 0)) return null;
+  const [x, y, w, h, W, H] = parts as [number, number, number, number, number, number];
+  if (W <= 0 || H <= 0 || w <= 0 || h <= 0 || x >= W || y >= H) return null;
+  const fw = Math.min(w, W - x) / W;
+  const fh = Math.min(h, H - y) / H;
+  return { x: x / W, y: y / H, w: fw, h: fh };
 }
 
-/** One area picker on the page. ToolShell calls setFile whenever the chosen picture changes. */
+/** Reads "x,y,w,h,W,H" back, scaled to a picture of width by height and clamped to it; null means the whole picture. */
+export function parseRegion(value: unknown, width: number, height: number): Rect | null {
+  const f = regionFractions(value);
+  if (!f) return null;
+  const x = Math.round(f.x * width);
+  const y = Math.round(f.y * height);
+  if (x >= width || y >= height) return null;
+  return clampRect({ x, y, w: Math.round((f.x + f.w) * width) - x, h: Math.round((f.y + f.h) * height) - y }, width, height);
+}
+
+/**
+ * One area picker on the page. ToolShell calls setFile whenever the chosen picture changes: the file itself, or for
+ * `source: 'preview'` a picture of its first page. wait() shows a line while that picture is being made.
+ */
 export interface RegionPicker {
-  setFile(file: File | null): void;
+  setFile(file: Blob | null): void;
+  wait(text: string): void;
 }
 
 export function mountRegion(field: HTMLElement, sizeText: (w: number, h: number) => string): RegionPicker {
@@ -185,7 +204,10 @@ export function mountRegion(field: HTMLElement, sizeText: (w: number, h: number)
   let drag: { handle: Handle | null; startX: number; startY: number; start: Rect; scale: number } | null = null;
   box.addEventListener('pointerdown', (e) => {
     if (width === 0) return;
+    // preventDefault stops text selection while dragging, but also the focus a click gives: give it back here,
+    // so the arrow keys work after a click.
     e.preventDefault();
+    box.focus();
     const handle = (e.target as HTMLElement).dataset.handle as Handle | undefined;
     drag = { handle: handle ?? null, startX: e.clientX, startY: e.clientY, start: rect, scale: width / img.getBoundingClientRect().width };
     box.setPointerCapture(e.pointerId);
@@ -229,6 +251,9 @@ export function mountRegion(field: HTMLElement, sizeText: (w: number, h: number)
       }
       url = URL.createObjectURL(file);
       img.src = url;
+    },
+    wait(text) {
+      if (width === 0) empty.textContent = text;
     },
   };
 }
