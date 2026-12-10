@@ -50,6 +50,9 @@
   "png-to-jpg": {
     "tests": 6
   },
+  "protect-pdf": {
+    "tests": 7
+  },
   "qr-code-generator": {
     "tests": 8
   },

@@ -76,6 +76,8 @@ export type OptionSpec = (
        * two texts (Text compare: the original and the changed text).
        */
       multiline?: boolean;
+      /** A password: the box hides what is typed and the browser never offers to save or fill it. Never kept anywhere. */
+      secret?: boolean;
     }
   | {
       /** A colour picker. The value is always 6-digit hex such as #ffffff: anything else falls back to the default. */
@@ -190,6 +192,7 @@ export type ErrorCode =
   | 'bad-pages'
   | 'over-capacity'
   | 'zip-bomb'
+  | 'passwords-differ'
   | 'timeout'
   | 'cancelled'
   | 'out-of-memory'
