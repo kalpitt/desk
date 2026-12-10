@@ -15,7 +15,7 @@
     "tests": 9
   },
   "compress-image": {
-    "tests": 29
+    "tests": 31
   },
   "compress-pdf": {
     "tests": 12
@@ -60,7 +60,7 @@
     "tests": 5
   },
   "merge-pdf": {
-    "tests": 18
+    "tests": 19
   },
   "organize-pdf": {
     "tests": 11
@@ -111,7 +111,7 @@
     "tests": 9
   },
   "sort-lines": {
-    "tests": 8
+    "tests": 9
   },
   "split-pdf": {
     "tests": 13

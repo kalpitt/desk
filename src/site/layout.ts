@@ -19,8 +19,6 @@ export interface DocumentSpec {
   /** 404 and test pages are kept out of search results. */
   noindex?: boolean;
   assets: Assets;
-  /** Cloudflare Web Analytics site token. Absent: no counter at all. */
-  beaconToken?: string | undefined;
   /** Commit the page was built from, so the live smoke test can confirm the new version is served. */
   buildId?: string | undefined;
 }
@@ -32,9 +30,6 @@ export function canonical(path: string): string {
 export function renderDocument(d: DocumentSpec): string {
   const url = canonical(d.path);
   const ogTitle = d.title.replace(/ \| Desk$/, '');
-  const beacon = d.beaconToken
-    ? html`<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon="${JSON.stringify({ token: d.beaconToken })}"></script>`
-    : '';
   const doc = html`<!doctype html>
 <html lang="en">
 <head>
@@ -55,8 +50,7 @@ ${d.assets.fonts.map((f) => html`<link rel="preload" href="${f}" as="font" type=
 `)}<link rel="stylesheet" href="${d.assets.css}">
 ${(d.jsonLd ?? []).map((j) => html`<script type="application/ld+json">${jsonForScript(j)}</script>
 `)}${(d.scripts ?? []).map((s) => html`<script type="module" src="${s}"></script>
-`)}${beacon}
-</head>
+`)}</head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">

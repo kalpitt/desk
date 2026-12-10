@@ -404,7 +404,8 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       else if (o.type === 'marks') values[o.id] = el.value.length <= 2_000_000 ? el.value : '';
       else if (o.type === 'color') values[o.id] = /^#[0-9a-f]{6}$/i.test(el.value) ? el.value.toLowerCase() : o.default;
       else if (o.type === 'number') {
-        const n = Number(el.value);
+        // An empty box means the default, not 0 (Number('') is 0, which would then become the smallest value).
+        const n = el.value.trim() === '' ? Number.NaN : Number(el.value);
         values[o.id] = Number.isFinite(n) ? Math.min(o.max, Math.max(o.min, n)) : o.default;
       } else values[o.id] = o.choices.some((c) => c.value === el.value) ? el.value : o.default;
     }
@@ -417,7 +418,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   };
 
   /** "Download all as ZIP": the ZIP is only made when pressed, so a big batch does not take twice the memory up front. */
-  const zipButton = (out: readonly { name: string; bytes: ArrayBuffer }[]): HTMLButtonElement => {
+  const zipButton = (out: readonly { name: string; bytes: ArrayBuffer; blob?: Blob | undefined }[]): HTMLButtonElement => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'button';
@@ -539,7 +540,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         }
         downloads.append(li);
       }
-      if (r.files.length > 1 && !r.files.some((f) => f.blob)) {
+      if (r.files.length > 1) {
         downloadAll.replaceChildren(zipButton(named));
         downloadAll.hidden = false;
       }
@@ -617,7 +618,8 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       }
     } catch (err) {
       if (err instanceof ToolError) fail(err.code, err.fileIndex, chosen);
-      else fail('failed');
+      // Reading the files can run out of memory on a phone: say so, rather than a vague failure.
+      else fail(err instanceof RangeError ? 'out-of-memory' : 'failed');
       return;
     }
 

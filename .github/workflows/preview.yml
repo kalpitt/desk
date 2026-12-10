@@ -7,7 +7,7 @@
 # - PRs from forks never get it: GitHub withholds secrets from them, and the deploy job skips them.
 # - PR code never runs next to the token. The build job (PR code, no secrets) hands over only the built
 #   files. The deploy job takes Wrangler and its config from the base branch, which was already reviewed.
-# - Previews are marked noindex, have no analytics counter, and serve the same security headers as production.
+# - Previews are marked noindex and serve the same security headers as production.
 name: Preview
 
 on:
@@ -37,7 +37,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Build (no analytics counter)
+      - name: Build
         run: node scripts/build.ts
         env:
           DESK_BUILD_ID: ${{ github.event.pull_request.head.sha || github.sha }}

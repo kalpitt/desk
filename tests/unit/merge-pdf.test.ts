@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
 import { LIMITS, mergePdfs } from '../../src/tools/merge-pdf/merge.ts';
 import { hostileFiles, makeLockedPdf, makePdf } from '../fixtures/hostile.ts';
+import { pdfWithText } from '../support/pdf-text.ts';
 
 interface Mark {
   title: string;
@@ -207,9 +208,16 @@ describe('mergePdfs', () => {
     expect(files).toEqual([0, 0, 1, 1, undefined]);
   });
 
-  it('merges the shared fixture PDF with ₹ in it and keeps the text', async () => {
+  it('merges the shared fixture PDFs and keeps each page text', async () => {
     const merged = await open(await mergePdfs([{ name: 'a.pdf', bytes: makePdf('First file') }, { name: 'b.pdf', bytes: makePdf('Second file') }], { fileBookmarks: true }));
     expect(await pageTexts(merged)).toEqual(['First file', 'Second file']);
+  });
+
+  it('keeps Hindi and ₹ page text exactly, from every file, in order', async () => {
+    const a = pdfWithText([['वेतन पर्ची ₹1,00,000.50']]);
+    const b = pdfWithText([['दूसरी फ़ाइल ₹950'], ['Page two']]);
+    const merged = await open(await mergePdfs([{ name: 'a.pdf', bytes: a }, { name: 'b.pdf', bytes: b }], { fileBookmarks: false }));
+    expect(await pageTexts(merged)).toEqual(['वेतन पर्ची ₹1,00,000.50', 'दूसरी फ़ाइल ₹950', 'Page two']);
   });
 
   it('names the locked or damaged file instead of failing silently', async () => {

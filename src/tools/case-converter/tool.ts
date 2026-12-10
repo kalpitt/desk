@@ -40,7 +40,7 @@ const tool: ToolDefinition = {
     'UPPER and lower case change every letter that has a case, in any language, including accented letters such as é and ß.',
     'Title Case capitalises the first letter of every word and lowers the rest. With Sentence case, every letter goes lower case, then the first letter of each sentence becomes a capital.',
     'Camel, Pascal, snake, kebab and constant case turn each line into one name for code, with capitals, _ or - between the words. Words are split at spaces, punctuation and changes of case, so "user ID list" and "user-id-list" give the same camel case name.',
-    'Hindi, Chinese, digits, ₹ and emoji have no upper or lower case, so they stay exactly as they are. Line breaks are kept.',
+    'In upper, lower, title and sentence case, Hindi, Chinese, digits, ₹ and emoji stay exactly as they are, since they have no capitals. The code cases keep only letters and digits: ₹, emoji and other symbols are left out of the name. Line breaks are kept.',
   ],
   privacyNote: 'The text is changed by code running in this tab, on your device. Desk does not send or save what you paste.',
   questions: [

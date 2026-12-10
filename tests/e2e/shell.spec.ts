@@ -423,6 +423,16 @@ test('several files back: each shows its saving, and Download all gives a ZIP of
   await expectClean(page, w);
 });
 
+test('an emptied number box means its default, not its smallest value', async ({ page }) => {
+  await open(page);
+  await mode(page, 'shrink');
+  // "Bytes to keep": smallest 1, default 10.
+  await page.getByLabel('Bytes to keep').fill('');
+  await choose(page, [pdf('a.pdf')]);
+  await run(page);
+  await expect(page.locator('[data-downloads] li .file-size')).toHaveText(/^10 bytes, was \d+ bytes/);
+});
+
 test('one file back gets no ZIP button', async ({ page }) => {
   await open(page);
   await choose(page, [pdf()]);

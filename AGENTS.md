@@ -14,7 +14,7 @@ Free everyday browser tools at desk.kalpit.me. Portfolio proof: "100+ tools buil
 4. **No secrets in code or logs.** Kalpit enters all keys. Never print, commit or echo a token, even part of one.
 5. **One tool frame.** The shared ToolShell owns layout, buttons, wording and errors. A tool supplies only its name, options and processing code.
 6. **Heavy work runs safely:** in a background worker, with Cancel, memory caps, zip-bomb and regex time limits, and sanitised SVG/HTML previews.
-7. **Privacy promise: "Your files never leave your device."** Processing only in the browser. No uploads, cookies or trackers (one cookie-free counter: Cloudflare Web Analytics). Every library self-hosted. Strict CSP.
+7. **Privacy promise: "Your files never leave your device."** Processing only in the browser. No uploads, cookies, trackers or analytics scripts (no outside script at all, decided 10 Dec). Every library self-hosted. Strict CSP.
 8. **NEVER turn on GitHub Pages.** It would take over kalpit.me/desk.
 
 ## Fixed decisions (ask Kalpit before going against one)

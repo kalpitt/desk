@@ -33,7 +33,9 @@ defineWorker(async (input, _options, ctx) => {
     ctx.progress(packedDone / packedTotal);
     const kind = sniff(bytes);
     const type = kind in PICTURES ? PICTURES[kind as keyof typeof PICTURES] : 'application/octet-stream';
-    files.push({ ext: '', name: e.name, type, bytes: bytes.buffer as ArrayBuffer });
+    // Each unpacked file goes into a Blob at once, which the browser can keep outside this worker's memory (on disk
+    // when it is big), so the files of a 600 MB ZIP never sit in memory together.
+    files.push({ ext: '', name: e.name, type, bytes: new ArrayBuffer(0), blob: new Blob([bytes as Uint8Array<ArrayBuffer>], { type }) });
     lines.push(`${e.path} (${formatBytes(e.size)})`);
   }
   const result: ToolResult = {

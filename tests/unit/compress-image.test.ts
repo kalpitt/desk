@@ -11,7 +11,9 @@ import { Codecs, type Pixels } from '../../src/tools/compress-image/codecs.ts';
 import { compressImage, LIMITS, type CompressOptions, type Decoder } from '../../src/tools/compress-image/compress.ts';
 import { readHeader } from '../../src/shell/image-header.ts';
 import { MAX_OUTPUT_BYTES, outputBudget } from '../../src/tools/compress-image/pixels.ts';
+import { jpegOrientation } from '../../src/tools/jpg-to-pdf/orientation.ts';
 import { hostileFiles } from '../fixtures/hostile.ts';
+import { jpegWithMetadata, makeExif } from '../support/exif.ts';
 import { photo, storedPng } from '../support/images.ts';
 
 const compile = async (path: string) => WebAssembly.compile(await readFile(path));
@@ -135,6 +137,28 @@ describe('Compress image', () => {
     expect(r.file.bytes).toBe(input);
     expect(r.file).toMatchObject({ ext: 'jpg', from: 0 });
     expect(r.missedTarget).toBe(false);
+  });
+
+  it('a photo that cannot get smaller still loses its location and camera details, and keeps its orientation', async () => {
+    const tiff = makeExif({ orientation: 6, make: 'Testcam', model: 'Z9', serial: 'SN-000123', lat: [12, 58, 17.76, 'N'], lon: [77, 35, 40.56, 'E'] });
+    const input = buf(jpegWithMetadata(await codecs.encodeJpeg(photo(300, 200), 20), tiff));
+    const r = await compressImage({ name: 'gps.jpg', bytes: input }, 0, opts({ quality: 95 }), deps);
+    const out = Buffer.from(new Uint8Array(r.file.bytes));
+    expect(r.file.ext).toBe('jpg');
+    expect(r.file.bytes.byteLength).toBeLessThan(input.byteLength);
+    for (const s of ['Testcam', 'SN-000123', 'GPS']) expect(out.includes(Buffer.from(s, 'latin1')), s).toBe(false);
+    expect(jpegOrientation(r.file.bytes)).toBe(6);
+    // The picture itself is untouched: the same JPEG data, only the metadata blocks are gone.
+    expect(await decodeJpeg(r.file.bytes)).toEqual(await decodeJpeg(input));
+  });
+
+  it('a format the user asked for is kept even when the file comes out bigger', async () => {
+    // A tiny, flat PNG: as a JPG it is bigger, but a form that only takes JPG needs the JPG.
+    const flat = { data: new Uint8ClampedArray(64 * 64 * 4).fill(255), width: 64, height: 64 };
+    const input = await codecs.optimisePng(new Uint8Array(storedPng(flat)));
+    const r = await compressImage({ name: 'flat.png', bytes: buf(input) }, 0, opts({ format: 'jpeg', quality: 95 }), deps);
+    expect(r.file.ext).toBe('jpg');
+    expect(sniff(new Uint8Array(r.file.bytes))).toBe('jpeg');
   });
 
   describe('Size in KB', () => {
