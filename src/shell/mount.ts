@@ -259,6 +259,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       }
       if (o.type === 'checkbox') values[o.id] = (el as HTMLInputElement).checked;
       else if (o.type === 'text') values[o.id] = el.value.slice(0, o.maxChars);
+      else if (o.type === 'color') values[o.id] = /^#[0-9a-f]{6}$/i.test(el.value) ? el.value.toLowerCase() : o.default;
       else if (o.type === 'number') {
         const n = Number(el.value);
         values[o.id] = Number.isFinite(n) ? Math.min(o.max, Math.max(o.min, n)) : o.default;
