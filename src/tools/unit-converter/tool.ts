@@ -7,7 +7,7 @@ const tool: ToolDefinition = {
   stamp: 'CONVERTED',
   title: 'Unit converter: length, weight, temperature, area, volume, speed, data | Desk',
   description:
-    'Convert length, weight, temperature, area, volume, speed and data size, including feet to cm, kg to pounds, acres to square feet, tola and GB to GiB. Exact factors, works offline.',
+    'Convert length, weight, temperature, area, volume, speed and data size, including feet to cm, kg to pounds, acres to square feet, tola and GB to GiB. Exact factors, worked out on your device.',
   lead: 'Convert length, weight, temperature, area, volume, speed and data size, with exact factors.',
   action: 'Convert',
   input: { kind: 'text', label: 'Value', maxChars: 60, live: true },

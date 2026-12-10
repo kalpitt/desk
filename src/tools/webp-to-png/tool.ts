@@ -31,7 +31,7 @@ const tool: ToolDefinition = {
     'PNG files are usually bigger than WebP, because PNG never throws detail away.',
     'An animated WebP becomes a still PNG of its first frame.',
   ],
-  privacyNote: 'Each image is opened and converted by code running in this tab, on your device, so this works offline too once the page has loaded.',
+  privacyNote: 'Each image is opened and converted by code running in this tab, on your device, and nothing is uploaded.',
   questions: [
     {
       q: 'Why is the PNG bigger than the WebP?',

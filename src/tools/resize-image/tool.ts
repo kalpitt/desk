@@ -98,7 +98,7 @@ const tool: ToolDefinition = {
     'JPG and WebP files are saved at 85% quality. With a size limit, Desk picks the highest quality that fits.',
     'Phone photos are turned the right way up first. Location and camera details are not copied into the new file.',
   ],
-  privacyNote: 'The images are resized by code running in this tab, on your device, so ID photos and documents never leave it, and it works offline once the page has loaded.',
+  privacyNote: 'The images are resized by code running in this tab, on your device, so ID photos and documents never leave it.',
   questions: [
     {
       q: 'How do I make a passport-size photo?',

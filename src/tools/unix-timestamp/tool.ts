@@ -7,7 +7,7 @@ const tool: ToolDefinition = {
   stamp: 'CONVERTED',
   title: 'Unix timestamp converter: epoch to date, IST and UTC | Desk',
   description:
-    'Turn a Unix timestamp into a date in UTC, IST and your time zone, or a date into a timestamp. Seconds and milliseconds are detected for you. Free, works offline, nothing is sent anywhere.',
+    'Turn a Unix timestamp into a date in UTC, IST and your time zone, or a date into a timestamp. Seconds and milliseconds are detected for you. Free, and nothing is sent anywhere.',
   lead: 'Turn a Unix timestamp into a date in IST and UTC, or a date into a timestamp.',
   action: 'Convert',
   input: { kind: 'text', label: 'Timestamp or date, such as 1800000000 or 2027-01-15 13:30', maxChars: 100, live: true },

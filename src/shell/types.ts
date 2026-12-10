@@ -45,8 +45,10 @@ export interface TextInput {
   /**
    * Also accept one file of any type instead of text (Base64, Hash generator). The job then gets
    * { kind: 'files' } with that one file. Only for live tools: choosing a file runs the tool at once.
+   * With `lazy`, the file is not read on the page: the job gets { kind: 'blobs' } and the worker reads it in pieces
+   * (Hash generator, up to 500 MB). Clearing the file or typing cancels a running job.
    */
-  file?: { maxFileBytes: number };
+  file?: { maxFileBytes: number; lazy?: boolean };
 }
 
 /**

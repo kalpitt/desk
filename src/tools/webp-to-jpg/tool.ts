@@ -35,7 +35,7 @@ const tool: ToolDefinition = {
     'An animated WebP becomes a still JPG of its first frame.',
     'The new file keeps the picture size in pixels. Hidden data such as location is left out.',
   ],
-  privacyNote: 'The images are opened and converted by code running in this tab, on your device, so this works with private photos and offline once the page has loaded.',
+  privacyNote: 'The images are opened and converted by code running in this tab, on your device, so this works with private photos.',
   questions: [
     {
       q: 'Why do websites save images as WebP?',

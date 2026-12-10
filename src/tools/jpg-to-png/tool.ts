@@ -31,7 +31,7 @@ const tool: ToolDefinition = {
     'Expect a bigger file: a PNG photo is often five to ten times the size of the JPG.',
     'Location, camera model and other hidden details are not copied into the PNG.',
   ],
-  privacyNote: 'Each photo is decoded and saved as PNG by code running in this tab, on your device, so nobody else sees your private photos, and it works offline once the page has loaded.',
+  privacyNote: 'Each photo is decoded and saved as PNG by code running in this tab, on your device, so nobody else sees your private photos.',
   questions: [
     {
       q: 'Does converting to PNG improve the quality?',
