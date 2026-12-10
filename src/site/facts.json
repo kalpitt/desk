@@ -74,6 +74,9 @@
   "resize-image": {
     "tests": 15
   },
+  "rotate-image": {
+    "tests": 10
+  },
   "rotate-pdf": {
     "tests": 11
   },
