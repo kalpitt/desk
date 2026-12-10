@@ -50,6 +50,9 @@
   "remove-line-breaks": {
     "tests": 8
   },
+  "resize-image": {
+    "tests": 15
+  },
   "sort-lines": {
     "tests": 8
   },
