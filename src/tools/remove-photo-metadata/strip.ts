@@ -166,6 +166,9 @@ function pngChunk(type: string, data: Uint8Array): Uint8Array {
 
 // ---- WebP ----
 
+/** The picture itself, its transparency, animation and colour profile. Anything else (INFO, C2PA, makers' own chunks) is left out. */
+const WEBP_KEEP = new Set(['VP8 ', 'VP8L', 'VP8X', 'ALPH', 'ANIM', 'ANMF', 'ICCP']);
+
 function stripWebp(b: Uint8Array, fileIndex: number): Stripped {
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const report: Report = { orientation: 1, other: [] };
@@ -185,10 +188,10 @@ function stripWebp(b: Uint8Array, fileIndex: number): Stripped {
       if (ascii(data, 0, 6) === 'Exif\0\0') data = data.subarray(6);
       Object.assign(report, { ...readExif(data), other: report.other });
     } else if (type === 'XMP ') addOther(report, 'editing details (XMP)');
-    else {
+    else if (WEBP_KEEP.has(type)) {
       if (type === 'VP8X') vp8x = chunks.length;
       chunks.push(chunk);
-    }
+    } else addOther(report, `other data (${type.replace(/[^\x20-\x7e]/g, '?')})`);
     at += 8 + padded;
   }
   if (chunks.length === 0) throw new ToolError('damaged', fileIndex);

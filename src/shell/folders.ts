@@ -34,11 +34,16 @@ export function droppedEntries(data: DataTransfer | null): Entry[] | null {
   return entries.some((e) => e.isDirectory) ? entries : null;
 }
 
+/** Folders inside folders deeper than this are not read. */
+const MAX_DEPTH = 64;
+
 /** Walk dropped entries, stopping once `limit` files are found (a drop of a whole disk must not hang the tab). */
 export async function walkEntries(entries: readonly Entry[], limit: number): Promise<DroppedFile[]> {
   const out: DroppedFile[] = [];
-  const visit = async (entry: Entry, prefix: string): Promise<void> => {
-    if (out.length > limit) return;
+  // Folders count too, so a drop of thousands of empty or deeply nested folders also ends.
+  let seen = 0;
+  const visit = async (entry: Entry, prefix: string, depth: number): Promise<void> => {
+    if (out.length > limit || ++seen > limit * 10 || depth > MAX_DEPTH) return;
     const path = prefix + entry.name;
     if (entry.isFile) {
       const file = await new Promise<File>((ok, fail) => (entry as FileEntry).file(ok, fail));
@@ -49,10 +54,10 @@ export async function walkEntries(entries: readonly Entry[], limit: number): Pro
       for (;;) {
         const batch = await new Promise<Entry[]>((ok, fail) => reader.readEntries(ok, fail));
         if (batch.length === 0 || out.length > limit) break;
-        for (const child of batch) await visit(child, `${path}/`);
+        for (const child of batch) await visit(child, `${path}/`, depth + 1);
       }
     }
   };
-  for (const e of entries) await visit(e, '');
+  for (const e of entries) await visit(e, '', 0);
   return out;
 }

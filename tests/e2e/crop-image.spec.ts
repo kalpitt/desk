@@ -121,6 +121,7 @@ test('a sideways phone photo is cropped as it is seen, and an untouched box give
 });
 
 test('the box sits exactly over the area it stands for', async ({ page }) => {
+  const w = await watch(page);
   await open(page);
   await page.locator('[data-file-input]').setInputFiles([{ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(storedPng(photo(400, 200))) }]);
   await expect(page.locator('[data-region-stage]')).toBeVisible();
@@ -132,4 +133,5 @@ test('the box sits exactly over the area it stands for', async ({ page }) => {
   expect(Math.abs(stage.width - img.width)).toBeLessThan(1);
   expect(Math.abs(box.x - (img.x + img.width / 4))).toBeLessThan(1.5);
   expect(Math.abs(box.width - img.width / 2)).toBeLessThan(1.5);
+  await expectClean(page, w);
 });

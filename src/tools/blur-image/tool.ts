@@ -23,11 +23,11 @@ const tool: ToolDefinition = {
       type: 'select',
       id: 'style',
       label: 'How to hide it',
-      default: 'pixelate',
+      default: 'black',
       choices: [
+        { value: 'black', label: 'Black box, safest for numbers and text' },
         { value: 'pixelate', label: 'Pixelate, in large squares' },
         { value: 'blur', label: 'Blur, strongly' },
-        { value: 'black', label: 'Black box, safest for numbers and text' },
       ],
     },
     { type: 'region', id: 'area', label: 'Area to hide' },
@@ -37,7 +37,7 @@ const tool: ToolDefinition = {
   howTo: [
     'Choose a JPG, PNG or WebP picture.',
     'Drag the box or its corners over the part to hide. You can also type its position and size in pixels.',
-    'Pick pixelate, blur or a black box, press Hide area, and download the picture.',
+    'Keep the black box, or pick pixelate or blur, then press Hide area and download the picture.',
     'To hide a second area, choose the downloaded picture and do it again.',
   ],
   whatHappens: [

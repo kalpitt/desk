@@ -48,6 +48,16 @@ async function checksum(b: Uint8Array): Promise<number> {
   return crc;
 }
 
+/** The checksum of a Blob, read one slice at a time, so a big file never sits whole in the page's memory. */
+async function blobChecksum(blob: Blob): Promise<number> {
+  let crc = 0;
+  for (let at = 0; at < blob.size; at += SLICE) {
+    crc = crc32(new Uint8Array(await blob.slice(at, at + SLICE).arrayBuffer()), crc);
+    if (at + SLICE < blob.size) await pause();
+  }
+  return crc;
+}
+
 function le(...fields: [value: number, bytes: 2 | 4][]): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(fields.reduce((n, [, size]) => n + size, 0));
   const dv = new DataView(out.buffer);
@@ -62,7 +72,7 @@ function le(...fields: [value: number, bytes: 2 | 4][]): Uint8Array<ArrayBuffer>
 
 /**
  * A plain ZIP (stored, UTF-8 names) of the files, as a Blob. Throws RangeError past the 4 GiB a plain ZIP can hold.
- * A file given as a Blob (OutputFile.blob) is read once for its checksum and then linked into the ZIP as it is.
+ * A file given as a Blob (OutputFile.blob) is read in slices for its checksum and then linked into the ZIP as it is.
  */
 export async function zipFiles(files: readonly { name: string; bytes: ArrayBuffer; blob?: Blob | undefined }[]): Promise<Blob> {
   const names = uniqueNames(files.map((f) => f.name));
@@ -73,15 +83,16 @@ export async function zipFiles(files: readonly { name: string; bytes: ArrayBuffe
   let centralSize = 0;
   for (const [i, f] of files.entries()) {
     const name = enc.encode(names[i]);
-    const data = f.blob ? new Uint8Array(await f.blob.arrayBuffer()) : new Uint8Array(f.bytes);
-    const crc = await checksum(data);
+    const data = f.blob ?? new Uint8Array(f.bytes);
+    const size = f.blob ? f.blob.size : f.bytes.byteLength;
+    const crc = f.blob ? await blobChecksum(f.blob) : await checksum(data as Uint8Array);
     // Version 1.0, bit 11 (name is UTF-8), method 0 (stored), time and date 0 (1980-01-01).
-    const shared: [number, 2 | 4][] = [[10, 2], [0x0800, 2], [0, 2], [0, 2], [(1 << 5) | 1, 2], [crc, 4], [data.length, 4], [data.length, 4], [name.length, 2], [0, 2]];
+    const shared: [number, 2 | 4][] = [[10, 2], [0x0800, 2], [0, 2], [0, 2], [(1 << 5) | 1, 2], [crc, 4], [size, 4], [size, 4], [name.length, 2], [0, 2]];
     const local = le([0x04034b50, 4], ...shared);
     const entry = le([0x02014b50, 4], [20, 2], ...shared, [0, 2], [0, 2], [0, 2], [0, 4], [offset, 4]);
-    parts.push(local, name, f.blob ?? data);
+    parts.push(local, name, data as BlobPart);
     central.push(entry, name);
-    offset += local.length + name.length + data.length;
+    offset += local.length + name.length + size;
     centralSize += entry.length + name.length;
     if (offset + centralSize + 22 > 0xffff_ffff) throw new RangeError('ZIP too big');
   }

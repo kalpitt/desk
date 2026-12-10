@@ -39,9 +39,11 @@ test('encodes a file, and decoding a picture gives back the same bytes as a PNG 
 });
 
 test('points at the first character that is not Base64', async ({ page }) => {
+  const w = await watch(page);
   await open(page);
   await page.getByLabel('Do', { exact: true }).selectOption('decode');
   await page.getByLabel('Text or Base64').fill('aGVs\nbG*8h');
   await expect(page.locator('[data-metrics]')).toContainText('Line2Column3');
   await expect(output(page)).toHaveValue('bG*8h\n  ^');
+  await expectClean(page, w);
 });

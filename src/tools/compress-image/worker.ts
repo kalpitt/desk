@@ -3,6 +3,7 @@ import type { OptionValues, OutputFile } from '../../shell/types.ts';
 import { defineWorker } from '../../shell/worker-host.ts';
 import { codecs, decoder, preview } from './browser.ts';
 import { compressImage, type CompressOptions, type Format } from './compress.ts';
+import { outputBudget } from './pixels.ts';
 
 function readOptions(o: OptionValues): CompressOptions {
   const format: Format = o.format === 'jpeg' || o.format === 'webp' ? o.format : 'same';
@@ -20,11 +21,14 @@ defineWorker(async (input, options, ctx) => {
   const opts = readOptions(options);
   const files: OutputFile[] = [];
   let missed = false;
+  // A chosen format (JPG to WebP, say) can come out bigger than the photo, so results share the same total cap as the converters.
+  const spend = outputBudget();
   for (const [i, f] of input.files.entries()) {
     const n = input.files.length;
     ctx.progress(i / n, { file: i });
     // Steps inside one file, so a single big photo does not jump from 0 to 100%.
     const r = await compressImage(f, i, opts, { codecs, decoder }, (part) => ctx.progress((i + part) / n, { file: i }));
+    spend(r.file.bytes.byteLength, i);
     files.push(r.file);
     missed ||= r.missedTarget;
     ctx.progress((i + 1) / n, { file: i });

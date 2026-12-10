@@ -25,6 +25,7 @@ test('replaces every match as you type, in Hindi and English, and counts them', 
 });
 
 test('regular expressions with groups, and a broken pattern gets a plain message', async ({ page }) => {
+  const w = await watch(page);
   await open(page);
   await page.getByLabel('Your text').fill('Asha Rao');
   await page.getByLabel('Find is a regular expression').check();
@@ -33,6 +34,7 @@ test('regular expressions with groups, and a broken pattern gets a plain message
   await expect(output(page)).toHaveValue('Rao Asha');
   await page.getByLabel('Find', { exact: true }).fill('(\\w+');
   await expect(page.locator('[data-error]')).toContainText('not a valid regular expression');
+  await expectClean(page, w);
 });
 
 test('a pattern that would run forever is stopped after 3 seconds, and the page keeps working', async ({ page, browserName }) => {

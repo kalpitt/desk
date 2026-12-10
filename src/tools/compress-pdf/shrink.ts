@@ -19,6 +19,8 @@ import {
 } from '@cantoo/pdf-lib';
 import type { Pixels } from '../compress-image/codecs.ts';
 import { openPdf } from '../merge-pdf/merge.ts';
+// A PDF ignores the JPEG orientation tag, so a turned photo is left alone (the tag would be lost when re-encoded).
+import { jpegOrientation } from '../jpg-to-pdf/orientation.ts';
 
 export type Level = 'lossless' | 'balanced' | 'strong';
 
@@ -99,32 +101,6 @@ function components(dict: PDFDict): 1 | 3 | null {
     }
   }
   return null;
-}
-
-/** The orientation tag of a JPEG, or 1 when it has none. A PDF ignores the tag, so a turned photo is left alone. */
-export function jpegOrientation(b: Uint8Array): number {
-  let at = 2;
-  while (at + 4 <= b.length && b[at] === 0xff) {
-    const marker = b[at + 1] as number;
-    if (marker === 0xda || marker === 0xd9) break;
-    const len = ((b[at + 2] as number) << 8) | (b[at + 3] as number);
-    if (marker === 0xe1 && len >= 16 && String.fromCharCode(...b.subarray(at + 4, at + 8)) === 'Exif') {
-      const t = at + 10;
-      const le = b[t] === 0x49;
-      const u16 = (o: number) => (le ? (b[o] as number) | ((b[o + 1] as number) << 8) : ((b[o] as number) << 8) | (b[o + 1] as number));
-      const u32 = (o: number) => (le ? u16(o) + u16(o + 2) * 65536 : u16(o) * 65536 + u16(o + 2));
-      const ifd = t + u32(t + 4);
-      const count = ifd + 2 <= b.length ? u16(ifd) : 0;
-      for (let k = 0; k < count; k++) {
-        const e = ifd + 2 + k * 12;
-        if (e + 10 > b.length) break;
-        if (u16(e) === 0x0112) return u16(e + 8);
-      }
-      return 1;
-    }
-    at += 2 + len;
-  }
-  return 1;
 }
 
 /** Unpack a Flate stream, giving up (null) past the size limit or on damaged data. */

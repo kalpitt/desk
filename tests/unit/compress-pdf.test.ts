@@ -5,7 +5,8 @@ import { concatTransformationMatrix, decodePDFRawStream, drawObject, PDFArray, t
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { resizePixels } from '../../src/tools/compress-image/compress.ts';
-import { compressPdf, inflateCapped, jpegOrientation, LIMITS, type Codec } from '../../src/tools/compress-pdf/shrink.ts';
+import { compressPdf, inflateCapped, LIMITS, type Codec } from '../../src/tools/compress-pdf/shrink.ts';
+import { jpegOrientation } from '../../src/tools/jpg-to-pdf/orientation.ts';
 import { extractText, type TextSource } from '../../src/tools/pdf-to-text/extract.ts';
 import { parsePages } from '../../src/tools/rotate-pdf/pages.ts';
 import { codecs, decodeJpeg, errorOf, initDecoders } from '../support/image-codecs.ts';

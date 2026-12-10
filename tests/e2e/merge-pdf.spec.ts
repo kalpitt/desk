@@ -63,6 +63,7 @@ test('merges files in the order shown, with text selectable and a bookmark per f
 });
 
 test('the bookmark option can be turned off', async ({ page }) => {
+  const w = await watch(page);
   await open(page);
   await choose(page, [pdf('a.pdf', 'A'), pdf('b.pdf', 'B')]);
   await page.getByLabel('Add a bookmark for each file').uncheck();
@@ -70,6 +71,7 @@ test('the bookmark option can be turned off', async ({ page }) => {
   const result = await inspect(await download(page, 'a-merged-by-desk.pdf'));
   expect(result.texts).toEqual(['A', 'B']);
   expect(result.outline).toEqual([]);
+  await expectClean(page, w);
 });
 
 test('each file shows a thumbnail of its first page and its page count', async ({ page }) => {
@@ -102,13 +104,16 @@ test('each file shows a thumbnail of its first page and its page count', async (
 });
 
 test('one file is not enough', async ({ page }) => {
+  const w = await watch(page);
   await open(page);
   await choose(page, [pdf('only.pdf', 'Only')]);
   await page.getByRole('button', { name: 'Merge PDFs' }).click();
   await expect(page.locator('[data-error]')).toHaveText('Choose at least 2 files.');
+  await expectClean(page, w);
 });
 
 test('a locked file is named, and the others can still be merged after removing it', async ({ page }) => {
+  const w = await watch(page);
   await open(page);
   await choose(page, [pdf('a.pdf', 'A'), { name: 'secret.pdf', mimeType: 'application/pdf', buffer: Buffer.from(makeLockedPdf()) }, pdf('b.pdf', 'B')]);
   await page.getByRole('button', { name: 'Merge PDFs' }).click();
@@ -116,14 +121,17 @@ test('a locked file is named, and the others can still be merged after removing 
   await page.getByRole('button', { name: 'Remove secret.pdf' }).click();
   await page.getByRole('button', { name: 'Merge PDFs' }).click();
   expect((await inspect(await download(page, 'a-merged-by-desk.pdf'))).texts).toEqual(['A', 'B']);
+  await expectClean(page, w);
 });
 
 test('a cut-off file is named as damaged', async ({ page }) => {
+  const w = await watch(page);
   await open(page);
   const whole = makePdf('Cut');
   await choose(page, [pdf('a.pdf', 'A'), { name: 'cut.pdf', mimeType: 'application/pdf', buffer: Buffer.from(whole.subarray(0, whole.length / 2)) }]);
   await page.getByRole('button', { name: 'Merge PDFs' }).click();
   await expect(page.locator('[data-error]')).toHaveText('cut.pdf looks damaged, so it could not be read. Try another copy of it.');
+  await expectClean(page, w);
 });
 
 test('120 files merge in order without freezing the page @memory', async ({ page }) => {

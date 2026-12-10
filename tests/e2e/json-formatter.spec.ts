@@ -22,9 +22,11 @@ test('formats and minifies as you type, keeping big numbers and Hindi exactly', 
 });
 
 test('shows the line and column of the first error', async ({ page }) => {
+  const w = await watch(page);
   await open(page);
   await page.getByLabel('Your JSON').fill('{\n  "a": 1,\n  "b": 2,\n}');
   await expect(page.locator('[data-notice]')).toContainText('not valid');
   await expect(page.locator('[data-metrics]')).toContainText('Line4Column1');
   await expect(output(page)).toHaveValue('}\n^');
+  await expectClean(page, w);
 });

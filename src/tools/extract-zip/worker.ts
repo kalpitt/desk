@@ -3,7 +3,7 @@ import { formatBytes } from '../../shell/format.ts';
 import { sniff } from '../../shell/sniff.ts';
 import type { OutputFile, ToolResult } from '../../shell/types.ts';
 import { defineWorker } from '../../shell/worker-host.ts';
-import { listZip, unpack, type LeftOut } from './unzip.ts';
+import { listZip, unpackBlob, type LeftOut } from './unzip.ts';
 
 // Pictures get their real type, so ToolShell can show a small preview; everything else downloads as plain bytes.
 const PICTURES = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' } as const;
@@ -28,14 +28,16 @@ defineWorker(async (input, _options, ctx) => {
       lines.push(`${e.path} (left out: ${WHY[e.leftOut]})`);
       continue;
     }
-    const bytes = unpack(zip, e, 0, (done) => ctx.progress((packedDone + done) / packedTotal));
+    // Each file is unpacked straight into a Blob, 8 MB at a time, which the browser can keep outside this worker's
+    // memory (on disk when it is big), so no unpacked file, and no set of them, ever sits whole in memory.
+    const typeOf = (head: Uint8Array) => {
+      const kind = sniff(head);
+      return kind in PICTURES ? PICTURES[kind as keyof typeof PICTURES] : 'application/octet-stream';
+    };
+    const blob = unpackBlob(zip, e, 0, typeOf, (done) => ctx.progress((packedDone + done) / packedTotal));
     packedDone += e.packedSize;
     ctx.progress(packedDone / packedTotal);
-    const kind = sniff(bytes);
-    const type = kind in PICTURES ? PICTURES[kind as keyof typeof PICTURES] : 'application/octet-stream';
-    // Each unpacked file goes into a Blob at once, which the browser can keep outside this worker's memory (on disk
-    // when it is big), so the files of a 600 MB ZIP never sit in memory together.
-    files.push({ ext: '', name: e.name, type, bytes: new ArrayBuffer(0), blob: new Blob([bytes as Uint8Array<ArrayBuffer>], { type }) });
+    files.push({ ext: '', name: e.name, type: blob.type, bytes: new ArrayBuffer(0), blob });
     lines.push(`${e.path} (${formatBytes(e.size)})`);
   }
   const result: ToolResult = {

@@ -41,6 +41,11 @@ function noise(n: number, seed = 7): Uint8Array {
   return out;
 }
 
+/** A file that is shorter on disk than when it was chosen (edited or cut while Desk reads it). */
+function shrunk(path: string, bytes: Uint8Array, claimed: number): LazyFile {
+  return { ...lazy(path, bytes), size: claimed };
+}
+
 async function errorOf(p: Promise<unknown>): Promise<string> {
   try {
     await p;
@@ -193,3 +198,13 @@ describe('paths', () => {
     expect(dosDateTime(Number.NaN)).toEqual({ time: 0, date: (1 << 5) | 1 });
   });
 });
+
+describe('a file that changes while it is read', () => {
+  it('stops with an error instead of writing a broken ZIP, packed or stored', async () => {
+    const text = strToU8('वेतन पर्ची ₹1,00,000.50\n'.repeat(400_000));
+    for (const mode of ['normal', 'store'] as const) {
+      expect(await errorOf(zipOf([shrunk('notes.txt', text.subarray(0, 5_000_000), text.length)], mode)), mode).toMatch(/^failed/);
+    }
+  }, 60_000);
+});
+

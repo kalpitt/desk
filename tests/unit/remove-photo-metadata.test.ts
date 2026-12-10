@@ -107,6 +107,28 @@ describe('Remove photo metadata: files', () => {
     expect(Buffer.from(after.data.buffer).equals(Buffer.from(before.data.buffer))).toBe(true);
   });
 
+  it('a WebP loses chunks it does not know (INFO, C2PA, makers\' own) and keeps its colour profile', async () => {
+    const still = await codecs.encodeWebp(photo(32, 32), 80);
+    const chunk = (type: string, text: string) => {
+      const data = new TextEncoder().encode(text);
+      const head = new Uint8Array(8);
+      head.set(new TextEncoder().encode(type));
+      new DataView(head.buffer).setUint32(4, data.length, true);
+      return [...head, ...data, ...(data.length & 1 ? [0] : [])];
+    };
+    const vp8x = [0x56, 0x50, 0x38, 0x58, 10, 0, 0, 0, 0x20, 0, 0, 0, 31, 0, 0, 31, 0, 0];
+    const body = [...new TextEncoder().encode('WEBP'), ...vp8x, ...chunk('ICCP', 'profile'), ...still.subarray(12), ...chunk('INFO', 'Asha Rao, Pune'), ...chunk('C2PA', 'Made on a Testcam')];
+    const input = new Uint8Array([...new TextEncoder().encode('RIFF'), 0, 0, 0, 0, ...body]);
+    new DataView(input.buffer).setUint32(4, body.length, true);
+    const r = stripMetadata(buf(input), 0);
+    expect(has(r.bytes, 'Asha Rao')).toBe(false);
+    expect(has(r.bytes, 'Testcam')).toBe(false);
+    expect(has(r.bytes, 'profile')).toBe(true);
+    expect(r.report.other).toEqual(['other data (INFO)', 'other data (C2PA)']);
+    const after = await decodeWebp(buf(r.bytes));
+    expect(after.width).toBe(32);
+  });
+
   it('broken and hostile files get a code, never a crash', async () => {
     const plain = await codecs.encodeJpeg(photo(60, 40), 85);
     for (const cut of [1, 3, 20, 200]) expect(await errorOf(Promise.resolve().then(() => stripMetadata(buf(plain.subarray(0, cut)), 2)))).toMatch(/^(damaged|wrong-type)@2$/);

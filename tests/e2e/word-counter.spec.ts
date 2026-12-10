@@ -49,6 +49,7 @@ test('counts Hindi and ₹ correctly', async ({ page }) => {
 });
 
 test('large text is counted with Indian digit grouping, and text over the limit is refused', async ({ page }) => {
+  const w = await watch(page);
   await open(page);
   const box = page.getByLabel('Your text');
   await box.fill('word '.repeat(120_000));
@@ -56,4 +57,5 @@ test('large text is counted with Indian digit grouping, and text over the limit 
   await box.fill('x'.repeat(1_000_001));
   await expect(page.locator('[data-error]')).toHaveText('That text is longer than 10,00,000 characters, the limit here.');
   await expect(page.locator('[data-metrics]')).toBeHidden();
+  await expectClean(page, w);
 });

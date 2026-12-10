@@ -126,6 +126,7 @@ test('PNGs can be saved as WebP instead, keeping their size in pixels', async ({
 });
 
 test('Start again, then a second run, gives a fresh download', async ({ page }) => {
+  const w = await watch(page);
   await open(page);
   await choose(page, [await jpg('one.jpg', 300, 200)]);
   await run(page);
@@ -136,6 +137,7 @@ test('Start again, then a second run, gives a fresh download', async ({ page }) 
   await expect(page.locator('.stamp')).toBeVisible({ timeout: 60_000 });
   const second = await download(page, 'two-compressed-by-desk.jpg');
   expect(header(second.bytes)).toMatchObject({ width: 300, height: 200 });
+  await expectClean(page, w);
 });
 
 /** Adds an EXIF block that says "turn 90 degrees clockwise to view" (orientation 6), as phones write. */

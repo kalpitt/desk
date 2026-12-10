@@ -2,9 +2,9 @@
 // instead of turning the pixels. A PDF shows the pixels as stored, so photos with another value are turned first.
 
 /** Orientation from the first EXIF block, or 1 when there is none or it cannot be read. */
-export function jpegOrientation(bytes: ArrayBuffer): number {
-  const b = new Uint8Array(bytes);
-  const dv = new DataView(bytes);
+export function jpegOrientation(bytes: ArrayBuffer | Uint8Array): number {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   if (b[0] !== 0xff || b[1] !== 0xd8) return 1;
   let at = 2;
   while (at + 4 <= b.length && b[at] === 0xff) {

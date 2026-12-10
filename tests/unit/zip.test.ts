@@ -42,6 +42,28 @@ describe('ZIP of results', () => {
     expect(new TextDecoder().decode(out['b.txt'])).toBe('plain');
   });
 
+  it('reads a Blob bigger than one checksum slice (4 MB) in slices, never whole, and still gets the checksum right', async () => {
+    const big = new Uint8Array(9 * 1024 * 1024 + 7);
+    for (let i = 0; i < big.length; i++) big[i] = (i * 13) % 253;
+    const blob = new Blob([big]);
+    const reads: number[] = [];
+    const whole = blob.arrayBuffer.bind(blob);
+    blob.arrayBuffer = () => {
+      reads.push(blob.size);
+      return whole();
+    };
+    const sliceOf = blob.slice.bind(blob);
+    blob.slice = (start?: number, end?: number) => {
+      const part = sliceOf(start, end);
+      reads.push(part.size);
+      return part;
+    };
+    const zip = await zipFiles([{ name: 'big.bin', bytes: new ArrayBuffer(0), blob }]);
+    expect(Math.max(...reads)).toBeLessThanOrEqual(4 * 1024 * 1024);
+    const out = unzipSync(new Uint8Array(await zip.arrayBuffer()));
+    expect(Buffer.compare(out['big.bin']!, big)).toBe(0);
+  });
+
   it('numbers repeated names instead of overwriting, ignoring case', () => {
     expect(uniqueNames(['a.jpg', 'A.jpg', 'a.jpg', 'a (2).jpg', 'noext', 'noext'])).toEqual([
       'a.jpg',
