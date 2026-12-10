@@ -13,6 +13,7 @@ describe('unix timestamp', () => {
     expect(ms('0050-01-01T00:00:00Z')).toBe(-60_589_296_000_000);
     expect(ms('0000-03-01', 'auto', 'ist')).toBe(-62_162_035_200_000 - 330 * 60_000);
     expect(ms('0050-02-29')).toBeNull();
+    expect(ms('0000-02-29')).toBe(-62_162_035_200_000 - 86_400_000);
   });
 
   it('detects seconds, milliseconds, microseconds and nanoseconds', () => {
