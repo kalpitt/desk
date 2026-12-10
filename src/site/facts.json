@@ -2,6 +2,9 @@
   "add-page-numbers": {
     "tests": 14
   },
+  "annotate-pdf": {
+    "tests": 18
+  },
   "base64": {
     "tests": 9
   },

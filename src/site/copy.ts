@@ -65,6 +65,22 @@ export const copy = {
   sigClearBg: 'Make a light background clear',
   sigInk: 'Ink',
   sigInks: { black: 'Black', blue: 'Blue' },
+  marksEmpty: 'Choose a PDF to see a page of it here.',
+  marksImage: 'A page of the chosen PDF, with your marks on it',
+  marksAdd: { text: 'Add text', white: 'Add white box', box: 'Add box', line: 'Add line' },
+  marksHelp: 'Drag a mark to move it, or drag its corner to change its size. With a mark picked, the arrow keys move it, Shift with the arrow keys changes its size, and Delete removes it.',
+  marksText: 'Text',
+  marksSize: 'Size',
+  marksSizes: { s: 'Small', m: 'Medium', l: 'Large', xl: 'Very large' },
+  marksColor: 'Colour',
+  marksColors: { black: 'Black', blue: 'Blue', red: 'Red' },
+  marksDelete: 'Delete this mark',
+  marksPageReady: (page: number) => `Page ${formatNumber(page)}. Add marks with the buttons, then drag them into place.`,
+  marksCount: (onPage: number, all: number) =>
+    `${formatNumber(onPage)} ${onPage === 1 ? 'mark' : 'marks'} on this page${all !== onPage ? `, ${formatNumber(all)} in all` : ''}.`,
+  marksName: { text: 'Text', white: 'White box', box: 'Box', line: 'Line' },
+  marksTypeHere: 'Type in the Text box',
+  marksFull: 'That is the most marks one run can add. Download this file, then choose it again to add more.',
   formEmpty: 'Choose a PDF form to see its fields here.',
   formReading: 'Reading the form fields.',
   formNone: 'This PDF has no fields to fill in. It may be a scan or a plain document.',
@@ -141,6 +157,7 @@ export const copy = {
     'whole-picture': 'The box covers the whole picture, so you get the original back, unchanged. Make the box smaller to crop.',
     'weak-password': 'Under 80 bits: fine for low-value logins, but make it longer or allow more kinds of character for accounts that matter.',
     'viewer-font': 'Some answers use letters the form\'s font cannot write, such as Hindi or ₹. Your PDF viewer shows them in its own font.',
+    'text-picture': 'Text in Hindi or other scripts that need joined letters was added as a picture of the text. It looks right but cannot be selected or searched.',
     'no-changes': 'No page was moved or deleted, so you get the original PDF back, unchanged.',
     'whole-page': 'The box covers the whole page, so you get the original PDF back, unchanged. Make the box smaller to crop.',
     'turn-setting': 'JPG photos were turned by changing their turn setting, so their quality is untouched. If a website still shows one sideways, run it again with "Turn the pixels too".',
@@ -196,6 +213,8 @@ export const copy = {
         return `${file} has no fields to fill in. It may be a scan or a plain document.`;
       case 'cannot-flatten':
         return 'Desk cannot lock answers written in Hindi or with ₹ yet. Turn off Lock the answers, and the PDF viewer will show them in its own font.';
+      case 'no-marks':
+        return 'Add something to a page first: text, a white box, a box or a line.';
       case 'no-signature':
         return 'Draw, type or choose your signature first.';
       case 'no-characters':

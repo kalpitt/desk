@@ -27,28 +27,29 @@ export function visibleBox(media: PdfBox, crop: PdfBox): PdfBox {
   return box.x1 > box.x0 && box.y1 > box.y0 ? box : media;
 }
 
+/** One point (u, v) of the page as seen, in fractions from its top left, to PDF points (the page turned by `rotate`). */
+export function seenPoint(u: number, v: number, box: PdfBox, rotate: number): [number, number] {
+  const W = box.x1 - box.x0;
+  const H = box.y1 - box.y0;
+  switch (rotate) {
+    case 90:
+      return [box.x0 + v * W, box.y0 + u * H];
+    case 180:
+      return [box.x1 - u * W, box.y0 + v * H];
+    case 270:
+      return [box.x1 - v * W, box.y1 - u * H];
+    default:
+      return [box.x0 + u * W, box.y1 - v * H];
+  }
+}
+
 /**
  * The PDF box for an area given as fractions of the page as seen on screen (from the top left), for a page whose
  * seen part is `box` and which is turned clockwise by `rotate` degrees (0, 90, 180 or 270).
  */
 export function areaToBox(f: Rect, box: PdfBox, rotate: number): PdfBox {
-  const W = box.x1 - box.x0;
-  const H = box.y1 - box.y0;
-  // One point (u, v) of the seen page, in fractions from the top left, to PDF points.
-  const point = (u: number, v: number): [number, number] => {
-    switch (rotate) {
-      case 90:
-        return [box.x0 + v * W, box.y0 + u * H];
-      case 180:
-        return [box.x1 - u * W, box.y0 + v * H];
-      case 270:
-        return [box.x1 - v * W, box.y1 - u * H];
-      default:
-        return [box.x0 + u * W, box.y1 - v * H];
-    }
-  };
-  const [ax, ay] = point(f.x, f.y);
-  const [bx, by] = point(f.x + f.w, f.y + f.h);
+  const [ax, ay] = seenPoint(f.x, f.y, box, rotate);
+  const [bx, by] = seenPoint(f.x + f.w, f.y + f.h, box, rotate);
   return { x0: Math.min(ax, bx), y0: Math.min(ay, by), x1: Math.max(ax, bx), y1: Math.max(ay, by) };
 }
 

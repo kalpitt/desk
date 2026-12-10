@@ -6,6 +6,7 @@ import { formatBytes, formatNumber, formatSaving } from './format.ts';
 import { bigPreview, pageThumbs, PreviewQueue, readFields } from './previews.ts';
 import { runJob } from './runner.ts';
 import { droppedEntries, walkEntries } from './folders.ts';
+import { mountMarks } from './marks.ts';
 import { mountRegion } from './region.ts';
 import { mountPageGrid } from './pagegrid.ts';
 import { mountFormFields } from './formfields.ts';
@@ -81,10 +82,13 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   const textFileName = opt<HTMLElement>(root, '[data-text-file-name]');
   const textFileClear = opt<HTMLButtonElement>(root, '[data-text-file-clear]');
   // Area pickers (OptionSpec 'region') show the first chosen file, or a large preview of its first page.
-  const regions = [...root.querySelectorAll<HTMLElement>('[data-region]')].map((f) => {
-    const page = f.dataset.regionSource === 'preview';
-    // The number option that says which page to draw (Sign PDF), if any.
-    const pageInput = f.dataset.regionPage ? root.querySelector<HTMLInputElement>(`#opt-${f.dataset.regionPage}`) : null;
+  // The marks editor (OptionSpec 'marks') draws a chosen page the same way, so it is one of them.
+  const regions = [...root.querySelectorAll<HTMLElement>('[data-region], [data-marks]')].map((f) => {
+    const marks = f.dataset.marks !== undefined;
+    const page = marks || f.dataset.regionSource === 'preview';
+    // The number option that says which page to draw (Sign PDF, Annotate PDF), if any.
+    const pageId = f.dataset.regionPage ?? f.dataset.marksPage;
+    const pageInput = pageId ? root.querySelector<HTMLInputElement>(`#opt-${pageId}`) : null;
     let shownPage = 1;
     const pageNumber = () => {
       const n = Math.floor(Number(pageInput?.value ?? 1));
@@ -100,7 +104,15 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       set shownPage(n: number) {
         shownPage = n;
       },
-      picker: mountRegion(f, page ? (w, h) => copy.regionPageSize(shownPage, w, h) : copy.regionSize),
+      picker: marks
+        ? mountMarks(f, () => shownPage, {
+            pageReady: copy.marksPageReady,
+            count: copy.marksCount,
+            markName: (m) => (m.kind === 'text' ? `${copy.marksName.text}: ${m.text || copy.marksTypeHere}` : copy.marksName[m.kind]),
+            typeHere: copy.marksTypeHere,
+            full: copy.marksFull,
+          })
+        : { ...mountRegion(f, page ? (w, h) => copy.regionPageSize(shownPage, w, h) : copy.regionSize), newFile: () => undefined },
     };
   });
   let regionFile: File | null = null;
@@ -254,6 +266,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         });
       }
       for (const r of regions) {
+        r.picker.newFile();
         if (!r.page) {
           r.picker.setFile(first);
           continue;
@@ -380,7 +393,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         continue;
       }
       if (!el) {
-        values[o.id] = o.type === 'region' || o.type === 'pages' || o.type === 'form' ? '' : o.default;
+        values[o.id] = o.type === 'region' || o.type === 'pages' || o.type === 'form' || o.type === 'marks' ? '' : o.default;
         continue;
       }
       if (o.type === 'checkbox') values[o.id] = (el as HTMLInputElement).checked;
@@ -388,6 +401,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       else if (o.type === 'region') values[o.id] = /^\d+(,\d+){5}$/.test(el.value) ? el.value : '';
       else if (o.type === 'pages') values[o.id] = /^\d+(,\d+)*$/.test(el.value) ? el.value : '';
       else if (o.type === 'form') values[o.id] = el.value.length <= 2_000_000 ? el.value : '';
+      else if (o.type === 'marks') values[o.id] = el.value.length <= 2_000_000 ? el.value : '';
       else if (o.type === 'color') values[o.id] = /^#[0-9a-f]{6}$/i.test(el.value) ? el.value.toLowerCase() : o.default;
       else if (o.type === 'number') {
         const n = Number(el.value);

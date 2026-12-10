@@ -160,6 +160,18 @@ export type OptionSpec = (
       label: string;
     }
   | {
+      /**
+       * Text, white boxes, boxes and lines placed over a page of the first chosen PDF (Annotate PDF), with an editor
+       * from src/shell/marks.ts. `page` names a number option holding the page to show; marks on other pages are kept.
+       * The value is JSON (read it with parseMarks from src/shell/marks.ts), or "" when there are no marks.
+       * The tool needs `preview: true`: its preview handler draws the page.
+       */
+      type: 'marks';
+      id: string;
+      label: string;
+      page: string;
+    }
+  | {
       /** A colour picker. The value is always 6-digit hex such as #ffffff: anything else falls back to the default. */
       type: 'color';
       id: string;
@@ -245,7 +257,7 @@ export interface OutputFile {
 }
 
 /** Notices ToolShell knows how to word. Tools pick a code, never write their own text. */
-export type NoticeCode = 'not-smaller' | 'target-missed' | 'identical' | 'invalid-input' | 'first-frame' | 'no-text' | 'left-out' | 'no-files' | 'cover-only' | 'not-locked' | 'turn-setting' | 'whole-picture' | 'whole-page' | 'weak-password' | 'no-changes' | 'viewer-font';
+export type NoticeCode = 'not-smaller' | 'target-missed' | 'identical' | 'invalid-input' | 'first-frame' | 'no-text' | 'left-out' | 'no-files' | 'cover-only' | 'not-locked' | 'turn-setting' | 'whole-picture' | 'whole-page' | 'weak-password' | 'no-changes' | 'viewer-font' | 'text-picture';
 
 /** One piece of a comparison of two texts: unchanged, only in the second text, or only in the first. */
 export interface DiffPart {
@@ -303,6 +315,7 @@ export type ErrorCode =
   | 'no-area'
   | 'no-characters'
   | 'no-signature'
+  | 'no-marks'
   | 'no-fields'
   | 'cannot-flatten'
   | 'passwords-differ'

@@ -85,6 +85,30 @@ ${o.secret
 <input type="hidden" id="${id}" name="${o.id}" value="">
 </fieldset>`;
     }
+    case 'marks':
+      // Filled in by src/shell/marks.ts once the page is drawn. Every mark can be moved and changed with the keyboard.
+      return html`<fieldset class="field field-marks" data-marks="${o.id}" data-marks-page="${o.page}"${show}>
+<legend>${o.label}</legend>
+<p class="hint">${copy.marksHelp}</p>
+<div class="marks-tools" role="group" aria-label="${o.label}">${(['text', 'white', 'box', 'line'] as const).map(
+        (k) => html`<button type="button" class="button button-quiet" data-marks-add="${k}" disabled>${copy.marksAdd[k]}</button>`,
+      )}</div>
+<div class="marks-props">
+<div class="marks-text"><label for="${id}-text">${copy.marksText}</label>
+<textarea id="${id}-text" rows="3" maxlength="2000" data-marks-text disabled></textarea></div>
+<label>${copy.marksSize} <select data-marks-size disabled>${(['s', 'm', 'l', 'xl'] as const).map(
+        (k) => html`<option value="${k}"${k === 'm' ? html` selected` : ''}>${copy.marksSizes[k]}</option>`,
+      )}</select></label>
+<label>${copy.marksColor} <select data-marks-color disabled>${(['black', 'blue', 'red'] as const).map(
+        (k) => html`<option value="${k}">${copy.marksColors[k]}</option>`,
+      )}</select></label>
+<button type="button" class="button button-quiet" data-marks-delete disabled>${copy.marksDelete}</button>
+</div>
+<p class="hint" data-marks-empty>${copy.marksEmpty}</p>
+<div class="marks-stage" data-marks-stage data-marks-alt="${copy.marksImage}" tabindex="-1" hidden></div>
+<p class="hint" data-marks-count aria-live="polite"></p>
+<input type="hidden" id="${id}" name="${o.id}" value="">
+</fieldset>`;
     case 'form':
       // Filled in by src/shell/formfields.ts once the worker has read the fields.
       return html`<fieldset class="field field-form" data-form="${o.id}"${show}>
