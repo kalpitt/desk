@@ -79,7 +79,8 @@ interface ManifestEntry {
 /**
  * Licence texts of a package: the licence files in its own folder, plus any in the folders between it and
  * each file we ship from it (pdf.js keeps the licences of its WASM decoders next to them in wasm/).
- * Falls back to licenses/texts/<file> for a package that ships no licence file.
+ * Adds licenses/texts/<file> when it exists: the licence of a package that ships none, or an extra licence for
+ * code compiled into the package.
  */
 async function licenceText(dir: string, files: readonly string[], fallback: string): Promise<string> {
   const folders = new Set([dir]);
@@ -94,8 +95,10 @@ async function licenceText(dir: string, files: readonly string[], fallback: stri
       parts.push({ label: relative(join(ROOT, dir), join(abs, name)).split('\\').join('/'), text: await readFile(join(abs, name), 'utf8') });
     }
   }
+  // Our own copy: the whole licence for a package that ships none, or an extra licence for code compiled into
+  // the package under another licence (zxing-cpp inside zxing-wasm's .wasm files is Apache-2.0).
   const own = join(ROOT, 'licenses/texts', fallback);
-  if (parts.length === 0 && existsSync(own)) parts.push({ label: fallback, text: await readFile(own, 'utf8') });
+  if (existsSync(own)) parts.push({ label: `licenses/texts/${fallback}`, text: await readFile(own, 'utf8') });
   if (parts.length === 0) throw new Error(`${dir} has no licence file: add its licence text as licenses/texts/${fallback}`);
   if (parts.length === 1) return parts[0]!.text;
   return parts.map((p) => `==== ${p.label} ====\n\n${p.text.trim()}\n`).join('\n');
