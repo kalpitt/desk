@@ -59,6 +59,9 @@
   "sort-lines": {
     "tests": 8
   },
+  "split-pdf": {
+    "tests": 11
+  },
   "text-compare": {
     "tests": 8
   },

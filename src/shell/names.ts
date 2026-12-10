@@ -21,11 +21,22 @@ export function stemOf(name: string): string {
   return letters.slice(0, MAX_STEM).join('').trim() || 'file';
 }
 
-/** "Holiday.PNG" compressed to JPG -> "Holiday-compressed-by-desk.jpg". A file this tool already made keeps one suffix. */
-export function fileName(original: string, stamp: string, ext: string): string {
+/**
+ * "Holiday.PNG" compressed to JPG -> "Holiday-compressed-by-desk.jpg". A file this tool already made keeps one suffix.
+ * `part` tells apart several files made from one, such as the parts of a split PDF: "report-pages-1-3-split-by-desk.pdf".
+ */
+export function fileName(original: string, stamp: string, ext: string, part?: string): string {
   const stem = stemOf(original);
   const end = `-${suffix(stamp)}`;
-  return `${stem.toLowerCase().endsWith(end) ? stem : stem + end}.${ext}`;
+  const done = stem.toLowerCase().endsWith(end);
+  const label = part ? partLabel(part) : '';
+  if (!label) return `${done ? stem : stem + end}.${ext}`;
+  return `${done ? stem.slice(0, -end.length) : stem}-${label}${end}.${ext}`;
+}
+
+/** Letters, digits and hyphens only, at most 40 characters. */
+function partLabel(part: string): string {
+  return part.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 }
 
 /** For results with no one original name: typed text, or a ZIP of several files. */
