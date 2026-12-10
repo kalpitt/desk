@@ -102,6 +102,17 @@ export type OptionSpec = (
       maxBytes: number;
     }
   | {
+      /**
+       * An area of the chosen picture, picked by dragging a box over it or by typing its position and size in pixels
+       * (Crop image). The value is "left,top,width,height" in the picture's own pixels, upright, or "" for the whole
+       * picture. `ratio` names a select option whose values are "free" or "W:H" (such as "16:9"); the box keeps that shape.
+       */
+      type: 'region';
+      id: string;
+      label: string;
+      ratio?: string;
+    }
+  | {
       /** A colour picker. The value is always 6-digit hex such as #ffffff: anything else falls back to the default. */
       type: 'color';
       id: string;
@@ -187,7 +198,7 @@ export interface OutputFile {
 }
 
 /** Notices ToolShell knows how to word. Tools pick a code, never write their own text. */
-export type NoticeCode = 'not-smaller' | 'target-missed' | 'identical' | 'invalid-input' | 'first-frame' | 'no-text' | 'left-out' | 'no-files' | 'cover-only' | 'not-locked' | 'turn-setting';
+export type NoticeCode = 'not-smaller' | 'target-missed' | 'identical' | 'invalid-input' | 'first-frame' | 'no-text' | 'left-out' | 'no-files' | 'cover-only' | 'not-locked' | 'turn-setting' | 'whole-picture';
 
 /** One piece of a comparison of two texts: unchanged, only in the second text, or only in the first. */
 export interface DiffPart {

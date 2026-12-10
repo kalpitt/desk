@@ -20,6 +20,9 @@
   "create-zip": {
     "tests": 19
   },
+  "crop-image": {
+    "tests": 14
+  },
   "csv-json": {
     "tests": 14
   },
