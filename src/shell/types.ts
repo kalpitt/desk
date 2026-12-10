@@ -142,10 +142,15 @@ export interface OutputFile {
   part?: string;
   /** Size of the file this one was made from, for tools that give one file back per file in (ToolShell shows the saving). */
   before?: number;
+  /**
+   * The file's own name, used as is instead of a made-up one (ToolShell still drops folders and unsafe characters).
+   * Only for files taken out of a ZIP, which keep their names (decided by Kalpit, 10 Dec).
+   */
+  name?: string;
 }
 
 /** Notices ToolShell knows how to word. Tools pick a code, never write their own text. */
-export type NoticeCode = 'not-smaller' | 'target-missed' | 'identical' | 'invalid-input' | 'first-frame' | 'no-text';
+export type NoticeCode = 'not-smaller' | 'target-missed' | 'identical' | 'invalid-input' | 'first-frame' | 'no-text' | 'left-out' | 'no-files';
 
 /** One piece of a comparison of two texts: unchanged, only in the second text, or only in the first. */
 export interface DiffPart {
@@ -184,6 +189,7 @@ export type ErrorCode =
   | 'bad-pattern'
   | 'bad-pages'
   | 'over-capacity'
+  | 'zip-bomb'
   | 'timeout'
   | 'cancelled'
   | 'out-of-memory'

@@ -354,6 +354,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     }
     if (r.files && r.files.length > 0) {
       const names = uniqueNames(r.files.map((f) => {
+        if (f.name !== undefined) return f.name;
         const source = sources[f.from ?? 0];
         return source === undefined ? plainName(def.stamp, f.ext) : fileName(source, def.stamp, f.ext, f.part);
       }));
