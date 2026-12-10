@@ -8,6 +8,9 @@
   "compress-image": {
     "tests": 28
   },
+  "convert-to-webp": {
+    "tests": 5
+  },
   "csv-json": {
     "tests": 14
   },
