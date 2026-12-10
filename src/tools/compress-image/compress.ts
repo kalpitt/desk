@@ -37,7 +37,8 @@ const EXT: Record<ImageKind, string> = { jpeg: 'jpg', png: 'png', webp: 'webp' }
 // Plain JavaScript resizing only: pica's own workers would come from blob: URLs, which the CSP blocks.
 const pica = new Pica({ features: ['js'] });
 
-async function shrink(px: Pixels, width: number, height: number): Promise<Pixels> {
+/** High-quality resize (Lanczos), bigger or smaller. Also used by Resize image. */
+export async function resizePixels(px: Pixels, width: number, height: number): Promise<Pixels> {
   const out = await pica.resizeBuffer({ src: px.data, width: px.width, height: px.height, toWidth: width, toHeight: height });
   return { data: new Uint8ClampedArray(out.buffer as ArrayBuffer, out.byteOffset, out.byteLength), width, height };
 }
@@ -50,7 +51,7 @@ function encoder(kind: ImageKind, codecs: Codecs): (px: Pixels, quality: number)
 }
 
 /** Highest quality from 10 to 95 whose file fits in `target` bytes, by halving the range: at most 7 tries. */
-async function fitByQuality(
+export async function fitByQuality(
   encode: (q: number) => Promise<Uint8Array>,
   target: number,
   onTry: (n: number) => void = () => {},
@@ -130,7 +131,7 @@ export async function compressImage(
     const width = Math.round(px.width * ratio);
     const height = Math.round(px.height * ratio);
     if (Math.min(width, height) < LIMITS.minSide) break;
-    px = await shrink(px, width, height);
+    px = await resizePixels(px, width, height);
     // One encode per step, at a middle quality: from here on, detail comes from pixels rather than quality.
     const bytes = await encode(px, SHRINK_QUALITY);
     onStep(0.7 + 0.25 * ((tries + 1) / 12));
