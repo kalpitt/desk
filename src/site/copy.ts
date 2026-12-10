@@ -99,6 +99,7 @@ export const copy = {
     'no-text': 'No text was found. The pages may be scanned pictures of text, which this tool cannot read.',
     'left-out': 'At least one item could not be unpacked here, so it was left out. The list below says which, and why.',
     'no-files': 'This ZIP has no files in it, only empty folders or nothing at all.',
+    'cover-only': 'At least one PDF has only one page, which was left without a number as you asked, so it comes back unchanged.',
   } satisfies Record<NoticeCode, string>,
 
   error(code: ErrorCode, ctx: ErrorContext): string {
