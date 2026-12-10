@@ -970,3 +970,72 @@ textarea {
   border: 1px solid var(--rule);
   background: var(--sheet);
 }
+
+/* Area picker (OptionSpec 'region'): the picture with a box over it, and four number boxes. */
+.field-region {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.region-stage {
+  position: relative;
+  display: inline-block;
+  /* .field is a column flex box, which would stretch the stage wider than the picture and misplace the box. */
+  align-self: flex-start;
+  max-width: 100%;
+  margin: 0.5rem 0;
+  touch-action: none;
+  user-select: none;
+}
+
+.region-stage img {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  width: auto;
+  height: auto;
+}
+
+.region-box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  outline: 1px solid var(--ink);
+  /* Dims everything outside the box. */
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45);
+  cursor: move;
+}
+
+.region-stage {
+  overflow: hidden;
+}
+
+.region-box:focus-visible {
+  outline: 3px solid var(--focus);
+}
+
+.region-handle {
+  position: absolute;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: #fff;
+  border: 1px solid var(--ink);
+}
+
+/* Inside the box's corners, so a box at the picture's edge still has its handles in reach. */
+.region-handle[data-handle='nw'] { left: 0; top: 0; cursor: nwse-resize; }
+.region-handle[data-handle='ne'] { right: 0; top: 0; cursor: nesw-resize; }
+.region-handle[data-handle='sw'] { left: 0; bottom: 0; cursor: nesw-resize; }
+.region-handle[data-handle='se'] { right: 0; bottom: 0; cursor: nwse-resize; }
+
+.region-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.region-numbers input {
+  width: 6.5rem;
+}

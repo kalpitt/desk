@@ -69,6 +69,20 @@ ${o.secret
 <input id="${id}" name="${o.id}" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
 <p class="hint">PNG, JPG or WebP, up to ${formatBytes(o.maxBytes)}.</p>
 </div>`;
+    case 'region':
+      // The picture and the box are filled in by src/shell/region.ts once a file is chosen. The number boxes do
+      // everything the box does, for keyboards and screen readers.
+      return html`<fieldset class="field field-region" data-region="${o.id}"${o.ratio ? html` data-region-ratio="${o.ratio}"` : ''}${show}>
+<legend>${o.label}</legend>
+<p class="hint" data-region-empty>${copy.regionEmpty}</p>
+<div class="region-stage" data-region-stage data-region-alt="${copy.regionImage}" hidden>
+<div class="region-box" data-region-box tabindex="0" role="group" aria-label="${copy.regionBox}"><span class="region-handle" data-handle="nw"></span><span class="region-handle" data-handle="ne"></span><span class="region-handle" data-handle="sw"></span><span class="region-handle" data-handle="se"></span></div>
+</div>
+<div class="region-numbers">${(['x', 'y', 'w', 'h'] as const).map(
+        (k) => html`<label>${copy.regionField[k]} <input type="number" inputmode="numeric" min="${k === 'w' || k === 'h' ? 1 : 0}" step="1" data-region-n="${k}"></label>`,
+      )}</div>
+<input type="hidden" id="${id}" name="${o.id}" value="">
+</fieldset>`;
     case 'color':
       return html`<div class="field field-color"${show}>
 <label for="${id}">${o.label}</label>

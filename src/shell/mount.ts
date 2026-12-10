@@ -6,6 +6,7 @@ import { formatBytes, formatNumber, formatSaving } from './format.ts';
 import { PreviewQueue } from './previews.ts';
 import { runJob } from './runner.ts';
 import { droppedEntries, walkEntries } from './folders.ts';
+import { mountRegion } from './region.ts';
 import { fileName, plainName, topFolder } from './names.ts';
 import { mountWait } from './wait.ts';
 import type { ErrorCode, JobInput, OptionValues, ToolDefinition, ToolResult } from './types.ts';
@@ -70,6 +71,9 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   const textFileInput = opt<HTMLInputElement>(root, '[data-text-file]');
   const textFileName = opt<HTMLElement>(root, '[data-text-file-name]');
   const textFileClear = opt<HTMLButtonElement>(root, '[data-text-file-clear]');
+  // Area pickers (OptionSpec 'region') show the first chosen file.
+  const regions = [...root.querySelectorAll<HTMLElement>('[data-region]')].map((f) => mountRegion(f, copy.regionSize));
+  let regionFile: File | null = null;
   /** A file chosen instead of text, for text tools that also take a file (TextInput.file). */
   let textFile: File | null = null;
 
@@ -159,6 +163,11 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   };
 
   const renderFiles = () => {
+    const first = files[0] ?? null;
+    if (first !== regionFile) {
+      regionFile = first;
+      for (const r of regions) r.setFile(first);
+    }
     if (!fileList) return;
     rows.clear();
     const reorderable = canReorder && files.length > 1;
@@ -274,11 +283,12 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         continue;
       }
       if (!el) {
-        values[o.id] = o.default;
+        values[o.id] = o.type === 'region' ? '' : o.default;
         continue;
       }
       if (o.type === 'checkbox') values[o.id] = (el as HTMLInputElement).checked;
       else if (o.type === 'text') values[o.id] = el.value.slice(0, o.maxChars);
+      else if (o.type === 'region') values[o.id] = /^\d+,\d+,\d+,\d+$/.test(el.value) ? el.value : '';
       else if (o.type === 'color') values[o.id] = /^#[0-9a-f]{6}$/i.test(el.value) ? el.value.toLowerCase() : o.default;
       else if (o.type === 'number') {
         const n = Number(el.value);
