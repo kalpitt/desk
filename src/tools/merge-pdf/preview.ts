@@ -10,6 +10,8 @@ import type { InputFile, PreviewResult } from '../../shell/types.ts';
 
 /** Longest side of a thumbnail, in pixels. Small, so a hostile page size cannot use up memory. */
 export const THUMB_PX = 160;
+/** Longest side of a large preview (the page an area is picked on). Kept well under ToolShell's size limit. */
+export const BIG_PX = 1600;
 
 /** Canvases for pdf.js in a worker, where there is no document to make <canvas> elements. */
 class OffscreenCanvasFactory {
@@ -88,8 +90,9 @@ export function openPdfJs(bytes: ArrayBuffer | Uint8Array, maxImageSize = 16_000
   });
 }
 
-export async function previewPdf(file: InputFile): Promise<PreviewResult> {
-  // Images over 16 megapixels are skipped in thumbnails.
+export async function previewPdf(file: InputFile, size?: number): Promise<PreviewResult> {
+  const px = size === undefined ? THUMB_PX : Math.min(BIG_PX, Math.max(THUMB_PX, Math.round(size)));
+  // Images over 16 megapixels are skipped in previews.
   const task = openPdfJs(file.bytes);
   try {
     const doc: PDFDocumentProxy = await task.promise;
@@ -98,15 +101,17 @@ export async function previewPdf(file: InputFile): Promise<PreviewResult> {
     const base = page.getViewport({ scale: 1 });
     const longest = Math.max(base.width, base.height);
     if (!(longest > 0)) return { pages };
-    const viewport = page.getViewport({ scale: THUMB_PX / longest });
+    const viewport = page.getViewport({ scale: px / longest });
     const canvas = new OffscreenCanvas(Math.max(1, Math.round(viewport.width)), Math.max(1, Math.round(viewport.height)));
     const context = canvas.getContext('2d');
     if (!context) return { pages };
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, canvas.width, canvas.height);
     await page.render({ canvasContext: context as unknown as CanvasRenderingContext2D, canvas: null, viewport, annotationMode: 0 } as unknown as Parameters<typeof page.render>[0]).promise;
-    const blob = await canvas.convertToBlob({ type: 'image/png' });
-    return { pages, image: { bytes: await blob.arrayBuffer(), type: 'image/png' } };
+    // A large preview is a JPEG: a page full of photos as a PNG this size could be several megabytes.
+    const type = size === undefined ? 'image/png' : 'image/jpeg';
+    const blob = await canvas.convertToBlob(type === 'image/jpeg' ? { type, quality: 0.85 } : { type });
+    return { pages, image: { bytes: await blob.arrayBuffer(), type } };
   } finally {
     await task.destroy();
   }
