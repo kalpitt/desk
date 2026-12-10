@@ -18,7 +18,7 @@ export interface LicenceEntry {
 }
 
 function card(t: ToolDefinition): Safe {
-  const accepts = t.input.kind === 'files' ? t.input.accepts.join(' ') : 'text';
+  const accepts = t.input.kind === 'files' ? t.input.accepts.join(' ') : t.input.kind;
   return html`<li class="card" data-accepts="${accepts}"><a href="/${t.slug}"><span class="card-name">${t.name}</span><span class="card-lead">${t.lead}</span></a></li>`;
 }
 

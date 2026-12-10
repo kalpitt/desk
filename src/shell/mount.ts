@@ -44,7 +44,9 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     busy: q<HTMLElement>(root, '[data-stage="busy"]'),
     result: q<HTMLElement>(root, '[data-stage="result"]'),
   };
-  const live = def.input.kind === 'text' && def.input.live === true;
+  // Generators (input kind 'none') run like live tools: on opening, on every option change, and on their own button.
+  const generator = def.input.kind === 'none';
+  const live = (def.input.kind === 'text' && def.input.live === true) || generator;
   // Live tools have no run or reset button: they run as the user types.
   const runBtn = live ? null : q<HTMLButtonElement>(root, '[data-run]');
   const cancelBtn = q<HTMLButtonElement>(root, '[data-cancel]');
@@ -511,10 +513,12 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
               kind: 'files',
               files: await Promise.all(chosen.map(async (f) => ({ name: f.name, type: f.type, bytes: await f.arrayBuffer() }))),
             };
-      } else {
+      } else if (def.input.kind === 'text') {
         const text = textInput?.value ?? '';
         validateText(def.input, text);
         input = { kind: 'text', text };
+      } else {
+        input = { kind: 'none' };
       }
     } catch (err) {
       if (err instanceof ToolError) fail(err.code, err.fileIndex, chosen);
@@ -526,7 +530,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     controller = job;
     previews?.pause();
     progress.removeAttribute('value');
-    jobFileCount = input.kind === 'text' ? 0 : input.files.length;
+    jobFileCount = input.kind === 'files' || input.kind === 'blobs' ? input.files.length : 0;
     let lastPct = -1;
     // Jobs that finish within BUSY_DELAY_MS go straight to the result: no flash of the wait screen, and no added delay.
     let busyShown = false;
@@ -582,10 +586,12 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     liveJob = null;
     const text = textInput?.value ?? '';
     clearError();
-    if (def.input.kind !== 'text') return;
+    if (def.input.kind === 'files') return;
     const file = textFile;
     let input: JobInput;
-    if (file) {
+    if (def.input.kind === 'none') {
+      input = { kind: 'none' };
+    } else if (file) {
       const max = def.input.file?.maxFileBytes ?? 0;
       if (file.size === 0 || file.size > max) {
         stages.result.hidden = true;
@@ -761,5 +767,13 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   show('input');
   // A live tool whose text box was filled before the script loaded (or kept by the browser) shows its result at once.
   if (live && textInput && textInput.value.length > 0) void runLive();
+  // A generator shows a first result straight away, and makes a new one on its button.
+  if (generator) {
+    root.querySelector<HTMLButtonElement>('[data-again]')?.addEventListener('click', () => {
+      say(copy.generated);
+      void runLive();
+    });
+    void runLive();
+  }
   root.dataset.ready = 'true';
 }

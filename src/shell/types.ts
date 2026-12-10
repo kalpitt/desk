@@ -49,6 +49,15 @@ export interface TextInput {
   file?: { maxFileBytes: number };
 }
 
+/**
+ * No input at all: the tool makes something from its options alone (UUID generator, Password generator).
+ * It runs when the page opens and whenever an option changes, like a live tool; the action button runs it again.
+ * The worker gets { kind: 'none' }.
+ */
+export interface NoInput {
+  kind: 'none';
+}
+
 /** Show an option only while a select option has a given value, for example a size box only in "By size" mode. */
 export interface ShowIf {
   option: string;
@@ -151,7 +160,7 @@ export interface ToolDefinition {
   lead: string;
   /** Label of the main button, for example "Merge PDFs". */
   action: string;
-  input: FileInput | TextInput;
+  input: FileInput | TextInput | NoInput;
   options: readonly OptionSpec[];
   /** Hard time limit for one run, in milliseconds. The worker is stopped after this. */
   timeoutMs: number;
@@ -202,7 +211,7 @@ export interface OutputFile {
 }
 
 /** Notices ToolShell knows how to word. Tools pick a code, never write their own text. */
-export type NoticeCode = 'not-smaller' | 'target-missed' | 'identical' | 'invalid-input' | 'first-frame' | 'no-text' | 'left-out' | 'no-files' | 'cover-only' | 'not-locked' | 'turn-setting' | 'whole-picture' | 'whole-page';
+export type NoticeCode = 'not-smaller' | 'target-missed' | 'identical' | 'invalid-input' | 'first-frame' | 'no-text' | 'left-out' | 'no-files' | 'cover-only' | 'not-locked' | 'turn-setting' | 'whole-picture' | 'whole-page' | 'weak-password';
 
 /** One piece of a comparison of two texts: unchanged, only in the second text, or only in the first. */
 export interface DiffPart {
@@ -236,7 +245,8 @@ export interface LazyFile {
 export type JobInput =
   | { kind: 'files'; files: InputFile[] }
   | { kind: 'blobs'; files: LazyFile[] }
-  | { kind: 'text'; text: string };
+  | { kind: 'text'; text: string }
+  | { kind: 'none' };
 
 export type ErrorCode =
   | 'no-input'
@@ -257,6 +267,7 @@ export type ErrorCode =
   | 'zip-bomb'
   | 'bad-logo'
   | 'no-area'
+  | 'no-characters'
   | 'passwords-differ'
   | 'wrong-password'
   | 'timeout'
