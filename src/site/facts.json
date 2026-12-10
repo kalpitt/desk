@@ -59,6 +59,9 @@
   "remove-line-breaks": {
     "tests": 8
   },
+  "remove-photo-metadata": {
+    "tests": 9
+  },
   "resize-image": {
     "tests": 15
   },
