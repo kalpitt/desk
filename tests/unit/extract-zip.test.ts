@@ -4,7 +4,7 @@ import { strToU8, zipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
 import { crc32 } from '../../src/shell/crc32.ts';
-import { LIMITS, listZip, safeText, shortName, unpack } from '../../src/tools/extract-zip/unzip.ts';
+import { LIMITS, listZip, safeText, shortName, unpack, unpackBlob } from '../../src/tools/extract-zip/unzip.ts';
 import { hostileFiles, makeZipBomb } from '../fixtures/hostile.ts';
 import { makeZip } from '../support/zip.ts';
 
@@ -37,6 +37,36 @@ describe('crc32', () => {
 });
 
 describe('unpacking', () => {
+  it('unpacks a big file straight into a Blob in 8 MB pieces, byte for byte, with its kind read from the first bytes', async () => {
+    const big = new Uint8Array(17 * 1024 * 1024 + 5);
+    for (let i = 0; i < big.length; i++) big[i] = (i * 7) % 249;
+    big.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    for (const level of [0, 6] as const) {
+      const zip = zipSync({ 'big.png': [big, { level }] });
+      const e = listZip(zip, 0).files[0]!;
+      const heads: number[] = [];
+      const blob = unpackBlob(zip, e, 0, (head) => {
+        heads.push(head.length);
+        return head[0] === 0x89 ? 'image/png' : 'application/octet-stream';
+      });
+      expect(blob.type).toBe('image/png');
+      expect(heads).toEqual([4096]);
+      expect(blob.size).toBe(big.length);
+      expect(Buffer.compare(new Uint8Array(await blob.arrayBuffer()), big)).toBe(0);
+    }
+    const tiny = zipSync({ 'a.txt': strToU8('₹ हिंदी') });
+    const blob = unpackBlob(tiny, listZip(tiny, 0).files[0]!, 0, () => 'application/octet-stream');
+    expect(dec(new Uint8Array(await blob.arrayBuffer()))).toBe('₹ हिंदी');
+  }, 60_000);
+
+  it('a damaged file is refused by the Blob path too, not handed over broken', () => {
+    const zip = zipSync({ 'x.bin': [new Uint8Array(100_000).fill(3), { level: 6 }] });
+    const e = listZip(zip, 0).files[0]!;
+    expect(errorOf(() => unpackBlob(zip, { ...e, crc: (e.crc ^ 1) >>> 0 }, 0, () => 'x'))).toBe('damaged');
+    expect(errorOf(() => unpackBlob(zip, { ...e, size: e.size - 1 }, 0, () => 'x'))).toBe('damaged');
+    expect(errorOf(() => unpackBlob(zip, { ...e, size: e.size + 1 }, 0, () => 'x'))).toBe('damaged');
+  });
+
   it('gives back every file byte for byte, with Hindi names, folders and ₹ text', () => {
     const big = new Uint8Array(3_000_000);
     for (let i = 0; i < big.length; i++) big[i] = (i * 7919) % 251;

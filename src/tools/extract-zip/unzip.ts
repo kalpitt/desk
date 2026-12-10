@@ -215,21 +215,31 @@ export function listZip(bytes: Uint8Array, file: number): Listing {
   return { files, folders: folders.size };
 }
 
-/** Unpacks one file. Its stated size is a hard limit: a file that unpacks to more, or less, or fails its CRC check, is damaged. */
-export function unpack(bytes: Uint8Array, e: Entry, file: number, onBytes?: (packedDone: number) => void): Uint8Array {
+/**
+ * Unpacks one file, handing its bytes to `sink` piece by piece, so no copy of the whole file is ever needed.
+ * Its stated size is a hard limit: a file that unpacks to more, or less, or fails its CRC check, is damaged.
+ * The checksum is worked out as the pieces go by; `sink` must copy what it keeps, before the end is checked.
+ */
+export function unpackTo(bytes: Uint8Array, e: Entry, file: number, sink: (piece: Uint8Array) => void, onBytes?: (packedDone: number) => void): void {
   const damaged = () => new ToolError('damaged', file);
   const packed = bytes.subarray(e.dataStart, e.dataStart + e.packedSize);
-  let out: Uint8Array;
+  let crc = 0;
+  let written = 0;
+  const take = (piece: Uint8Array) => {
+    if (written + piece.length > e.size) throw damaged();
+    crc = crc32(piece, crc);
+    written += piece.length;
+    sink(piece);
+  };
   if (e.method === 0) {
-    out = packed.slice();
+    for (let at = 0; at < packed.length; at += CHUNK) {
+      take(packed.subarray(at, at + CHUNK));
+      onBytes?.(Math.min(packed.length, at + CHUNK));
+    }
   } else {
-    out = new Uint8Array(e.size);
-    let written = 0;
     let finished = false;
     const inflater = new Inflate((chunk, final) => {
-      if (written + chunk.length > out.length) throw damaged();
-      out.set(chunk, written);
-      written += chunk.length;
+      take(chunk);
       if (final) finished = true;
     });
     try {
@@ -242,8 +252,54 @@ export function unpack(bytes: Uint8Array, e: Entry, file: number, onBytes?: (pac
       if (err instanceof ToolError) throw err;
       throw damaged();
     }
-    if (!finished || written !== out.length) throw damaged();
+    if (!finished) throw damaged();
   }
-  if (crc32(out) !== e.crc) throw damaged();
+  if (written !== e.size || crc >>> 0 !== e.crc >>> 0) throw damaged();
+}
+
+/** Unpacks one file into one array (for small files and tests). Same checks as `unpackTo`. */
+export function unpack(bytes: Uint8Array, e: Entry, file: number, onBytes?: (packedDone: number) => void): Uint8Array {
+  const out = new Uint8Array(e.size);
+  let at = 0;
+  unpackTo(bytes, e, file, (piece) => {
+    out.set(piece, at);
+    at += piece.length;
+  }, onBytes);
   return out;
+}
+
+/** Bytes gathered before they are handed to the browser as one Blob piece, which it can keep outside the worker's memory. */
+const PIECE = 8 * 1024 * 1024;
+
+/**
+ * Unpacks one file straight into a Blob, 8 MB at a time, so a 600 MB file never sits whole in the worker's memory.
+ * Also gives back the file's first bytes, to tell what kind of file it is.
+ */
+export function unpackBlob(bytes: Uint8Array, e: Entry, file: number, type: (head: Uint8Array) => string, onBytes?: (packedDone: number) => void): Blob {
+  const pieces: Blob[] = [];
+  let buf = new Uint8Array(Math.min(PIECE, e.size));
+  let fill = 0;
+  let kept = 0;
+  let head: Uint8Array | undefined;
+  unpackTo(bytes, e, file, (piece) => {
+    let from = 0;
+    while (from < piece.length) {
+      const n = Math.min(buf.length - fill, piece.length - from);
+      buf.set(piece.subarray(from, from + n), fill);
+      fill += n;
+      from += n;
+      if (fill === buf.length) {
+        head ??= buf.slice(0, 4096);
+        pieces.push(new Blob([buf]));
+        kept += buf.length;
+        buf = new Uint8Array(Math.min(PIECE, e.size - kept));
+        fill = 0;
+      }
+    }
+  }, onBytes);
+  if (fill > 0) {
+    head ??= buf.slice(0, 4096);
+    pieces.push(new Blob([buf.subarray(0, fill)]));
+  }
+  return new Blob(pieces, { type: type(head ?? new Uint8Array(0)) });
 }

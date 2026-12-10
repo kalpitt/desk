@@ -36,7 +36,7 @@
     "tests": 14
   },
   "extract-zip": {
-    "tests": 21
+    "tests": 23
   },
   "fill-pdf-form": {
     "tests": 10
