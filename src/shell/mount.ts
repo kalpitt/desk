@@ -9,7 +9,7 @@ import { fileName, plainName } from './names.ts';
 import { mountWait } from './wait.ts';
 import type { ErrorCode, JobInput, OptionValues, ToolDefinition, ToolResult } from './types.ts';
 import { validateFiles, validateText } from './validate.ts';
-import { uniqueNames, zipFiles } from './zip.ts';
+import { entryName, uniqueNames, zipFiles } from './zip.ts';
 
 type Stage = 'input' | 'busy' | 'result';
 
@@ -354,7 +354,8 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     }
     if (r.files && r.files.length > 0) {
       const names = uniqueNames(r.files.map((f) => {
-        if (f.name !== undefined) return f.name;
+        // A file's own name (Extract ZIP): entryName drops folders, control characters and leading dots, and turns ".." into "file".
+        if (f.name !== undefined) return entryName(f.name);
         const source = sources[f.from ?? 0];
         return source === undefined ? plainName(def.stamp, f.ext) : fileName(source, def.stamp, f.ext, f.part);
       }));
