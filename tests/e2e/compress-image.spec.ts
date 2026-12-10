@@ -17,6 +17,7 @@ const wasm = (pkg: string) => new URL(`../../node_modules/${pkg}`, import.meta.u
 // Test images are made with the same encoders in Node, at a very high quality, like a camera's own JPG.
 const codecs = new Codecs(async (path) => WebAssembly.compile(await readFile(path)), {
   jpeg: wasm('@jsquash/jpeg/codec/enc/mozjpeg_enc.wasm'),
+  jpegDec: wasm('@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm'),
   webp: wasm('@jsquash/webp/codec/enc/webp_enc.wasm'),
   webpSimd: wasm('@jsquash/webp/codec/enc/webp_enc_simd.wasm'),
   oxipng: wasm('@jsquash/oxipng/codec/pkg/squoosh_oxipng_bg.wasm'),
