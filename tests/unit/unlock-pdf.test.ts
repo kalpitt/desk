@@ -63,9 +63,11 @@ describe('unlocking', () => {
 
   it('an empty box opens a file that only limits printing or copying', async () => {
     const limited = await lock('AES-256', '');
-    const r = await unlock(limited, '');
-    expect(r.wasLocked).toBe(true);
-    expect(Buffer.from(r.bytes).includes('/Encrypt')).toBe(false);
+    for (const typed of ['', 'typed anyway']) {
+      const r = await unlock(limited, typed);
+      expect(r.wasLocked).toBe(true);
+      expect(Buffer.from(r.bytes).includes('/Encrypt')).toBe(false);
+    }
   });
 
   it('a PDF without a password comes back byte for byte', async () => {
@@ -76,8 +78,9 @@ describe('unlocking', () => {
   });
 
   it('tries the typed form and the NFKC form of a password', () => {
-    expect(candidates('ﬁle')).toEqual(['file', 'ﬁle']);
-    expect(candidates('abc')).toEqual(['abc']);
+    expect(candidates('ﬁle')).toEqual(['file', 'ﬁle', '']);
+    expect(candidates('abc')).toEqual(['abc', '']);
+    expect(candidates('')).toEqual(['']);
   });
 });
 

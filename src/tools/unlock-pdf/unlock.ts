@@ -6,10 +6,11 @@ import { openPdf, type MergeInput } from '../merge-pdf/merge.ts';
 
 /**
  * The ways a typed password may have been stored: AES-256 files use the NFKC (SASLprep) form, older files the
- * characters as typed. An empty box tries the empty password, which opens files that only limit printing or copying.
+ * characters as typed. The empty password comes last: it opens files that only limit printing or copying, even
+ * when someone typed a password for one of those.
  */
 export function candidates(password: string): string[] {
-  return [...new Set([password.normalize('NFKC'), password])];
+  return [...new Set([password.normalize('NFKC'), password, ''])];
 }
 
 export async function unlockPdf(file: MergeInput, fileIndex: number, password: string): Promise<{ bytes: Uint8Array; wasLocked: boolean }> {
