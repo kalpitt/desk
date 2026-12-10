@@ -6,6 +6,15 @@ import { pickPages, type PageRange } from '../rotate-pdf/pages.ts';
 export const MAX_PAGE_PIXELS = 40_000_000;
 /** Most pages drawn in one go: each one is a separate download. */
 export const MAX_PAGES = 500;
+/** Most bytes held for all pictures together, so many pages at a high resolution cannot use up the tab's memory. */
+export const MAX_OUTPUT_BYTES = 600_000_000;
+
+/** Adds one picture's size to the running total, and stops the job once the total passes the limit. */
+export function addOutput(held: number, bytes: number, limit = MAX_OUTPUT_BYTES): number {
+  const total = held + bytes;
+  if (total > limit) throw new ToolError('too-complex', 0);
+  return total;
+}
 
 /** Pixels for a page of `width` × `height` points (1/72 inch) at `dpi` dots per inch. */
 export function pagePixels(width: number, height: number, dpi: number): { width: number; height: number; scale: number } {

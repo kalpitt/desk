@@ -1,7 +1,7 @@
 // PDF to JPG: page sizes and page choice. Drawing itself needs a browser and is tested in tests/e2e/pdf-to-jpg.spec.ts.
 import { describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
-import { checkPage, MAX_PAGES, pagePixels, pagesToDraw } from '../../src/tools/pdf-to-jpg/plan.ts';
+import { addOutput, checkPage, MAX_OUTPUT_BYTES, MAX_PAGES, pagePixels, pagesToDraw } from '../../src/tools/pdf-to-jpg/plan.ts';
 import { parsePages } from '../../src/tools/rotate-pdf/pages.ts';
 
 describe('PDF to JPG', () => {
@@ -16,6 +16,13 @@ describe('PDF to JPG', () => {
     expect(() => checkPage(0, 100, 150)).toThrow(ToolError);
     expect(() => checkPage(Number.NaN, 100, 150)).toThrow(ToolError);
     expect(checkPage(595.28, 841.89, 600).width).toBe(4961);
+  });
+
+  it('stops once all the pictures together pass the memory limit', () => {
+    let held = 0;
+    held = addOutput(held, MAX_OUTPUT_BYTES - 10);
+    expect(addOutput(held, 10)).toBe(MAX_OUTPUT_BYTES);
+    expect(() => addOutput(held, 11)).toThrow(expect.objectContaining({ code: 'too-complex' }));
   });
 
   it('draws all pages by default, or the pages listed, in order', () => {

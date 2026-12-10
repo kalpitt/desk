@@ -6,7 +6,7 @@ import { defineWorker } from '../../shell/worker-host.ts';
 import { codecs } from '../compress-image/browser.ts';
 import { openPdfJs, previewPdf } from '../merge-pdf/preview.ts';
 import { parsePages } from '../rotate-pdf/pages.ts';
-import { checkPage, pagesToDraw } from './plan.ts';
+import { addOutput, checkPage, pagesToDraw } from './plan.ts';
 
 const DPI: Record<string, number> = { '72': 72, '150': 150, '300': 300, '600': 600 };
 const JPEG_QUALITY = 90;
@@ -31,6 +31,7 @@ defineWorker(async (input, options, ctx) => {
   try {
     const pages = pagesToDraw(ranges, doc.numPages);
     const files: OutputFile[] = [];
+    let held = 0;
     for (const [n, index] of pages.entries()) {
       ctx.progress(n / pages.length);
       let page;
@@ -58,6 +59,7 @@ defineWorker(async (input, options, ctx) => {
         bytes = jpg.slice().buffer;
       }
       canvas.width = canvas.height = 0;
+      held = addOutput(held, bytes.byteLength);
       page.cleanup();
       files.push({ ext: png ? 'png' : 'jpg', from: 0, part: `page-${index + 1}`, type: png ? 'image/png' : 'image/jpeg', bytes });
     }
