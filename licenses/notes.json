@@ -17,5 +17,6 @@
   "diff": "Finds the differences between two texts (Text compare)",
   "@noble/hashes": "Makes MD5, SHA-1, SHA-256 and SHA-512 hashes (Hash generator)",
   "qrcode": "Builds the grid of squares for a QR code (QR code generator)",
-  "dijkstrajs": "Picks the shortest way to store text in a QR code (QR code generator, used by the QR library)"
+  "dijkstrajs": "Picks the shortest way to store text in a QR code (QR code generator, used by the QR library)",
+  "zxing-wasm": "Reads QR codes from pictures (QR code scanner)"
 }
