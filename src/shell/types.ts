@@ -180,6 +180,7 @@ export type ErrorCode =
   | 'locked'
   | 'too-complex'
   | 'bad-pattern'
+  | 'bad-pages'
   | 'over-capacity'
   | 'timeout'
   | 'cancelled'
