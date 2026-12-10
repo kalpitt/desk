@@ -1,4 +1,4 @@
-// Checks behind two launch audit questions, so they stay true as the code and pdf.js change.
+// Checks behind launch audit questions, so they stay true as the code and pdf.js change.
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -30,5 +30,19 @@ describe('page text', () => {
       if (t.startsWith('_')) continue;
       expect(read(`src/tools/${t}/tool.ts`), t).not.toMatch(/offline/i);
     }
+  });
+});
+
+describe('camera', () => {
+  // public/_headers lets only /qr-code-scanner use the camera. A camera button on any other page could never work.
+  it('only the QR code scanner asks for the camera, and only its page allows it', () => {
+    const tools = readdirSync(new URL('../../src/tools', import.meta.url));
+    for (const t of tools) {
+      const asks = /camera:\s*true/.test(read(`src/tools/${t}/tool.ts`));
+      expect(asks, t).toBe(t === 'qr-code-scanner');
+    }
+    const headers = read('public/_headers');
+    expect(headers.match(/camera=\(self\)/g)).toHaveLength(1);
+    expect(headers).toMatch(/\/qr-code-scanner\n {2}! Permissions-Policy\n {2}Permissions-Policy: [^\n]*camera=\(self\)/);
   });
 });

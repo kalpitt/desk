@@ -6,6 +6,7 @@ import { formatBytes, formatNumber, formatSaving } from './format.ts';
 import { bigPreview, pageThumbs, PreviewQueue, readFields } from './previews.ts';
 import { runJob } from './runner.ts';
 import { droppedEntries, walkEntries } from './folders.ts';
+import { cameraAvailable, mountCamera } from './camera.ts';
 import { mountMarks } from './marks.ts';
 import { mountRegion } from './region.ts';
 import { mountPageGrid } from './pagegrid.ts';
@@ -785,7 +786,8 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
 
   runBtn?.addEventListener('click', () => void run());
   cancelBtn.addEventListener('click', () => controller?.abort());
-  resetBtn?.addEventListener('click', () => {
+  /** Back to an empty input stage, as Start again does. */
+  const startOver = () => {
     releaseUrls();
     files = [];
     previews?.clear();
@@ -797,8 +799,37 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     clearError();
     say('');
     show('input');
+  };
+  resetBtn?.addEventListener('click', () => {
+    startOver();
     (fileInput ?? textInput ?? runBtn)?.focus();
   });
+
+  // Use the camera (FileInput.camera): the frame the worker recognised becomes the one chosen file, and the tool runs.
+  const cameraBox = opt<HTMLElement>(root, '[data-camera]');
+  const cameraBtn = opt<HTMLButtonElement>(root, '[data-camera-start]');
+  if (cameraBox && cameraBtn && fileInputDef?.camera && cameraAvailable()) {
+    const camera = mountCamera(
+      cameraBox,
+      workerUrl,
+      copy.camera,
+      say,
+      (file) => {
+        startOver();
+        addFiles([file]);
+        void run();
+      },
+      (code) => {
+        fail(code);
+        cameraBtn.focus();
+      },
+    );
+    cameraBtn.hidden = false;
+    cameraBtn.addEventListener('click', () => {
+      clearError();
+      void camera.start();
+    });
+  }
 
   if (fileInput) {
     fileInput.addEventListener('change', () => {

@@ -47,4 +47,8 @@ defineWorker(async (input, _options, ctx) => {
   }
   const total = found.reduce((n, f) => n + f.texts.length, 0);
   return { text: report(found), metrics: [{ label: 'QR codes found', value: total }] };
+}, undefined, undefined, undefined, async (frame) => {
+  // A quick look at one camera frame. The frame that has a code is then read in full as a normal picture.
+  const codes = await readBarcodes(frame, { formats: ['QRCode'], tryHarder: false, maxNumberOfSymbols: 1 });
+  return codes.some((c) => c.isValid);
 });

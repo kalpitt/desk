@@ -44,6 +44,16 @@ export const copy = {
   remove: (name: string) => `Remove ${name}`,
   removeLabel: 'Remove',
   chooseFolder: 'Choose a folder',
+  cameraStart: 'Use the camera',
+  cameraStop: 'Stop the camera',
+  cameraPlay: 'Show the camera',
+  cameraLabel: 'Camera view',
+  camera: {
+    starting: 'Starting the camera. Your browser may ask you to allow it.',
+    looking: 'Point the camera at the code, with its light border showing. Desk doesn\'t record video.',
+    tapToStart: 'The camera is ready. Press Show the camera to start.',
+    found: 'Found it. Reading the code now.',
+  },
   regionEmpty: 'Choose a picture to see it here.',
   regionImage: 'The chosen picture',
   regionBox: 'Area to keep. Arrow keys move it; Shift with the arrow keys changes its size.',
@@ -205,6 +215,10 @@ export const copy = {
         return `${file} is too complex to handle safely in a browser. Try a smaller or simpler file.`;
       case 'passwords-differ':
         return 'The two passwords are not the same. Type the password again in both boxes.';
+      case 'camera-blocked':
+        return 'Desk is not allowed to use the camera. Allow it for this page in your browser\'s settings, or choose a photo instead.';
+      case 'no-camera':
+        return 'No camera could be started. Another app may be using it. Choose a photo instead.';
       case 'wrong-password':
         return `That is not the password for ${file === 'This file' ? 'this file' : file}. Check it and try again. Desk cannot find or guess a password.`;
       case 'bad-logo':

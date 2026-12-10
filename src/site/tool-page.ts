@@ -187,10 +187,19 @@ ${t.input.file ? html`<div class="text-file">
 <input type="file" id="file-input" class="visually-hidden"${accept ? html` accept="${accept}"` : ''}${input.multiple ? html` multiple` : ''} data-file-input>
 <label for="file-input" class="button button-primary">${copy.chooseFiles(input)}</label>${input.folders ? html`
 <input type="file" id="folder-input" class="visually-hidden" webkitdirectory multiple data-folder-input>
-<label for="folder-input" class="button">${copy.chooseFolder}</label>` : ''}
+<label for="folder-input" class="button">${copy.chooseFolder}</label>` : ''}${input.camera ? html`
+<button type="button" class="button" data-camera-start hidden>${copy.cameraStart}</button>` : ''}
 <p class="dropzone-hint">${copy.dropHint(input)}</p>
 <p class="runs-here">${copy.runsHere}</p>
+</div>${input.camera ? html`
+<div class="camera" data-camera hidden>
+<video data-camera-video playsinline muted aria-label="${copy.cameraLabel}"></video>
+<p class="camera-status" data-camera-status></p>
+<div class="camera-actions">
+<button type="button" class="button button-primary" data-camera-play hidden>${copy.cameraPlay}</button>
+<button type="button" class="button" data-camera-stop>${copy.cameraStop}</button>
 </div>
+</div>` : ''}
 <p class="limits">${copy.fileLimits(input)}</p>
 <ul class="file-list" data-file-list aria-label="Chosen files"></ul>`;
 }
