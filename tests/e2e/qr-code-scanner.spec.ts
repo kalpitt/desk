@@ -27,10 +27,12 @@ test('reads codes from pictures, names a link without opening it, and says when 
 });
 
 test('a picture too big to decode safely is refused from its header with a plain message', async ({ page }) => {
+  const w = await watch(page);
   await page.goto('/qr-code-scanner');
   await expect(page.locator('[data-tool-shell]')).toHaveAttribute('data-ready', 'true');
   const huge = hostileFiles().find((f) => f.name === 'huge.png')!;
   await page.locator('[data-file-input]').setInputFiles({ name: huge.name, mimeType: 'image/png', buffer: Buffer.from(huge.bytes) });
   await page.getByRole('button', { name: 'Scan for QR codes' }).click();
   await expect(page.locator('[data-error]')).toContainText('huge.png is too complex');
+  await expectClean(page, w);
 });

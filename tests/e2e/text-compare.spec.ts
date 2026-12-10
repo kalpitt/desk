@@ -29,6 +29,7 @@ test('marks removed and added words as you type, inline and side by side', async
 });
 
 test('says when the texts are the same, and line mode can ignore extra spaces', async ({ page }) => {
+  const w = await watch(page);
   await open(page);
   await page.getByLabel('Compare', { exact: true }).selectOption('lines');
   await page.getByLabel('First text (the original)').fill('x  =  1\ny = 2');
@@ -37,4 +38,5 @@ test('says when the texts are the same, and line mode can ignore extra spaces', 
   await page.getByLabel('Ignore extra spaces in lines').check();
   await expect(page.locator('[data-notice]')).toHaveText('The two texts are the same.');
   await expect(page.locator('[data-diff] del')).toHaveCount(0);
+  await expectClean(page, w);
 });

@@ -19,8 +19,8 @@ const tool: ToolDefinition = {
     maxTotalBytes: 300_000_000,
   },
   options: [
-    { type: 'text', id: 'password', label: 'Password', default: '', maxChars: 40, secret: true },
-    { type: 'text', id: 'again', label: 'Type the password again', default: '', maxChars: 40, secret: true },
+    { type: 'text', id: 'password', label: 'Password', default: '', maxChars: 200, secret: true },
+    { type: 'text', id: 'again', label: 'Type the password again', default: '', maxChars: 200, secret: true },
   ],
   timeoutMs: 300_000,
   preview: true,

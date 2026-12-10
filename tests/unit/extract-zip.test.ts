@@ -182,6 +182,19 @@ describe('refusing bad ZIPs', () => {
     expect(errorOf(() => listZip(makeZipBomb(), 0))).toBe('zip-bomb');
   });
 
+  it('stops many small files that each grow hundreds of times over (each under the one-file floor)', () => {
+    const files: Record<string, [Uint8Array, { level: 9 }]> = {};
+    const zeros = new Uint8Array(999_999);
+    for (let i = 0; i < 30; i++) files[`part-${i}.bin`] = [zeros, { level: 9 }];
+    const zip = zipSync(files);
+    expect(errorOf(() => listZip(zip, 0))).toBe('zip-bomb');
+    // The same files with real text in them (which packs about 3 to 10 times smaller) open fine.
+    const text = strToU8('वेतन पर्ची ₹1,00,000.50, Asha Rao, March. '.repeat(40));
+    const ok: Record<string, Uint8Array> = {};
+    for (let i = 0; i < 30; i++) ok[`note-${i}.txt`] = text;
+    expect(listZip(zipSync(ok), 0).files).toHaveLength(30);
+  });
+
   it('stops items that share packed data (overlapping ZIP bomb)', () => {
     const zip = makeZip([{ name: 'a.txt', data: 'same bytes' }, { name: 'b.txt', data: 'same bytes', sameAs: 0 }]);
     expect(errorOf(() => listZip(zip, 0))).toBe('zip-bomb');

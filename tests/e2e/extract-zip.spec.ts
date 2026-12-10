@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { strToU8, unzipSync, zipSync } from 'fflate';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { makeZipBomb, makePng } from '../fixtures/hostile.ts';
 import { makeZip } from '../support/zip.ts';
 import { expectClean, watch } from './helpers.ts';
@@ -77,5 +77,41 @@ test('items it cannot unpack are listed as left out, and an empty ZIP says so', 
   await page.locator('[data-file-input]').setInputFiles([upload('empty.zip', zipSync({ 'folder/': {} }))]);
   await run(page);
   await expect(page.locator('[data-notice]')).toHaveText('This ZIP has no files in it, only empty folders or nothing at all.', { timeout: 30_000 });
+  await expectClean(page, w);
+});
+
+test('a 120 MB ZIP unpacks and zips up again on a small memory budget @memory', async ({ page }) => {
+  test.setTimeout(240_000);
+  const w = await watch(page);
+  await open(page);
+  // Two 30 MB files that do not shrink (like photos) and two text files that do, 120 MB unpacked in all.
+  const noise = (n: number, seed: number) => {
+    const out = new Uint8Array(n);
+    let x = seed;
+    for (let i = 0; i < n; i++) {
+      x ^= x << 13;
+      x ^= x >>> 17;
+      x ^= x << 5;
+      out[i] = x & 0xff;
+    }
+    return out;
+  };
+  const a = noise(30_000_000, 7);
+  const b = noise(30_000_000, 11);
+  // Letters picked at random pack about 2 times smaller, well below the ZIP-bomb limit.
+  const text = noise(30_000_000, 13).map((v) => 97 + (v % 16));
+  const zip = zipSync({ 'a.bin': [a, { level: 0 }], 'b.bin': [b, { level: 0 }], 'notes/one.txt': [text, { level: 6 }], 'notes/two.txt': [text, { level: 6 }] });
+  // Playwright passes files over 50 MB only by path.
+  const path = test.info().outputPath('big.zip');
+  await writeFile(path, zip);
+  await page.locator('[data-file-input]').setInputFiles(path);
+  await run(page);
+  await expect(page.locator('.stamp')).toHaveText('UNZIPPED', { timeout: 200_000 });
+  await expect(page.locator('[data-metrics]')).toContainText('Files4');
+  const [z] = await Promise.all([page.waitForEvent('download', { timeout: 120_000 }), page.getByRole('button', { name: 'Download all as ZIP' }).click()]);
+  const entries = unzipSync(new Uint8Array(await readFile((await z.path())!)));
+  expect(Buffer.compare(entries['a.bin']!, a)).toBe(0);
+  expect(Buffer.compare(entries['b.bin']!, b)).toBe(0);
+  expect(entries['one.txt']!.length).toBe(text.length);
   await expectClean(page, w);
 });

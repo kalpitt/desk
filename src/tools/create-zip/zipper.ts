@@ -154,12 +154,17 @@ async function deflate(f: LazyFile, onBytes: (n: number) => void): Promise<Packe
   const out = new Sink();
   const z = new Deflate({ level: 6 }, (chunk) => out.push(chunk));
   let crc = 0;
+  let got = 0;
   for (let at = 0; at < f.size; at += READ_CHUNK) {
     const chunk = await read(f.blob, at, Math.min(f.size, at + READ_CHUNK));
     crc = crc32(chunk, crc);
+    // A file that got shorter on disk while it was read would leave the packed data unfinished: stop instead.
+    if (chunk.length === 0) throw new ToolError('failed');
+    got += chunk.length;
     z.push(chunk, at + chunk.length >= f.size);
     onBytes(at + chunk.length);
   }
+  if (got !== f.size) throw new ToolError('failed');
   return { data: out.blob(), method: 8, crc, packedSize: out.size };
 }
 

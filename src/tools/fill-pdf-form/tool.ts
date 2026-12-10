@@ -31,9 +31,9 @@ const tool: ToolDefinition = {
   ],
   whatHappens: [
     'Desk finds the real form fields saved in the PDF. A scanned form, or a plain PDF with lines to write on, has none.',
-    'Your answers are saved into those fields. Any PDF viewer shows them, and the form can still be changed later.',
+    'Your answers are saved into those fields, drawn in the form\'s own font, and the form can still be changed later.',
     'Lock the answers draws each answer onto its page and removes the fields, so nobody can edit them in a viewer.',
-    'Answers in Hindi or with ₹ are saved too. The form\'s built-in font cannot draw them, so your PDF viewer shows them in its own font, and locking them is not possible yet.',
+    'Answers in Hindi or with ₹ are saved too, but the form\'s built-in font cannot draw them, so your PDF viewer has to. Desktop viewers such as Acrobat and Chrome do. Some phone viewers, such as the iPhone\'s Files preview, show those fields empty. Locking them is not possible yet.',
   ],
   privacyNote: 'Your answers and the form stay in this tab, on your device. Desk does not upload them anywhere.',
   questions: [

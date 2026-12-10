@@ -59,6 +59,7 @@ test('a sideways phone photo is pixelated where it is seen, and its photo detail
   const jpg = jpegWithMetadata(await codecs.encodeJpeg(photo(200, 100), 95), tiff);
   await page.locator('[data-file-input]').setInputFiles([{ name: 'phone.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpg) }]);
   await expect(page.locator('[data-region-empty]')).toHaveText('Picture size: 100 × 200 pixels.');
+  await page.getByLabel('How to hide it').selectOption('pixelate');
   await setBox(page, 10, 20, 80, 80);
   await hide(page);
   const bytes = await download(page, 'phone-hidden-by-desk.jpg');

@@ -128,6 +128,7 @@ export function listZip(bytes: Uint8Array, file: number): Listing {
     for (let i = 1; i <= parts.length; i++) if (parts[i - 1] !== '') folders.add(parts.slice(0, i).join('/'));
   };
   let total = 0;
+  let packedTotal = 0;
   let p = cdStart;
   for (let n = 0; n < count; n++) {
     if (p + 46 > bytes.length || dv.getUint32(p, true) !== SIG_CENTRAL) throw damaged();
@@ -203,11 +204,14 @@ export function listZip(bytes: Uint8Array, file: number): Listing {
       if (method === 0 && packedSize !== size) throw damaged();
       if (size >= LIMITS.ratioFloor && size > packedSize * LIMITS.maxRatio) throw new ToolError('zip-bomb', file);
       total += size;
+      packedTotal += packedSize;
       if (total > LIMITS.maxTotalBytes) throw new ToolError('zip-bomb', file);
     }
     files.push(entry);
   }
 
+  // Many small files that each grow hundreds of times over add up to the same thing as one big one.
+  if (total >= LIMITS.ratioFloor && total > packedTotal * LIMITS.maxRatio) throw new ToolError('zip-bomb', file);
   ranges.sort((a, b) => a[0] - b[0]);
   for (let i = 1; i < ranges.length; i++) {
     if ((ranges[i] as [number, number])[0] < (ranges[i - 1] as [number, number])[1]) throw new ToolError('zip-bomb', file);

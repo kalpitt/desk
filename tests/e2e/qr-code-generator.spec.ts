@@ -29,9 +29,11 @@ test('makes a PNG and an SVG that scan back to the text, and a Wi-Fi code', asyn
 });
 
 test('text that no QR code can hold gets a plain message', async ({ page }) => {
+  const w = await watch(page);
   await page.goto('/qr-code-generator');
   await expect(page.locator('[data-tool-shell]')).toHaveAttribute('data-ready', 'true');
   await page.getByLabel('Error correction').selectOption('H');
   await page.getByLabel('Link or text (for Wi-Fi: the network name; for a contact: the name)').fill('x'.repeat(2000));
   await expect(page.locator('[data-error]')).toHaveText('That is more than one QR code can hold. Shorten it, or pick a lower error correction level.');
+  await expectClean(page, w);
 });

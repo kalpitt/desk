@@ -24,7 +24,7 @@
     "tests": 5
   },
   "create-zip": {
-    "tests": 19
+    "tests": 20
   },
   "crop-image": {
     "tests": 14
@@ -36,7 +36,7 @@
     "tests": 14
   },
   "extract-zip": {
-    "tests": 23
+    "tests": 25
   },
   "fill-pdf-form": {
     "tests": 10
@@ -96,7 +96,7 @@
     "tests": 8
   },
   "remove-photo-metadata": {
-    "tests": 9
+    "tests": 10
   },
   "resize-image": {
     "tests": 15

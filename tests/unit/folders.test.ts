@@ -40,4 +40,16 @@ describe('walkEntries', () => {
     expect(found.length).toBeGreaterThan(10);
     expect(found.length).toBeLessThanOrEqual(11);
   });
+
+  it('ends on a drop of folders nested very deep, or thousands of empty folders, with no files found', async () => {
+    let deep = dir('d0', []);
+    for (let i = 1; i < 5_000; i++) deep = dir(`d${i}`, [deep]);
+    expect(await walkEntries([deep], 100)).toEqual([]);
+    const empty = Array.from({ length: 20_000 }, (_, i) => dir(`e${i}`, []));
+    let reads = 0;
+    const counted = empty.map((d) => ({ ...d, createReader: () => (reads++, (d.createReader as () => unknown)()) }));
+    expect(await walkEntries([dir('top', counted)], 100)).toEqual([]);
+    expect(reads).toBeLessThanOrEqual(1_000);
+  });
 });
+
