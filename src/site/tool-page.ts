@@ -75,8 +75,7 @@ ${o.secret
       return html`<fieldset class="field field-region" data-region="${o.id}"${o.ratio ? html` data-region-ratio="${o.ratio}"` : ''}${show}>
 <legend>${o.label}</legend>
 <p class="hint" data-region-empty>${copy.regionEmpty}</p>
-<div class="region-stage" data-region-stage hidden>
-<img data-region-img alt="${copy.regionImage}">
+<div class="region-stage" data-region-stage data-region-alt="${copy.regionImage}" hidden>
 <div class="region-box" data-region-box tabindex="0" role="group" aria-label="${copy.regionBox}"><span class="region-handle" data-handle="nw"></span><span class="region-handle" data-handle="ne"></span><span class="region-handle" data-handle="sw"></span><span class="region-handle" data-handle="se"></span></div>
 </div>
 <div class="region-numbers">${(['x', 'y', 'w', 'h'] as const).map(

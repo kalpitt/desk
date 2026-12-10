@@ -98,7 +98,12 @@ export interface RegionPicker {
 
 export function mountRegion(field: HTMLElement, sizeText: (w: number, h: number) => string): RegionPicker {
   const stage = field.querySelector<HTMLElement>('[data-region-stage]')!;
-  const img = field.querySelector<HTMLImageElement>('[data-region-img]')!;
+  // Made here, not in the page's HTML: an <img> without a picture would be a broken image until a file is chosen.
+  const img = field.ownerDocument.createElement('img');
+  img.dataset.regionImg = '';
+  img.alt = stage.dataset.regionAlt ?? '';
+  img.draggable = false;
+  stage.prepend(img);
   const box = field.querySelector<HTMLElement>('[data-region-box]')!;
   const empty = field.querySelector<HTMLElement>('[data-region-empty]')!;
   const hidden = field.querySelector<HTMLInputElement>('input[type="hidden"]')!;
