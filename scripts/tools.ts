@@ -61,7 +61,7 @@ export function checkTool(t: ToolDefinition, dir: string, isTestDir: boolean): s
     if (!(i.maxFiles >= 1)) p.push('input.maxFiles must be at least 1');
     if (!i.multiple && i.maxFiles !== 1) p.push('single-file tools must have maxFiles 1');
     if (!(i.maxFileBytes > 0 && i.maxTotalBytes >= i.maxFileBytes)) p.push('input byte limits are wrong');
-  } else if (!(t.input.maxChars > 0)) p.push('input.maxChars must be positive');
+  } else if (t.input.kind === 'text' && !(t.input.maxChars > 0)) p.push('input.maxChars must be positive');
   const ids = new Set<string>();
   for (const o of t.options) {
     if (!/^[a-z][a-zA-Z0-9]*$/.test(o.id)) p.push(`option id "${o.id}" must be camelCase`);

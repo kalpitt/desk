@@ -112,6 +112,8 @@ ${t.input.file ? html`<div class="text-file">
 <p class="limits">${copy.textLimits(t.input)}</p>
 </div>`;
   }
+  // A generator has no input: its options are all it needs.
+  if (t.input.kind === 'none') return html``;
   const input = t.input;
   const accept = input.accepts.includes('any') ? '' : [...new Set(input.accepts.map((k) => ACCEPT_ATTR[k]))].join(',');
   return html`<div class="dropzone" data-dropzone>
@@ -130,6 +132,9 @@ function limitItems(t: ToolDefinition): Safe {
   if (t.input.kind === 'text') {
     return html`<li>Up to ${formatNumber(t.input.maxChars)} characters of text.</li>
 <li>Each run stops after ${Math.round(t.timeoutMs / 1000)} seconds, so a slow job cannot freeze your browser.</li>`;
+  }
+  if (t.input.kind === 'none') {
+    return html`<li>Each run stops after ${Math.round(t.timeoutMs / 1000)} seconds, so a slow job cannot freeze your browser.</li>`;
   }
   const i = t.input;
   const types = i.accepts.includes('any')
@@ -175,7 +180,9 @@ ${facts.map((f, i) => html`<div class="fact" data-fact="${i}" hidden><p class="f
 
 export function toolPageBody(t: ToolDefinition, workerUrl: string, related: readonly ToolDefinition[]): Safe {
   const cat = CATEGORIES[t.category];
-  const live = t.input.kind === 'text' && t.input.live === true;
+  // Generators (input kind 'none') work like live tools, with one button to make a new result.
+  const generator = t.input.kind === 'none';
+  const live = (t.input.kind === 'text' && t.input.live === true) || generator;
   // Large text boxes (multiline text options) sit under the main text box; the rest go in the Options box.
   const boxes = t.options.filter((o) => o.type === 'text' && o.multiline);
   const small = t.options.filter((o) => !(o.type === 'text' && o.multiline));
@@ -189,6 +196,7 @@ ${inputArea(t)}
 ${boxes.length > 0 ? html`<div class="text-boxes" data-options>${boxes.map((o) => option(o, t.options))}</div>` : ''}
 ${small.length > 0 ? html`<fieldset class="options" data-options><legend>Options</legend>${small.map((o) => option(o, t.options))}</fieldset>` : ''}
 ${live ? '' : html`<button type="button" class="button button-primary button-run" data-run>${t.action}</button>`}
+${generator ? html`<button type="button" class="button button-primary button-run" data-again>${t.action}</button>` : ''}
 </div>
 <div class="shell-stage wait" data-stage="busy" hidden>
 ${live ? html`<progress class="visually-hidden" data-progress max="100" aria-label="Progress"></progress>` : waitArea(t)}
@@ -216,7 +224,7 @@ ${live ? '' : html`<button type="button" class="button" data-reset>${copy.startA
 <section data-tool-text>
 <h2>How to use ${t.name}</h2>
 <ol>${t.howTo.map((s) => html`<li>${s}</li>`)}</ol>
-<h2>What happens to your file</h2>
+<h2>${generator ? 'How it works' : 'What happens to your file'}</h2>
 <ul>${t.whatHappens.map((s) => html`<li>${s}</li>`)}</ul>
 </section>
 <section data-shared-text>

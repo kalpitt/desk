@@ -1,7 +1,7 @@
 // Every shared word on the site lives here (AGENTS.md rule 5 and "Voice").
 // Plain, short, specific. No exclamation marks, no emoji, no "Oops", no fake numbers.
 import { formatBytes, formatNumber } from '../shell/format.ts';
-import type { ErrorCode, FileInput, FileKind, NoticeCode, TextInput } from '../shell/types.ts';
+import type { ErrorCode, FileInput, FileKind, NoInput, NoticeCode, TextInput } from '../shell/types.ts';
 
 export const KIND_LABEL: Record<FileKind, string> = {
   pdf: 'PDF',
@@ -49,6 +49,7 @@ export const copy = {
   regionBox: 'Area to keep. Arrow keys move it; Shift with the arrow keys changes its size.',
   regionField: { x: 'From left', y: 'From top', w: 'Width', h: 'Height' },
   regionSize: (w: number, h: number) => `Picture size: ${formatNumber(w)} × ${formatNumber(h)} pixels.`,
+  generated: 'Made a new one. It is in the result box.',
   regionPageEmpty: 'Choose a PDF to see its first page here.',
   regionPageImage: 'Page 1 of the chosen PDF',
   regionPageSize: (w: number, h: number) => `Page 1, drawn at ${formatNumber(w)} × ${formatNumber(h)} pixels. The numbers below use these pixels.`,
@@ -114,6 +115,7 @@ export const copy = {
     'no-files': 'This ZIP has no files in it, only empty folders or nothing at all.',
     'not-locked': 'At least one PDF had no password, so it comes back unchanged.',
     'whole-picture': 'The box covers the whole picture, so you get the original back, unchanged. Make the box smaller to crop.',
+    'weak-password': 'Under 80 bits: fine for low-value logins, but make it longer or allow more kinds of character for accounts that matter.',
     'whole-page': 'The box covers the whole page, so you get the original PDF back, unchanged. Make the box smaller to crop.',
     'turn-setting': 'JPG photos were turned by changing their turn setting, so their quality is untouched. If a website still shows one sideways, run it again with "Turn the pixels too".',
     'cover-only': 'At least one PDF has only one page, which was left without a number as you asked, so it comes back unchanged.',
@@ -138,7 +140,7 @@ export const copy = {
           : `${file} is not a file this tool can open.`;
       case 'too-big':
         if (ctx.input?.kind === 'files') return `${file} is too big. The limit here is ${formatBytes(ctx.input.maxFileBytes)} per file.`;
-        if (ctx.input?.file) return `${file} is too big. The limit here is ${formatBytes(ctx.input.file.maxFileBytes)}.`;
+        if (ctx.input?.kind === 'text' && ctx.input.file) return `${file} is too big. The limit here is ${formatBytes(ctx.input.file.maxFileBytes)}.`;
         return `${file} is too big for this tool.`;
       case 'too-big-total':
         return ctx.input?.kind === 'files'
@@ -164,6 +166,8 @@ export const copy = {
         return `That is not the password for ${file === 'This file' ? 'this file' : file}. Check it and try again. Desk cannot find or guess a password.`;
       case 'bad-logo':
         return 'Choose a logo first: a PNG, JPG or WebP picture within the size limit shown under the box.';
+      case 'no-characters':
+        return 'Tick at least one kind of character.';
       case 'no-area':
         return 'Move or resize the box over the part to hide first. Right now it covers the whole picture.';
       case 'zip-bomb':
@@ -189,7 +193,7 @@ export const copy = {
 };
 
 export interface ErrorContext {
-  input?: FileInput | TextInput;
+  input?: FileInput | TextInput | NoInput;
   fileName?: string;
   timeoutMs?: number;
 }

@@ -38,7 +38,7 @@ export function runJob(
       return;
     }
     let settled = false;
-    const fileCount = input.kind === 'text' ? 0 : input.files.length;
+    const fileCount = input.kind === 'files' || input.kind === 'blobs' ? input.files.length : 0;
 
     const finish = (fn: () => void) => {
       if (settled) return;
