@@ -100,6 +100,7 @@ export const copy = {
     'left-out': 'At least one item could not be unpacked here, so it was left out. The list below says which, and why.',
     'no-files': 'This ZIP has no files in it, only empty folders or nothing at all.',
     'not-locked': 'At least one PDF had no password, so it comes back unchanged.',
+    'turn-setting': 'JPG photos were turned by changing their turn setting, so their quality is untouched. If a website still shows one sideways, run it again with "Turn the pixels too".',
     'cover-only': 'At least one PDF has only one page, which was left without a number as you asked, so it comes back unchanged.',
   } satisfies Record<NoticeCode, string>,
 

@@ -63,10 +63,11 @@ export class Codecs {
     return out.slice();
   }
 
-  async encodeWebp(px: Pixels, quality: number): Promise<Uint8Array> {
+  /** `lossless` keeps every pixel exactly (Rotate image, for lossless WebP files); quality then sets effort only. */
+  async encodeWebp(px: Pixels, quality: number, lossless = false): Promise<Uint8Array> {
     this.webp ??= simd().then((yes) => (yes ? this.emscripten(webpSimdFactory, this.urls.webpSimd) : this.emscripten(webpFactory, this.urls.webp)));
     const m = await this.webp;
-    const out = m.encode(px.data, px.width, px.height, { ...webpDefaults, quality });
+    const out = m.encode(px.data, px.width, px.height, { ...webpDefaults, quality, ...(lossless ? { lossless: 1, exact: 1 } : {}) });
     if (!out) throw new Error('WebP encoding failed');
     return out.slice();
   }
