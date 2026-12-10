@@ -14,6 +14,9 @@
   "find-and-replace": {
     "tests": 11
   },
+  "hash-generator": {
+    "tests": 4
+  },
   "json-formatter": {
     "tests": 8
   },

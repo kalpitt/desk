@@ -14,5 +14,6 @@
   "@jsquash/oxipng": "Lossless PNG optimiser, compiled to WebAssembly (Compress image)",
   "pica": "High-quality image resizing (Compress image)",
   "wasm-feature-detect": "Checks whether the browser has faster WebAssembly features (Compress image)",
-  "diff": "Finds the differences between two texts (Text compare)"
+  "diff": "Finds the differences between two texts (Text compare)",
+  "@noble/hashes": "Makes MD5, SHA-1, SHA-256 and SHA-512 hashes (Hash generator)"
 }
