@@ -578,3 +578,18 @@ test('a long stamp word fits the wait screen on a 320px phone', async ({ page })
   }
   await page.getByRole('button', { name: 'Cancel' }).click();
 });
+
+test('a picture result gets a preview that the browser can show; other files get none', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  await choose(page, [
+    { name: 'dot.png', mimeType: 'image/png', buffer: Buffer.from(makePng(4, 3)) },
+    pdf('doc.pdf'),
+  ]);
+  await run(page);
+  const img = page.locator('[data-downloads] img.result-preview');
+  await expect(img).toHaveCount(1);
+  await expect(img).toHaveAttribute('alt', 'Preview of dot-echoed-by-desk.png');
+  await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBe(4);
+  await expectClean(page, w);
+});

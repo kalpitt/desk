@@ -36,6 +36,7 @@ Plain static pages, built by our own small script. No framework, few dependencie
    - Call `ctx.progress(0..1)` on long jobs.
    - Check sizes before allocating (pixel counts, page counts, ZIP entry sizes). Return `notice: 'not-smaller'` and the original file when output would be bigger.
    - Output files: give `ext` (for example `pdf`) and `from` (index of the chosen file it was made from), never a name. ToolShell names every download (`src/shell/names.ts`): `report.pdf` becomes `report-compressed-by-desk.pdf` (the stamp word, lower case); typed text and the ZIP become `compressed-by-desk.txt` / `.zip`.
+   - PNG, JPEG and WebP results get a small preview under their download link (never SVG, which could carry script).
    - Tools that give one file back per file in: set `before` on each output file (its original size) so ToolShell shows the saving. More than one output file gets a "Download all as ZIP" button.
    - Options: a number option with `slider: true` is a slider; `showIf: { option, value }` shows an option only while a select has that value.
    - Text tools: return `text` (ToolShell adds Copy and Download, named by ToolShell, see `src/shell/names.ts`; `textExt` sets the extension, default `txt`) and/or `metrics`. Set `input.live: true` to run as the user types or changes an option (200 ms after they stop): the result shows under the text box, with no run button, stamp or busy stage. Each live run is still a fresh worker with the time limit, and a newer run cancels the older one.
