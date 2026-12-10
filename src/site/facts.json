@@ -1,4 +1,7 @@
 {
+  "add-page-numbers": {
+    "tests": 14
+  },
   "base64": {
     "tests": 9
   },
