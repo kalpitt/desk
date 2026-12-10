@@ -35,6 +35,9 @@
   "extract-zip": {
     "tests": 21
   },
+  "fill-pdf-form": {
+    "tests": 10
+  },
   "find-and-replace": {
     "tests": 11
   },

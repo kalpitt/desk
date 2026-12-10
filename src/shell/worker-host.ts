@@ -1,7 +1,7 @@
 // Used inside tool workers only. A tool's worker.ts calls defineWorker(handler) and nothing else.
 // A tool with `preview: true` also passes a preview handler, which makes a small image of one chosen file.
 import { toErrorCode } from './errors.ts';
-import type { InputFile, JobInput, OptionValues, PreviewResult, ToMain, ToolResult, ToWorker } from './types.ts';
+import type { FormField, InputFile, JobInput, OptionValues, PreviewResult, ToMain, ToolResult, ToWorker } from './types.ts';
 
 export interface WorkerContext {
   /**
@@ -41,7 +41,10 @@ function resultTransferables(result: ToolResult): ArrayBuffer[] {
   return (result.files ?? []).map((f) => f.bytes);
 }
 
-export function defineWorker(handler: WorkerHandler, preview?: PreviewHandler, thumbs?: ThumbsHandler): void {
+/** Reads the fillable fields of a form (Fill PDF form). Throw for a file it cannot open. */
+export type FieldsHandler = (file: InputFile) => Promise<FormField[]>;
+
+export function defineWorker(handler: WorkerHandler, preview?: PreviewHandler, thumbs?: ThumbsHandler, fields?: FieldsHandler): void {
   const scope = globalThis as unknown as WorkerScope;
   let lastProgress = 0;
   let lastFile: number | undefined;
@@ -77,6 +80,15 @@ export function defineWorker(handler: WorkerHandler, preview?: PreviewHandler, t
         if (!thumbs) throw new Error('no thumbs');
         await thumbs(msg.file, (t) => scope.postMessage({ type: 'thumb', ...t }, t.image ? [t.image.bytes] : []));
         scope.postMessage({ type: 'thumbs-done' });
+      } catch {
+        scope.postMessage({ type: 'preview-error' });
+      }
+      return;
+    }
+    if (msg?.type === 'fields') {
+      try {
+        if (!fields) throw new Error('no fields');
+        scope.postMessage({ type: 'fields-done', fields: await fields(msg.file) });
       } catch {
         scope.postMessage({ type: 'preview-error' });
       }

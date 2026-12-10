@@ -85,6 +85,14 @@ ${o.secret
 <input type="hidden" id="${id}" name="${o.id}" value="">
 </fieldset>`;
     }
+    case 'form':
+      // Filled in by src/shell/formfields.ts once the worker has read the fields.
+      return html`<fieldset class="field field-form" data-form="${o.id}"${show}>
+<legend>${o.label}</legend>
+<p class="hint" data-form-status>${copy.formEmpty}</p>
+<div class="form-fields" data-form-fields></div>
+<input type="hidden" id="${id}" name="${o.id}" value="">
+</fieldset>`;
     case 'signature':
       // Filled in by src/shell/signature.ts. Type is the way to sign without a pointer.
       return html`<fieldset class="field field-signature" data-signature="${o.id}"${show}>

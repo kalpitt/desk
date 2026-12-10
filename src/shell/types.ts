@@ -131,6 +131,16 @@ export type OptionSpec = (
     }
   | {
       /**
+       * The fields of the PDF form in the first chosen file (Fill PDF form), read by the tool's worker (a FieldsHandler,
+       * defineWorker's fourth argument) and shown as boxes to fill in. The value is JSON: {"field name": "text" or
+       * true/false} for the fields that were changed, or "" when none was.
+       */
+      type: 'form';
+      id: string;
+      label: string;
+    }
+  | {
+      /**
        * A signature (Sign PDF): drawn with a mouse, finger or pen, typed in a handwriting font, or chosen as a picture.
        * The worker gets an OptionImage: a PNG with a clear background cut to the ink, or null when there is none.
        */
@@ -235,7 +245,7 @@ export interface OutputFile {
 }
 
 /** Notices ToolShell knows how to word. Tools pick a code, never write their own text. */
-export type NoticeCode = 'not-smaller' | 'target-missed' | 'identical' | 'invalid-input' | 'first-frame' | 'no-text' | 'left-out' | 'no-files' | 'cover-only' | 'not-locked' | 'turn-setting' | 'whole-picture' | 'whole-page' | 'weak-password' | 'no-changes';
+export type NoticeCode = 'not-smaller' | 'target-missed' | 'identical' | 'invalid-input' | 'first-frame' | 'no-text' | 'left-out' | 'no-files' | 'cover-only' | 'not-locked' | 'turn-setting' | 'whole-picture' | 'whole-page' | 'weak-password' | 'no-changes' | 'viewer-font';
 
 /** One piece of a comparison of two texts: unchanged, only in the second text, or only in the first. */
 export interface DiffPart {
@@ -293,6 +303,8 @@ export type ErrorCode =
   | 'no-area'
   | 'no-characters'
   | 'no-signature'
+  | 'no-fields'
+  | 'cannot-flatten'
   | 'passwords-differ'
   | 'wrong-password'
   | 'timeout'
@@ -309,6 +321,22 @@ export interface PreviewResult {
   pages?: number;
 }
 
+/** One fillable field of a PDF form, as the form option shows it (Fill PDF form). */
+export interface FormField {
+  name: string;
+  /** What people see as the field's name: its tooltip text when it has one, else its name. */
+  label: string;
+  kind: 'text' | 'checkbox' | 'radio' | 'dropdown' | 'list';
+  value: string | boolean;
+  /** Choices of a radio group, dropdown or list. */
+  options?: string[];
+  multiline?: boolean;
+  maxLength?: number;
+  readOnly?: boolean;
+  /** Page the field is on, from 1, when known. */
+  page?: number;
+}
+
 /** Messages between ToolShell (main thread) and a tool worker. */
 export type ToMain =
   | { type: 'progress'; value: number; file?: number }
@@ -318,11 +346,14 @@ export type ToMain =
   | { type: 'preview-error' }
   /** One page picture for a page grid (OptionSpec 'pages'); `image` is missing for a page that could not be drawn. */
   | { type: 'thumb'; page: number; pages: number; image?: PreviewResult['image'] }
-  | { type: 'thumbs-done' };
+  | { type: 'thumbs-done' }
+  | { type: 'fields-done'; fields: FormField[] };
 
 export type ToWorker =
   | { type: 'run'; input: JobInput; options: OptionValues }
   /** size: longest side of the preview image in pixels, for a large preview (an area picker); omitted for a thumbnail. */
   | { type: 'preview'; file: InputFile; size?: number; page?: number }
   /** Pictures of every page, one 'thumb' answer each, for a page grid. */
-  | { type: 'thumbs'; file: InputFile };
+  | { type: 'thumbs'; file: InputFile }
+  /** The fillable fields of a form, for the form option. */
+  | { type: 'fields'; file: InputFile };
