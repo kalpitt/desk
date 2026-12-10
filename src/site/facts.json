@@ -35,6 +35,9 @@
   "merge-pdf": {
     "tests": 18
   },
+  "pdf-to-jpg": {
+    "tests": 6
+  },
   "png-to-jpg": {
     "tests": 6
   },
