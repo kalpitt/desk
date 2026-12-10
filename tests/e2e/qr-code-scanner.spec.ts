@@ -46,7 +46,7 @@ async function fakeCamera(page: import('@playwright/test').Page, text: string | 
   await page.addInitScript(
     ({ size, cells }) => {
       const md = navigator.mediaDevices as MediaDevices & { getUserMedia: MediaDevices['getUserMedia'] };
-      (window as unknown as { cameraStops: number }).cameraStops = 0;
+      (window as unknown as { cameraTracks: MediaStreamTrack[] }).cameraTracks = [];
       md.getUserMedia = async () => {
         if (size === 0) throw new DOMException('Permission denied', 'NotAllowedError');
         const c = document.createElement('canvas');
@@ -67,19 +67,21 @@ async function fakeCamera(page: import('@playwright/test').Page, text: string | 
         draw();
         setInterval(draw, 100);
         const stream = c.captureStream(10);
-        for (const t of stream.getTracks()) {
-          const stop = t.stop.bind(t);
-          t.stop = () => {
-            (window as unknown as { cameraStops: number }).cameraStops++;
-            stop();
-          };
-        }
+        // Kept to check later that every track has ended (patching track.stop does not stick in WebKit).
+        (window as unknown as { cameraTracks: MediaStreamTrack[] }).cameraTracks.push(...stream.getTracks());
         return stream;
       };
     },
     { size: grid?.size ?? 0, cells: grid ? Array.from(grid.cells) : [] },
   );
 }
+
+/** True when the made-up camera was started and every one of its tracks has ended. */
+const cameraOff = (page: import('@playwright/test').Page) =>
+  page.evaluate(() => {
+    const tracks = (window as unknown as { cameraTracks: MediaStreamTrack[] }).cameraTracks;
+    return tracks.length > 0 && tracks.every((t) => t.readyState === 'ended');
+  });
 
 test('the camera reads a code as soon as it shows, then turns off; the frame becomes the chosen picture', async ({ page, context }) => {
   const w = await watch(page);
@@ -93,7 +95,7 @@ test('the camera reads a code as soon as it shows, then turns off; the frame bec
   await expect(out).toHaveValue(/pa=asha@example/);
   await expect(page.locator('.stamp')).toHaveText('SCANNED');
   await expect(page.locator('[data-camera]')).toBeHidden();
-  expect(await page.evaluate(() => (window as unknown as { cameraStops: number }).cameraStops)).toBeGreaterThan(0);
+  expect(await cameraOff(page)).toBe(true);
   expect(context.pages()).toHaveLength(1);
   await expectClean(page, w);
 });
@@ -107,7 +109,7 @@ test('Stop the camera turns it off, and a blocked camera gets a plain message', 
   await expect(page.locator('[data-camera]')).toBeVisible();
   await page.getByRole('button', { name: 'Stop the camera' }).click();
   await expect(page.locator('[data-camera]')).toBeHidden();
-  expect(await page.evaluate(() => (window as unknown as { cameraStops: number }).cameraStops)).toBeGreaterThan(0);
+  expect(await cameraOff(page)).toBe(true);
   await expectClean(page, w);
 
   const blocked = await page.context().newPage();
