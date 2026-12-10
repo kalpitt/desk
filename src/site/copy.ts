@@ -12,6 +12,7 @@ export const KIND_LABEL: Record<FileKind, string> = {
   zip: 'ZIP',
   svg: 'SVG',
   text: 'text',
+  any: 'any',
 };
 
 export function listKinds(kinds: readonly FileKind[]): string {
@@ -31,7 +32,7 @@ export const copy = {
 
   chooseFiles: (input: FileInput) => (input.multiple ? 'Choose files' : 'Choose a file'),
   dropHint: (input: FileInput) =>
-    `${input.multiple ? 'or drop them here' : 'or drop it here'}. ${listKinds(input.accepts)} only.`,
+    `${input.multiple ? 'or drop them here' : 'or drop it here'}. ${input.accepts.includes('any') ? (input.folders ? 'Any type of file, and whole folders.' : 'Any type of file.') : `${listKinds(input.accepts)} only.`}`,
   fileLimits: (input: FileInput) =>
     input.multiple
       ? `Limits on this tool: ${(input.minFiles ?? 1) > 1 ? `${formatNumber(input.minFiles ?? 1)} to ${formatNumber(input.maxFiles)} files` : `${formatNumber(input.maxFiles)} files at most`}, each up to ${formatBytes(input.maxFileBytes)} and ${formatBytes(input.maxTotalBytes)} together.`
@@ -42,6 +43,8 @@ export const copy = {
   textFileChosen: (name: string, size: number) => `Using the file ${name} (${formatBytes(size)}) instead of the text box.`,
   remove: (name: string) => `Remove ${name}`,
   removeLabel: 'Remove',
+  chooseFolder: 'Choose a folder',
+  moreFiles: (n: number) => (n === 1 ? 'and 1 more file' : `and ${formatNumber(n)} more files`),
   moveUpLabel: 'Up',
   moveDownLabel: 'Down',
   moveUp: (name: string) => `Move ${name} up`,

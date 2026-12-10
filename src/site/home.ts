@@ -13,8 +13,10 @@ async function pick(file: File | undefined) {
   const kind = sniff(new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer()));
   let shown = 0;
   for (const c of cards) {
-    const match = kind !== 'unknown' && (c.dataset.accepts ?? '').split(' ').includes(kind);
-    c.hidden = !match;
+    const accepts = (c.dataset.accepts ?? '').split(' ');
+    // A tool that takes any file (Create ZIP) is always shown, but alone it does not count as "a tool can open this".
+    const match = kind !== 'unknown' && accepts.includes(kind);
+    c.hidden = !match && !accepts.includes('any');
     if (match) shown++;
   }
   if (kind === 'unknown' || shown === 0) {

@@ -14,6 +14,9 @@
   "convert-to-webp": {
     "tests": 5
   },
+  "create-zip": {
+    "tests": 19
+  },
   "csv-json": {
     "tests": 14
   },

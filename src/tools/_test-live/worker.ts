@@ -9,6 +9,7 @@ defineWorker(async (input, options) => {
     if (f.name.startsWith('damaged')) throw new ToolError('damaged', 0);
     return { text: `file ${f.name}, ${f.bytes.byteLength} bytes, ${String(options.mode)}` };
   }
+  if (input.kind !== 'text') throw new ToolError('failed');
   const { text } = input;
   if (text.startsWith('hang')) {
     for (;;) {

@@ -8,7 +8,8 @@ defineWorker(async (input, options) => {
     const f = input.files[0];
     if (!f) throw new ToolError('failed');
     bytes = new Uint8Array(f.bytes);
-  } else bytes = new TextEncoder().encode(input.text);
+  } else if (input.kind === 'text') bytes = new TextEncoder().encode(input.text);
+  else throw new ToolError('failed');
   const r = hashAll(bytes, String(options.expected ?? ''));
   return { text: formatReport(r), metrics: [{ label: 'Bytes hashed', value: bytes.byteLength }] };
 });

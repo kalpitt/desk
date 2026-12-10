@@ -9,7 +9,7 @@ export interface RunOptions {
   onProgress?: (value: number, file?: number) => void;
 }
 
-/** Buffers in the input, so they can be moved to the worker instead of copied. */
+/** Buffers in the input, so they can be moved to the worker instead of copied. Blobs are passed by reference, never copied. */
 function transferables(input: JobInput): ArrayBuffer[] {
   return input.kind === 'files' ? input.files.map((f) => f.bytes) : [];
 }
@@ -38,7 +38,7 @@ export function runJob(
       return;
     }
     let settled = false;
-    const fileCount = input.kind === 'files' ? input.files.length : 0;
+    const fileCount = input.kind === 'text' ? 0 : input.files.length;
 
     const finish = (fn: () => void) => {
       if (settled) return;
