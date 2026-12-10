@@ -198,6 +198,14 @@ describe('Compress image', () => {
     }
   });
 
+  it('a cut-off WebP is refused from its header, before any decoder sees it', async () => {
+    const whole = await codecs.encodeWebp(photo(200, 200), 80);
+    const never = { decode: async () => Promise.reject(new Error('the decoder should not be called')) };
+    for (const cut of [40, 120, whole.length - 1]) {
+      expect(await errorOf(compressImage({ name: 'cut.webp', bytes: buf(whole.subarray(0, cut)) }, 0, opts(), { codecs, decoder: never }))).toBe('damaged@0');
+    }
+  });
+
   it('a truncated JPG is reported as damaged, naming the file', async () => {
     const whole = await codecs.encodeJpeg(photo(200, 200), 90);
     for (const cut of [3, 20, 200]) {

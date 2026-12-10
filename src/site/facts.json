@@ -6,7 +6,7 @@
     "tests": 9
   },
   "compress-image": {
-    "tests": 27
+    "tests": 28
   },
   "csv-json": {
     "tests": 14
