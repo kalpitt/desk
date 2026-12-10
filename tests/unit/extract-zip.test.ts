@@ -3,7 +3,7 @@
 import { strToU8, zipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
-import { crc32, LIMITS, listZip, safeText, unpack } from '../../src/tools/extract-zip/unzip.ts';
+import { crc32, LIMITS, listZip, safeText, shortName, unpack } from '../../src/tools/extract-zip/unzip.ts';
 import { hostileFiles, makeZipBomb } from '../fixtures/hostile.ts';
 import { makeZip } from '../support/zip.ts';
 
@@ -107,6 +107,16 @@ describe('unpacking', () => {
     expect(f.path).toBe('a/b/photogpj.exe');
     expect(f.name).toBe('photogpj.exe');
     expect(safeText('ok\u0000‎⁦name')).toBe('okname');
+  });
+
+  it('shortens very long names to 80 letters, keeping the extension', () => {
+    const long = `${'पर्ची'.repeat(40)}.txt`;
+    const zip = makeZip([{ name: `folder/${long}`, data: 'x' }]);
+    const f = listZip(zip, 0).files[0]!;
+    expect(f.path).toBe(`folder/${long}`);
+    expect(f.name.endsWith('.txt')).toBe(true);
+    expect(Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(f.name)).length).toBe(80);
+    expect(shortName('short.txt')).toBe('short.txt');
   });
 
   it('leaves out the Mac\'s hidden files', () => {

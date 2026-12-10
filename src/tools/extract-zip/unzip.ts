@@ -89,6 +89,18 @@ export function safeText(s: string): string {
   return s.replace(/[\u0000-\u001f\u007f-\u009f؜‎‏‪-‮⁦-⁩]/g, '');
 }
 
+/** Longest download name kept, in letters, so it stays far below file system limits (255 bytes on most). */
+const MAX_NAME = 80;
+
+/** Shortens a long name by cutting the part before the extension, by letters as people see them. */
+export function shortName(name: string): string {
+  const letters = Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(name), (g) => g.segment);
+  if (letters.length <= MAX_NAME) return name;
+  const dot = name.lastIndexOf('.');
+  const ext = dot > 0 && name.length - dot <= 10 ? name.slice(dot) : '';
+  return letters.slice(0, MAX_NAME - ext.length).join('').trimEnd() + ext;
+}
+
 function findEnd(dv: DataView): number {
   const min = Math.max(0, dv.byteLength - 22 - 0xffff);
   for (let i = dv.byteLength - 22; i >= min; i--) {
@@ -200,7 +212,7 @@ export function listZip(bytes: Uint8Array, file: number): Listing {
     // Overlapping items are how the worst ZIP bombs pack billions of bytes into a few kilobytes.
     ranges.push([local, dataStart + packedSize]);
 
-    const entry: Entry = { path, name, method, crc, packedSize, size, dataStart };
+    const entry: Entry = { path, name: shortName(name), method, crc, packedSize, size, dataStart };
     if (madeBy === 3 && ((external >>> 16) & 0xf000) === 0xa000) entry.leftOut = 'link';
     else if (method !== 0 && method !== 8) entry.leftOut = 'method';
     else {

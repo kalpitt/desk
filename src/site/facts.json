@@ -15,7 +15,7 @@
     "tests": 14
   },
   "extract-zip": {
-    "tests": 20
+    "tests": 21
   },
   "find-and-replace": {
     "tests": 11
