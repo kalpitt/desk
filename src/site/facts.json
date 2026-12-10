@@ -26,6 +26,9 @@
   "merge-pdf": {
     "tests": 18
   },
+  "qr-code-generator": {
+    "tests": 8
+  },
   "regex-tester": {
     "tests": 10
   },

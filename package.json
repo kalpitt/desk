@@ -27,7 +27,8 @@
     "diff": "9.0.0",
     "fflate": "0.8.4",
     "pdfjs-dist": "6.5.438",
-    "pica": "10.0.3"
+    "pica": "10.0.3",
+    "qrcode": "1.5.4"
   },
   "devDependencies": {
     "@jsquash/png": "3.1.1",
@@ -38,6 +39,7 @@
     "lighthouse": "13.7.0",
     "typescript": "7.0.2",
     "vitest": "5.1.2",
-    "wrangler": "4.171.0"
+    "wrangler": "4.171.0",
+    "zxing-wasm": "3.1.8"
   }
 }

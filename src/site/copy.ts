@@ -136,6 +136,8 @@ export const copy = {
         return `${file} is password-protected. Unlock it first, then try again.`;
       case 'too-complex':
         return `${file} is too complex to handle safely in a browser. Try a smaller or simpler file.`;
+      case 'over-capacity':
+        return 'That is more than one QR code can hold. Shorten it, or pick a lower error correction level.';
       case 'bad-pattern':
         return 'That pattern is not a valid regular expression. Check for a bracket or a backslash that is not closed or escaped.';
       case 'timeout':
