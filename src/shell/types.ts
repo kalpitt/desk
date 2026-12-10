@@ -173,6 +173,7 @@ export type ErrorCode =
   | 'locked'
   | 'too-complex'
   | 'bad-pattern'
+  | 'over-capacity'
   | 'timeout'
   | 'cancelled'
   | 'out-of-memory'
