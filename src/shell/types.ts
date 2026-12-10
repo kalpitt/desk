@@ -80,6 +80,16 @@ export type OptionSpec = (
       secret?: boolean;
     }
   | {
+      /**
+       * One extra picture chosen next to the main files, such as a logo to stamp on them. The worker gets it as an
+       * OptionImage and checks its type itself (ErrorCode 'bad-logo'); a file over maxBytes arrives with no bytes.
+       */
+      type: 'image';
+      id: string;
+      label: string;
+      maxBytes: number;
+    }
+  | {
       /** A colour picker. The value is always 6-digit hex such as #ffffff: anything else falls back to the default. */
       type: 'color';
       id: string;
@@ -88,7 +98,10 @@ export type OptionSpec = (
     }
 ) & { showIf?: ShowIf };
 
-export type OptionValues = Record<string, string | number | boolean>;
+/** An `image` option's picture: null when none was chosen. Bytes are empty when the file was over the option's limit. */
+export type OptionImage = InputFile | null;
+
+export type OptionValues = Record<string, string | number | boolean | OptionImage>;
 
 export interface Question {
   q: string;
@@ -192,6 +205,7 @@ export type ErrorCode =
   | 'bad-pages'
   | 'over-capacity'
   | 'zip-bomb'
+  | 'bad-logo'
   | 'passwords-differ'
   | 'wrong-password'
   | 'timeout'

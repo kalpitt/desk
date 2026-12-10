@@ -249,10 +249,16 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     say(copy.selected(files.length));
   };
 
-  const readOptions = (): OptionValues => {
+  const readOptions = async (): Promise<OptionValues> => {
     const values: OptionValues = {};
     for (const o of def.options) {
       const el = optionEl<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(o.id);
+      if (o.type === 'image') {
+        // A hidden option (showIf) is not in use, so its picture is not sent.
+        const file = el && !el.closest('[hidden]') ? (el as HTMLInputElement).files?.[0] : undefined;
+        values[o.id] = file ? { name: file.name, type: file.type, bytes: file.size <= o.maxBytes ? await file.arrayBuffer() : new ArrayBuffer(0) } : null;
+        continue;
+      }
       if (!el) {
         values[o.id] = o.default;
         continue;
@@ -486,7 +492,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     };
     const busyTimer = setTimeout(showBusy, BUSY_DELAY_MS);
     try {
-      const result = await runJob(workerUrl, input, readOptions(), {
+      const result = await runJob(workerUrl, input, await readOptions(), {
         signal: job.signal,
         timeoutMs: def.timeoutMs,
         onProgress: (v, file) => {
@@ -556,7 +562,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     const job = new AbortController();
     liveJob = job;
     try {
-      const result = await runJob(workerUrl, input, readOptions(), { signal: job.signal, timeoutMs: def.timeoutMs });
+      const result = await runJob(workerUrl, input, await readOptions(), { signal: job.signal, timeoutMs: def.timeoutMs });
       if (liveJob !== job) return;
       renderResult(result);
       stages.result.hidden = false;

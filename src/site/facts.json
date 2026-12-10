@@ -101,6 +101,9 @@
   "url-encode": {
     "tests": 7
   },
+  "watermark-image": {
+    "tests": 7
+  },
   "webp-to-jpg": {
     "tests": 11
   },

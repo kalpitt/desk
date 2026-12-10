@@ -62,6 +62,12 @@ ${o.secret
   ? html`<input id="${id}" name="${o.id}" type="password" autocomplete="new-password" maxlength="${o.maxChars}" value="">`
   : html`<input id="${id}" name="${o.id}" type="text" spellcheck="false" autocomplete="off" maxlength="${o.maxChars}" value="${o.default}">`}
 </div>`;
+    case 'image':
+      return html`<div class="field field-image"${show}>
+<label for="${id}">${o.label}</label>
+<input id="${id}" name="${o.id}" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
+<p class="hint">PNG, JPG or WebP, up to ${formatBytes(o.maxBytes)}.</p>
+</div>`;
     case 'color':
       return html`<div class="field field-color"${show}>
 <label for="${id}">${o.label}</label>

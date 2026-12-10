@@ -6,12 +6,11 @@ import type { OutputFile } from '../../shell/types.ts';
 import type { Codecs } from '../compress-image/codecs.ts';
 import { readHeader } from '../compress-image/header.ts';
 import { LIMITS, type Decoder } from '../compress-image/pixels.ts';
+import { EXT, MIME, saveLike } from '../compress-image/save.ts';
 import { jpegOrientation } from '../jpg-to-pdf/orientation.ts';
 import { setJpegOrientation } from './jpeg-tag.ts';
 import { combine, turnPixels, type Turn } from './orient.ts';
 
-/** Quality for pictures that must be saved again in a lossy format. */
-export const QUALITY = 92;
 
 export interface RotateOptions {
   /** A turn, or 'upright': only apply the photo's own orientation to its pixels. */
@@ -28,20 +27,6 @@ export interface Rotated {
   firstFrameOnly: boolean;
 }
 
-const MIME = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as const;
-const EXT = { jpeg: 'jpg', png: 'png', webp: 'webp' } as const;
-
-/** A WebP saved without loss has a VP8L chunk. */
-export function isLosslessWebp(b: Uint8Array): boolean {
-  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  for (let at = 12; at + 8 <= b.length; ) {
-    const id = String.fromCharCode(b[at]!, b[at + 1]!, b[at + 2]!, b[at + 3]!);
-    if (id === 'VP8L') return true;
-    if (id === 'VP8 ') return false;
-    at += 8 + dv.getUint32(at + 4, true) + (dv.getUint32(at + 4, true) & 1);
-  }
-  return false;
-}
 
 export async function rotateImage(
   file: { bytes: ArrayBuffer },
@@ -72,11 +57,6 @@ export async function rotateImage(
   onStep(0.3);
   if (opts.turn !== 'upright') px = turnPixels(px, opts.turn);
   onStep(0.5);
-  const bytes =
-    header.kind === 'jpeg'
-      ? await deps.codecs.encodeJpeg(px, QUALITY)
-      : header.kind === 'webp'
-        ? await deps.codecs.encodeWebp(px, QUALITY, isLosslessWebp(original))
-        : await deps.codecs.optimisePng(px);
+  const bytes = await saveLike(header.kind, original, px, deps.codecs);
   return { file: out(bytes), bySetting: false, firstFrameOnly: header.animated };
 }
