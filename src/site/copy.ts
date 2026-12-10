@@ -99,6 +99,7 @@ export const copy = {
     'no-text': 'No text was found. The pages may be scanned pictures of text, which this tool cannot read.',
     'left-out': 'At least one item could not be unpacked here, so it was left out. The list below says which, and why.',
     'no-files': 'This ZIP has no files in it, only empty folders or nothing at all.',
+    'not-locked': 'At least one PDF had no password, so it comes back unchanged.',
     'cover-only': 'At least one PDF has only one page, which was left without a number as you asked, so it comes back unchanged.',
   } satisfies Record<NoticeCode, string>,
 
@@ -143,6 +144,8 @@ export const copy = {
         return `${file} is too complex to handle safely in a browser. Try a smaller or simpler file.`;
       case 'passwords-differ':
         return 'The two passwords are not the same. Type the password again in both boxes.';
+      case 'wrong-password':
+        return `That is not the password for ${file === 'This file' ? 'this file' : file}. Check it and try again. Desk cannot find or guess a password.`;
       case 'zip-bomb':
         return `${file} would unpack to far more data than a browser can safely hold, so Desk stopped before unpacking it. ZIP files built to fill up memory look like this.`;
       case 'over-capacity':

@@ -92,6 +92,9 @@
   "unix-timestamp": {
     "tests": 7
   },
+  "unlock-pdf": {
+    "tests": 9
+  },
   "url-encode": {
     "tests": 7
   },
