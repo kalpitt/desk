@@ -65,11 +65,12 @@ class NoFilterFactory {
   destroy() {}
 }
 
-export async function previewPdf(file: InputFile): Promise<PreviewResult> {
-  const task = getDocument({
-    data: new Uint8Array(file.bytes),
-    // Images over 16 megapixels are skipped in thumbnails, so a hostile image cannot use up memory.
-    maxImageSize: 16_000_000,
+/** Opens a PDF with pdf.js inside this worker, under the strict CSP. Shared by the PDF tools that draw pages. */
+export function openPdfJs(bytes: ArrayBuffer | Uint8Array, maxImageSize = 16_000_000) {
+  return getDocument({
+    data: new Uint8Array(bytes),
+    // Bigger images are skipped, so a hostile image cannot use up memory.
+    maxImageSize,
     canvasMaxAreaInBytes: 64_000_000,
     // Fonts load through the worker's own FontFaceSet where the browser has one; without it, glyphs are drawn as paths.
     ownerDocument: globalThis as unknown as Document,
@@ -85,6 +86,11 @@ export async function previewPdf(file: InputFile): Promise<PreviewResult> {
     CanvasFactory: OffscreenCanvasFactory,
     FilterFactory: NoFilterFactory,
   });
+}
+
+export async function previewPdf(file: InputFile): Promise<PreviewResult> {
+  // Images over 16 megapixels are skipped in thumbnails.
+  const task = openPdfJs(file.bytes);
   try {
     const doc: PDFDocumentProxy = await task.promise;
     const pages = doc.numPages;
