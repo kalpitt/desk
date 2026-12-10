@@ -20,6 +20,9 @@
   "hash-generator": {
     "tests": 4
   },
+  "jpg-to-pdf": {
+    "tests": 10
+  },
   "jpg-to-png": {
     "tests": 6
   },
