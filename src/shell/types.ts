@@ -77,6 +77,13 @@ export type OptionSpec = (
        */
       multiline?: boolean;
     }
+  | {
+      /** A colour picker. The value is always 6-digit hex such as #ffffff: anything else falls back to the default. */
+      type: 'color';
+      id: string;
+      label: string;
+      default: string;
+    }
 ) & { showIf?: ShowIf };
 
 export type OptionValues = Record<string, string | number | boolean>;
@@ -136,7 +143,7 @@ export interface OutputFile {
 }
 
 /** Notices ToolShell knows how to word. Tools pick a code, never write their own text. */
-export type NoticeCode = 'not-smaller' | 'target-missed' | 'identical' | 'invalid-input';
+export type NoticeCode = 'not-smaller' | 'target-missed' | 'identical' | 'invalid-input' | 'first-frame';
 
 /** One piece of a comparison of two texts: unchanged, only in the second text, or only in the first. */
 export interface DiffPart {

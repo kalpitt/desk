@@ -60,6 +60,11 @@ function option(o: OptionSpec, all: readonly OptionSpec[]): Safe {
 <label for="${id}">${o.label}</label>
 <input id="${id}" name="${o.id}" type="text" spellcheck="false" autocomplete="off" maxlength="${o.maxChars}" value="${o.default}">
 </div>`;
+    case 'color':
+      return html`<div class="field field-color"${show}>
+<label for="${id}">${o.label}</label>
+<input id="${id}" name="${o.id}" type="color" value="${o.default}">
+</div>`;
     case 'checkbox':
       return html`<div class="field field-check"${show}>
 <input id="${id}" name="${o.id}" type="checkbox"${o.default ? html` checked` : ''}>
@@ -188,7 +193,7 @@ ${live ? '' : html`<button type="button" class="button" data-reset>${copy.startA
 <h2>Limits</h2>
 <ul>${limitItems(t)}</ul>
 <h2>Privacy</h2>
-<p>${copy.promise} ${t.name} runs in your browser, on this device, and Desk doesn't set cookies. <span data-tool-text>${t.privacyNote}</span></p>
+<p>${copy.promise} The work happens in your browser, on this device. Desk doesn't set cookies. <span data-tool-text>${t.privacyNote}</span></p>
 </section>
 <section data-tool-text>
 <h2>Questions</h2>

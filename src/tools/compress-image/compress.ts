@@ -4,14 +4,10 @@ import { Pica } from 'pica/pica_main';
 import { ToolError } from '../../shell/errors.ts';
 import type { OutputFile } from '../../shell/types.ts';
 import type { Codecs, Pixels } from './codecs.ts';
-import { readHeader, type ImageHeader, type ImageKind } from './header.ts';
+import { readHeader, type ImageKind } from './header.ts';
+import { hasTransparency, LIMITS, onWhite, type Decoder } from './pixels.ts';
 
-export const LIMITS = {
-  /** Largest image, in pixels: about a 48-megapixel phone photo. Its pixels alone take 200 MB of memory. */
-  maxPixels: 50_000_000,
-  /** When shrinking to reach a size, never go below this many pixels on the shorter side. */
-  minSide: 16,
-};
+export { hasTransparency, LIMITS, onColour, onWhite, type Decoder, type Rgb } from './pixels.ts';
 
 export type Format = 'same' | 'jpeg' | 'webp';
 
@@ -26,10 +22,6 @@ export interface CompressOptions {
   format: Format;
 }
 
-export interface Decoder {
-  decode(bytes: ArrayBuffer, header: ImageHeader, fileIndex: number): Promise<Pixels>;
-}
-
 export interface Compressed {
   file: OutputFile;
   /** In "size" mode: the result is still bigger than the target. */
@@ -41,24 +33,6 @@ const SHRINK_QUALITY = 70;
 
 const MIME: Record<ImageKind, string> = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 const EXT: Record<ImageKind, string> = { jpeg: 'jpg', png: 'png', webp: 'webp' };
-
-/** JPG has no transparency: see-through pixels are put on white, as image viewers show them. */
-export function onWhite(px: Pixels): Pixels {
-  const data = new Uint8ClampedArray(px.data.length);
-  for (let i = 0; i < data.length; i += 4) {
-    const a = (px.data[i + 3] ?? 255) / 255;
-    data[i] = Math.round((px.data[i] ?? 0) * a + 255 * (1 - a));
-    data[i + 1] = Math.round((px.data[i + 1] ?? 0) * a + 255 * (1 - a));
-    data[i + 2] = Math.round((px.data[i + 2] ?? 0) * a + 255 * (1 - a));
-    data[i + 3] = 255;
-  }
-  return { data, width: px.width, height: px.height };
-}
-
-export function hasTransparency(px: Pixels): boolean {
-  for (let i = 3; i < px.data.length; i += 4) if ((px.data[i] ?? 255) < 255) return true;
-  return false;
-}
 
 // Plain JavaScript resizing only: pica's own workers would come from blob: URLs, which the CSP blocks.
 const pica = new Pica({ features: ['js'] });

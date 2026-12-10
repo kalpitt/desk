@@ -56,6 +56,9 @@
   "url-encode": {
     "tests": 7
   },
+  "webp-to-jpg": {
+    "tests": 11
+  },
   "word-counter": {
     "tests": 13
   }

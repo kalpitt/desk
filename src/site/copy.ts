@@ -95,6 +95,7 @@ export const copy = {
     identical: 'The two texts are the same.',
     'invalid-input': 'This is not valid. The first problem is at the line and column shown below, marked with ^.',
     'target-missed': 'At least one file could not get down to the size you asked for, so you get the smallest version Desk could make of it.',
+    'first-frame': 'At least one picture was animated. The new file keeps only its first frame, because this format cannot move.',
   } satisfies Record<NoticeCode, string>,
 
   error(code: ErrorCode, ctx: ErrorContext): string {

@@ -59,6 +59,9 @@ function jpeg(b: Uint8Array, dv: DataView): Omit<ImageHeader, 'kind'> | null {
 
 function webp(b: Uint8Array, dv: DataView): Omit<ImageHeader, 'kind'> | null {
   if (b.length < 30) return null;
+  // The RIFF size says how long the file should be. Shorter means it was cut off, and some browsers (Safari)
+  // decode a cut-off WebP without an error, or never finish.
+  if (dv.getUint32(4, true) + 8 > b.length) return null;
   const chunk = ascii(b, 12, 4);
   if (chunk === 'VP8X') {
     const flags = b[20] ?? 0;
