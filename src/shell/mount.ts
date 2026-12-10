@@ -423,10 +423,12 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     btn.className = 'button';
     btn.textContent = copy.downloadAll;
     let url: string | null = null;
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
       try {
         if (!url) {
-          url = URL.createObjectURL(new Blob([zipFiles(out) as Uint8Array<ArrayBuffer>], { type: 'application/zip' }));
+          btn.disabled = true;
+          url = URL.createObjectURL(await zipFiles(out));
           objectUrls.push(url);
         }
         const a = document.createElement('a');
@@ -438,6 +440,8 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         a.remove();
       } catch (err) {
         fail(err instanceof RangeError ? 'out-of-memory' : 'failed');
+      } finally {
+        btn.disabled = false;
       }
     });
     return btn;

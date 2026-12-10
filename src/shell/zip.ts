@@ -1,7 +1,9 @@
 // "Download all as ZIP" for tools that give back several files. Runs on the page, only when the button is pressed.
 // Files are stored, not compressed again: tool outputs (images, PDFs) are already compressed, so storing is fast
-// and the ZIP is barely bigger than the files added together.
-import { zipSync, type Zippable } from 'fflate';
+// and the ZIP is barely bigger than the files added together. The ZIP is built as a Blob from the files' own bytes,
+// with no second copy in the page's memory, and the checksums are worked out in pieces with pauses between them,
+// so a 600 MB batch never freezes the page.
+import { crc32 } from './crc32.ts';
 
 /** A safe name for a ZIP entry: no folders, no ".." tricks, no control characters, never empty. */
 export function entryName(name: string): string {
@@ -32,11 +34,54 @@ export function uniqueNames(names: readonly string[]): string[] {
   });
 }
 
-export function zipFiles(files: readonly { name: string; bytes: ArrayBuffer }[]): Uint8Array {
+/** Bytes checksummed before giving the page a moment to respond. */
+const SLICE = 4 * 1024 * 1024;
+
+const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+async function checksum(b: Uint8Array): Promise<number> {
+  let crc = 0;
+  for (let at = 0; at < b.length; at += SLICE) {
+    crc = crc32(b.subarray(at, at + SLICE), crc);
+    if (at + SLICE < b.length) await pause();
+  }
+  return crc;
+}
+
+function le(...fields: [value: number, bytes: 2 | 4][]): Uint8Array<ArrayBuffer> {
+  const out = new Uint8Array(fields.reduce((n, [, size]) => n + size, 0));
+  const dv = new DataView(out.buffer);
+  let at = 0;
+  for (const [v, size] of fields) {
+    if (size === 2) dv.setUint16(at, v, true);
+    else dv.setUint32(at, v >>> 0, true);
+    at += size;
+  }
+  return out;
+}
+
+/** A plain ZIP (stored, UTF-8 names) of the files, as a Blob. Throws RangeError past the 4 GiB a plain ZIP can hold. */
+export async function zipFiles(files: readonly { name: string; bytes: ArrayBuffer }[]): Promise<Blob> {
   const names = uniqueNames(files.map((f) => f.name));
-  const entries: Zippable = {};
-  files.forEach((f, i) => {
-    entries[names[i] as string] = [new Uint8Array(f.bytes), { level: 0 }];
-  });
-  return zipSync(entries);
+  const enc = new TextEncoder();
+  const parts: BlobPart[] = [];
+  const central: BlobPart[] = [];
+  let offset = 0;
+  let centralSize = 0;
+  for (const [i, f] of files.entries()) {
+    const name = enc.encode(names[i]);
+    const data = new Uint8Array(f.bytes);
+    const crc = await checksum(data);
+    // Version 1.0, bit 11 (name is UTF-8), method 0 (stored), time and date 0 (1980-01-01).
+    const shared: [number, 2 | 4][] = [[10, 2], [0x0800, 2], [0, 2], [0, 2], [(1 << 5) | 1, 2], [crc, 4], [data.length, 4], [data.length, 4], [name.length, 2], [0, 2]];
+    const local = le([0x04034b50, 4], ...shared);
+    const entry = le([0x02014b50, 4], [20, 2], ...shared, [0, 2], [0, 2], [0, 2], [0, 4], [offset, 4]);
+    parts.push(local, name, data);
+    central.push(entry, name);
+    offset += local.length + name.length + data.length;
+    centralSize += entry.length + name.length;
+    if (offset + centralSize + 22 > 0xffff_ffff) throw new RangeError('ZIP too big');
+  }
+  const end = le([0x06054b50, 4], [0, 2], [0, 2], [files.length, 2], [files.length, 2], [centralSize, 4], [offset, 4], [0, 2]);
+  return new Blob([...parts, ...central, end], { type: 'application/zip' });
 }

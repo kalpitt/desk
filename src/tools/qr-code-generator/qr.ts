@@ -2,6 +2,7 @@
 // The `qrcode` library only builds the grid of dark and light squares; the pictures are drawn here.
 import { zlibSync } from 'fflate';
 import { create } from 'qrcode/lib/core/qrcode.js';
+import { crc32 } from '../../shell/crc32.ts';
 
 export type Level = 'L' | 'M' | 'Q' | 'H';
 
@@ -62,22 +63,6 @@ export function toSvg(g: Grid): string {
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges">` +
     `<rect width="${total}" height="${total}" fill="#fff"/><path fill="#000" d="${d}"/></svg>\n`
   );
-}
-
-const CRC_TABLE = (() => {
-  const t = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    t[n] = c >>> 0;
-  }
-  return t;
-})();
-
-function crc32(bytes: Uint8Array): number {
-  let c = 0xffffffff;
-  for (const b of bytes) c = CRC_TABLE[(c ^ b) & 0xff]! ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
 }
 
 function chunk(type: string, data: Uint8Array): Uint8Array {

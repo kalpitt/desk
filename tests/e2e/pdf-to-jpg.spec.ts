@@ -3,7 +3,7 @@ import { PDFDocument, rgb } from '@cantoo/pdf-lib';
 import { unzipSync } from 'fflate';
 import { readFile } from 'node:fs/promises';
 import { sniff } from '../../src/shell/sniff.ts';
-import { readHeader } from '../../src/tools/compress-image/header.ts';
+import { readHeader } from '../../src/shell/image-header.ts';
 import { makeLockedPdf } from '../fixtures/hostile.ts';
 import { decodeJpeg, decodePng, initDecoders, rgbAt } from '../support/image-codecs.ts';
 import { expectClean, watch } from './helpers.ts';

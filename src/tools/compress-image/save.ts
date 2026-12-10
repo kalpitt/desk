@@ -1,7 +1,7 @@
 // Saving a picture again in the format it came in, after a tool changed its pixels (Rotate image, Watermark image):
 // PNG without loss, WebP without loss when the original was lossless, JPG and lossy WebP at high quality.
 import type { Codecs, Pixels } from './codecs.ts';
-import type { ImageKind } from './header.ts';
+import type { ImageKind } from '../../shell/image-header.ts';
 
 /** Quality for pictures that must be saved again in a lossy format. */
 export const SAVE_QUALITY = 92;

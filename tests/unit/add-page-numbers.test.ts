@@ -173,11 +173,14 @@ describe('refusing bad files', () => {
 
   it('a locked PDF is locked, and broken files are damaged', async () => {
     expect(codeOf(await run(makeLockedPdf()).catch((e) => e))).toBe('locked');
-    for (const f of hostileFiles()) {
-      if (f.name.endsWith('.pdf') && !f.name.includes('locked')) {
-        const result = await run(f.bytes).catch((e) => e);
-        if (result instanceof Error) expect(codeOf(result), f.name).toBe('damaged');
-      }
+    const pdfs = hostileFiles().filter((f) => f.name.endsWith('.pdf') && !f.name.includes('locked'));
+    expect(pdfs.length).toBeGreaterThan(0);
+    for (const f of pdfs) {
+      const outcome = await run(f.bytes).then(
+        () => 'ok',
+        (e: unknown) => codeOf(e),
+      );
+      expect(outcome, f.name).toBe('damaged');
     }
   });
 });

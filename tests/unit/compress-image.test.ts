@@ -9,7 +9,8 @@ import { ToolError } from '../../src/shell/errors.ts';
 import { sniff } from '../../src/shell/sniff.ts';
 import { Codecs, type Pixels } from '../../src/tools/compress-image/codecs.ts';
 import { compressImage, LIMITS, type CompressOptions, type Decoder } from '../../src/tools/compress-image/compress.ts';
-import { readHeader } from '../../src/tools/compress-image/header.ts';
+import { readHeader } from '../../src/shell/image-header.ts';
+import { MAX_OUTPUT_BYTES, outputBudget } from '../../src/tools/compress-image/pixels.ts';
 import { hostileFiles } from '../fixtures/hostile.ts';
 import { photo, storedPng } from '../support/images.ts';
 
@@ -247,5 +248,23 @@ describe('Image header', () => {
     const animated = buf(Buffer.concat([apng.subarray(0, 33), actl, apng.subarray(33)]));
     const r = await compressImage({ name: 'moving.png', bytes: animated }, 0, opts(), deps);
     expect(r.file.bytes).toBe(animated);
+  });
+});
+
+describe('Batch output cap', () => {
+  it('lets a batch hold up to the cap, then stops it at the file that passes it', () => {
+    expect(MAX_OUTPUT_BYTES).toBe(600_000_000);
+    const spend = outputBudget(1000);
+    spend(600, 0);
+    spend(400, 1);
+    let err: unknown = null;
+    try {
+      spend(1, 2);
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeInstanceOf(ToolError);
+    expect((err as ToolError).code).toBe('too-complex');
+    expect((err as ToolError).fileIndex).toBe(2);
   });
 });

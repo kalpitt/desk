@@ -4,7 +4,7 @@ import { Pica } from 'pica/pica_main';
 import { ToolError } from '../../shell/errors.ts';
 import type { OutputFile } from '../../shell/types.ts';
 import type { Codecs, Pixels } from './codecs.ts';
-import { readHeader, type ImageKind } from './header.ts';
+import { readHeader, type ImageKind } from '../../shell/image-header.ts';
 import { hasTransparency, LIMITS, onWhite, type Decoder } from './pixels.ts';
 
 export { hasTransparency, LIMITS, onColour, onWhite, type Decoder, type Rgb } from './pixels.ts';

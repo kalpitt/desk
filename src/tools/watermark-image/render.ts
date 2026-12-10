@@ -83,5 +83,7 @@ export function drawWatermark(px: Pixels, opts: WatermarkOptions): Pixels {
     ctx.restore();
   }
   const img = ctx.getImageData(0, 0, px.width, px.height);
+  // Free the canvas's own copy of the pixels now.
+  canvas.width = canvas.height = 0;
   return { data: img.data, width: img.width, height: img.height };
 }

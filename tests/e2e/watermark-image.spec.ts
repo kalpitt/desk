@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { makePng } from '../fixtures/hostile.ts';
 import { decodePng, initDecoders, rgbAt } from '../support/image-codecs.ts';
 import { storedPng } from '../support/images.ts';
 import { expectClean, watch } from './helpers.ts';
@@ -63,5 +64,16 @@ test('a logo goes in the chosen corner only, and no logo gets a plain message', 
   // 20% of 400 = 80 px wide, 9 px from the edges (3% of 300).
   expect(rgbAt(img, 400 - 9 - 40, 300 - 9 - 40)).toEqual([200, 0, 0]);
   expect(changed(img, 0, 0, 300, 200)).toBe(0);
+  await expectClean(page, w);
+});
+
+test('a logo that claims 50,000 x 50,000 pixels is refused before it is decoded', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  await page.locator('[data-file-input]').setInputFiles([png('photo.png', plain(400, 300, [128, 128, 128]))]);
+  await page.getByLabel('Watermark', { exact: true }).selectOption('logo');
+  await page.getByLabel('Logo').setInputFiles([{ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(makePng(50_000, 50_000)) }]);
+  await page.getByRole('button', { name: 'Add watermark' }).click();
+  await expect(page.locator('[data-error]')).toHaveText(/^Choose a logo first/, { timeout: 30_000 });
   await expectClean(page, w);
 });

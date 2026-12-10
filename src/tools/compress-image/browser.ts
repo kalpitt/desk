@@ -4,7 +4,7 @@ import { ToolError } from '../../shell/errors.ts';
 import type { PreviewResult } from '../../shell/types.ts';
 import { Codecs, type Pixels } from './codecs.ts';
 import { LIMITS, type Decoder } from './pixels.ts';
-import { readHeader } from './header.ts';
+import { readHeader } from '../../shell/image-header.ts';
 import { WASM_URLS } from './wasm-urls.ts';
 
 // WASM comes from this site only (the CSP allows nothing else), compiled as it downloads.
@@ -28,10 +28,15 @@ export const decoder: Decoder = {
     }
     try {
       if (bitmap.width * bitmap.height > LIMITS.maxPixels) throw new ToolError('too-complex', fileIndex);
-      const { ctx } = canvas2d(bitmap.width, bitmap.height);
-      ctx.drawImage(bitmap, 0, 0);
-      const img = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
-      return { data: img.data, width: img.width, height: img.height } satisfies Pixels;
+      const { canvas, ctx } = canvas2d(bitmap.width, bitmap.height);
+      try {
+        ctx.drawImage(bitmap, 0, 0);
+        const img = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+        return { data: img.data, width: img.width, height: img.height } satisfies Pixels;
+      } finally {
+        // Let the browser free the canvas's own copy of the pixels now, not whenever it gets round to it.
+        canvas.width = canvas.height = 0;
+      }
     } finally {
       bitmap.close();
     }

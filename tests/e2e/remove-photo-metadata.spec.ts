@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { readFile } from 'node:fs/promises';
-import { readHeader } from '../../src/tools/compress-image/header.ts';
+import { readHeader } from '../../src/shell/image-header.ts';
 import { jpegOrientation } from '../../src/tools/jpg-to-pdf/orientation.ts';
 import { jpegWithMetadata, makeExif } from '../support/exif.ts';
 import { codecs } from '../support/image-codecs.ts';

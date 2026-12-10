@@ -3,7 +3,7 @@
 import { ToolError } from '../../shell/errors.ts';
 import type { OutputFile } from '../../shell/types.ts';
 import type { Codecs } from './codecs.ts';
-import { readHeader } from './header.ts';
+import { readHeader } from '../../shell/image-header.ts';
 import { hasTransparency, LIMITS, onColour, type Decoder, type Rgb } from './pixels.ts';
 
 export type Target = 'jpeg' | 'png' | 'webp';

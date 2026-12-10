@@ -5,16 +5,31 @@ import { entryName, uniqueNames, zipFiles } from '../../src/shell/zip.ts';
 const bytes = (s: string) => new TextEncoder().encode(s).buffer as ArrayBuffer;
 
 describe('ZIP of results', () => {
-  it('keeps every file, byte for byte, with Hindi and ₹ names', () => {
-    const out = unzipSync(
-      zipFiles([
-        { name: 'वेतन ₹.jpg', bytes: bytes('one') },
-        { name: 'b.png', bytes: bytes('two') },
-      ]),
-    );
+  it('keeps every file, byte for byte, with Hindi and ₹ names', async () => {
+    const zip = await zipFiles([
+      { name: 'वेतन ₹.jpg', bytes: bytes('one') },
+      { name: 'b.png', bytes: bytes('two') },
+    ]);
+    expect(zip.type).toBe('application/zip');
+    const out = unzipSync(new Uint8Array(await zip.arrayBuffer()));
     expect(Object.keys(out)).toEqual(['वेतन ₹.jpg', 'b.png']);
     expect(new TextDecoder().decode(out['वेतन ₹.jpg'])).toBe('one');
     expect(new TextDecoder().decode(out['b.png'])).toBe('two');
+  });
+
+  it('checks big files piece by piece, with the same result as one pass, and an empty file is fine', async () => {
+    // 9 MB crosses two 4 MB checksum pieces, so the running value between pieces is tested.
+    const big = new Uint8Array(9 * 1024 * 1024);
+    for (let i = 0; i < big.length; i++) big[i] = (i * 7919 + 13) % 251;
+    const zip = await zipFiles([
+      { name: 'big.bin', bytes: big.buffer },
+      { name: 'empty.txt', bytes: new ArrayBuffer(0) },
+    ]);
+    const out = unzipSync(new Uint8Array(await zip.arrayBuffer()));
+    expect(Buffer.compare(out['big.bin']!, big)).toBe(0);
+    expect(out['empty.txt']!.length).toBe(0);
+    // Stored, not packed again: only headers are added (30 + 46 bytes per file plus its name, twice, and 22 at the end).
+    expect(zip.size).toBe(big.length + (30 + 46) * 2 + ('big.bin'.length + 'empty.txt'.length) * 2 + 22);
   });
 
   it('numbers repeated names instead of overwriting, ignoring case', () => {

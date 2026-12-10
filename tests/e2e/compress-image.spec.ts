@@ -3,7 +3,7 @@ import { unzipSync } from 'fflate';
 import { readFile } from 'node:fs/promises';
 import { sniff } from '../../src/shell/sniff.ts';
 import { Codecs } from '../../src/tools/compress-image/codecs.ts';
-import { readHeader } from '../../src/tools/compress-image/header.ts';
+import { readHeader } from '../../src/shell/image-header.ts';
 import { makePng } from '../fixtures/hostile.ts';
 import { photo, storedPng } from '../support/images.ts';
 import { expectClean, watch } from './helpers.ts';

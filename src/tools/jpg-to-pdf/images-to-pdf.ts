@@ -3,7 +3,7 @@
 import { PDFDocument, type PDFImage } from '@cantoo/pdf-lib';
 import { ToolError } from '../../shell/errors.ts';
 import type { Codecs } from '../compress-image/codecs.ts';
-import { readHeader } from '../compress-image/header.ts';
+import { readHeader } from '../../shell/image-header.ts';
 import { hasTransparency, LIMITS, type Decoder } from '../compress-image/pixels.ts';
 import { jpegOrientation } from './orientation.ts';
 

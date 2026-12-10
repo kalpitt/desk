@@ -3,7 +3,8 @@
 import { strToU8, zipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
-import { crc32, LIMITS, listZip, safeText, shortName, unpack } from '../../src/tools/extract-zip/unzip.ts';
+import { crc32 } from '../../src/shell/crc32.ts';
+import { LIMITS, listZip, safeText, shortName, unpack } from '../../src/tools/extract-zip/unzip.ts';
 import { hostileFiles, makeZipBomb } from '../fixtures/hostile.ts';
 import { makeZip } from '../support/zip.ts';
 

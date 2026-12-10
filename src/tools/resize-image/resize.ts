@@ -4,7 +4,7 @@ import { ToolError } from '../../shell/errors.ts';
 import type { OptionValues, OutputFile } from '../../shell/types.ts';
 import type { Codecs, Pixels } from '../compress-image/codecs.ts';
 import { fitByQuality, resizePixels } from '../compress-image/compress.ts';
-import { readHeader, type ImageKind } from '../compress-image/header.ts';
+import { readHeader, type ImageKind } from '../../shell/image-header.ts';
 import { hasTransparency, LIMITS, onWhite, type Decoder } from '../compress-image/pixels.ts';
 
 export type Fit = 'contain' | 'cover' | 'stretch';

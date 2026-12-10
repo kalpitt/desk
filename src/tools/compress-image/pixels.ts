@@ -1,6 +1,7 @@
 // Small pixel helpers shared by the image tools, without the resizer or encoders, so a tool loads only what it uses.
+import { ToolError } from '../../shell/errors.ts';
 import type { Pixels } from './codecs.ts';
-import type { ImageHeader } from './header.ts';
+import type { ImageHeader } from '../../shell/image-header.ts';
 
 export const LIMITS = {
   /** Largest image, in pixels: about a 48-megapixel phone photo. Its pixels alone take 200 MB of memory. */
@@ -8,6 +9,18 @@ export const LIMITS = {
   /** When shrinking to reach a size, never go below this many pixels on the shorter side. */
   minSide: 16,
 };
+
+/** Most result bytes one batch may hold, the same cap as Split PDF and PDF to JPG: 50 big PNGs could pass 3 GB. */
+export const MAX_OUTPUT_BYTES = 600_000_000;
+
+/** Counts the bytes a batch has made so far, and stops the batch with 'too-complex' once they pass the cap. */
+export function outputBudget(max = MAX_OUTPUT_BYTES): (bytes: number, fileIndex: number) => void {
+  let held = 0;
+  return (bytes, fileIndex) => {
+    held += bytes;
+    if (held > max) throw new ToolError('too-complex', fileIndex);
+  };
+}
 
 export interface Decoder {
   decode(bytes: ArrayBuffer, header: ImageHeader, fileIndex: number): Promise<Pixels>;

@@ -4,7 +4,8 @@
 import { Deflate, deflateSync } from 'fflate';
 import { ToolError } from '../../shell/errors.ts';
 import type { LazyFile } from '../../shell/types.ts';
-import { crc32, safeText } from '../extract-zip/unzip.ts';
+import { crc32 } from '../../shell/crc32.ts';
+import { safeText } from '../extract-zip/unzip.ts';
 
 export const LIMITS = {
   /** Below 65,535 entries and 4 GiB, so the plain ZIP format is enough (no ZIP64), which every unzip tool reads. */

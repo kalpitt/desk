@@ -3,8 +3,8 @@ import { sniff } from '../../shell/sniff.ts';
 import type { OptionImage, OutputFile, ToolResult } from '../../shell/types.ts';
 import { defineWorker } from '../../shell/worker-host.ts';
 import { codecs, decoder, preview } from '../compress-image/browser.ts';
-import { readHeader } from '../compress-image/header.ts';
-import { LIMITS } from '../compress-image/pixels.ts';
+import { readHeader } from '../../shell/image-header.ts';
+import { LIMITS, outputBudget } from '../compress-image/pixels.ts';
 import { EXT, MIME, saveLike } from '../compress-image/save.ts';
 import { parseColour } from '../compress-image/convert.ts';
 import type { Place } from './layout.ts';
@@ -24,6 +24,8 @@ async function readLogo(logo: OptionImage): Promise<ImageBitmap> {
   } catch {
     throw new ToolError('bad-logo');
   }
+  // A small file can claim 50,000 x 50,000 pixels: refuse it before anything decodes it.
+  if (header.width * header.height > LIMITS.maxPixels) throw new ToolError('bad-logo');
   const scale = Math.min(1, LOGO_MAX_SIDE / Math.max(header.width, header.height));
   try {
     return await createImageBitmap(new Blob([logo.bytes]), {
@@ -54,6 +56,7 @@ defineWorker(async (input, options, ctx) => {
     colour: `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`,
   };
   const files: OutputFile[] = [];
+  const spend = outputBudget();
   let firstFrame = false;
   const n = input.files.length;
   try {
@@ -66,6 +69,7 @@ defineWorker(async (input, options, ctx) => {
       const marked = drawWatermark(px, opts);
       ctx.progress((i + 0.6) / n, { file: i });
       const bytes = await saveLike(header.kind, new Uint8Array(f.bytes), marked, codecs);
+      spend(bytes.byteLength, i);
       files.push({ ext: EXT[header.kind], from: i, type: MIME[header.kind], bytes: bytes.slice().buffer, before: f.bytes.byteLength });
       firstFrame ||= header.animated;
       ctx.progress((i + 1) / n, { file: i });
