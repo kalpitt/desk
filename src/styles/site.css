@@ -389,6 +389,18 @@ main {
   height: 1.25rem;
 }
 
+/* A second picture (a logo) chosen next to the main files. */
+.field-image input {
+  font: inherit;
+  max-width: 100%;
+}
+
+.field .hint {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
 /* Big enough to tap, with the same border as the other fields. */
 .field-color input {
   width: 4rem;
@@ -401,6 +413,8 @@ main {
 
 select,
 input[type='number'],
+input[type='text'],
+input[type='password'],
 textarea {
   font: inherit;
   padding: 0.5rem;
