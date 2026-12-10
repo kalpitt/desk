@@ -8,6 +8,9 @@
   "compress-image": {
     "tests": 27
   },
+  "csv-json": {
+    "tests": 14
+  },
   "find-and-replace": {
     "tests": 11
   },
@@ -36,7 +39,7 @@
     "tests": 8
   },
   "unix-timestamp": {
-    "tests": 6
+    "tests": 7
   },
   "url-encode": {
     "tests": 7

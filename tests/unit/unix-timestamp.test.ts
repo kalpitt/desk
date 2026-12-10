@@ -9,6 +9,12 @@ const ms = (s: string, unit: 'auto' | 'seconds' | 'milliseconds' = 'auto', zone:
 };
 
 describe('unix timestamp', () => {
+  it('reads years 0 to 99 as written, not as 1900 to 1999', () => {
+    expect(ms('0050-01-01T00:00:00Z')).toBe(-60_589_296_000_000);
+    expect(ms('0000-03-01', 'auto', 'ist')).toBe(-62_162_035_200_000 - 330 * 60_000);
+    expect(ms('0050-02-29')).toBeNull();
+  });
+
   it('detects seconds, milliseconds, microseconds and nanoseconds', () => {
     expect(ms('1800000000')).toBe(NOW);
     expect(ms('1800000000000')).toBe(NOW);
