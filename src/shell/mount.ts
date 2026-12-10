@@ -3,10 +3,11 @@
 import { copy, type ErrorContext } from '../site/copy.ts';
 import { ToolError } from './errors.ts';
 import { formatBytes, formatNumber, formatSaving } from './format.ts';
-import { bigPreview, PreviewQueue } from './previews.ts';
+import { bigPreview, pageThumbs, PreviewQueue } from './previews.ts';
 import { runJob } from './runner.ts';
 import { droppedEntries, walkEntries } from './folders.ts';
 import { mountRegion } from './region.ts';
+import { mountPageGrid } from './pagegrid.ts';
 import { fileName, plainName, topFolder } from './names.ts';
 import { mountWait } from './wait.ts';
 import type { ErrorCode, JobInput, OptionValues, ToolDefinition, ToolResult } from './types.ts';
@@ -104,6 +105,11 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   const say = (text: string) => {
     status.textContent = text;
   };
+  // Page grids (OptionSpec 'pages') show every page of the first chosen file.
+  const grids = [...root.querySelectorAll<HTMLElement>('[data-pages]')].map((f) =>
+    mountPageGrid(f, { empty: copy.pagesEmpty, drawing: copy.pagesDrawing, failed: copy.pagesFailed, page: copy.pageName, summary: copy.pagesSummary }, say),
+  );
+  let gridJob: AbortController | null = null;
 
   const fail = (code: ErrorCode, fileIndex?: number, list: readonly File[] = files) => {
     const ctx: ErrorContext = { input: def.input, timeoutMs: def.timeoutMs };
@@ -174,6 +180,18 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     const first = files[0] ?? null;
     if (first !== regionFile) {
       regionFile = first;
+      gridJob?.abort();
+      gridJob = null;
+      for (const g of grids) g.reset(Boolean(first));
+      if (first && fileInputDef && grids.length > 0) {
+        const job = new AbortController();
+        gridJob = job;
+        void pageThumbs(workerUrl, fileInputDef, first, (page, pages, image) => {
+          if (gridJob === job) for (const g of grids) g.thumb(page, pages, image);
+        }, job.signal).then((ok) => {
+          if (gridJob === job) for (const g of grids) g.done(ok);
+        });
+      }
       for (const r of regions) {
         if (!r.page) {
           r.picker.setFile(first);
@@ -305,12 +323,13 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         continue;
       }
       if (!el) {
-        values[o.id] = o.type === 'region' ? '' : o.default;
+        values[o.id] = o.type === 'region' || o.type === 'pages' ? '' : o.default;
         continue;
       }
       if (o.type === 'checkbox') values[o.id] = (el as HTMLInputElement).checked;
       else if (o.type === 'text') values[o.id] = el.value.slice(0, o.maxChars);
       else if (o.type === 'region') values[o.id] = /^\d+(,\d+){5}$/.test(el.value) ? el.value : '';
+      else if (o.type === 'pages') values[o.id] = /^\d+(,\d+)*$/.test(el.value) ? el.value : '';
       else if (o.type === 'color') values[o.id] = /^#[0-9a-f]{6}$/i.test(el.value) ? el.value.toLowerCase() : o.default;
       else if (o.type === 'number') {
         const n = Number(el.value);

@@ -126,6 +126,17 @@ export type OptionSpec = (
       source?: 'file' | 'preview';
     }
   | {
+      /**
+       * A grid of every page of the first chosen file (Organize pages): drag pages or tick them and use the buttons to
+       * move or delete them, with undo. The value is the new order as page numbers from 1, such as "3,1,2" (pages left
+       * out are deleted), or "" when nothing changed; read it with parseOrder from src/shell/pagegrid.ts. The tool's
+       * worker draws the pages: pass a ThumbsHandler as defineWorker's third argument.
+       */
+      type: 'pages';
+      id: string;
+      label: string;
+    }
+  | {
       /** A colour picker. The value is always 6-digit hex such as #ffffff: anything else falls back to the default. */
       type: 'color';
       id: string;
@@ -211,7 +222,7 @@ export interface OutputFile {
 }
 
 /** Notices ToolShell knows how to word. Tools pick a code, never write their own text. */
-export type NoticeCode = 'not-smaller' | 'target-missed' | 'identical' | 'invalid-input' | 'first-frame' | 'no-text' | 'left-out' | 'no-files' | 'cover-only' | 'not-locked' | 'turn-setting' | 'whole-picture' | 'whole-page' | 'weak-password';
+export type NoticeCode = 'not-smaller' | 'target-missed' | 'identical' | 'invalid-input' | 'first-frame' | 'no-text' | 'left-out' | 'no-files' | 'cover-only' | 'not-locked' | 'turn-setting' | 'whole-picture' | 'whole-page' | 'weak-password' | 'no-changes';
 
 /** One piece of a comparison of two texts: unchanged, only in the second text, or only in the first. */
 export interface DiffPart {
@@ -290,9 +301,14 @@ export type ToMain =
   | { type: 'done'; result: ToolResult }
   | { type: 'error'; code: ErrorCode; fileIndex?: number }
   | { type: 'preview-done'; result: PreviewResult }
-  | { type: 'preview-error' };
+  | { type: 'preview-error' }
+  /** One page picture for a page grid (OptionSpec 'pages'); `image` is missing for a page that could not be drawn. */
+  | { type: 'thumb'; page: number; pages: number; image?: PreviewResult['image'] }
+  | { type: 'thumbs-done' };
 
 export type ToWorker =
   | { type: 'run'; input: JobInput; options: OptionValues }
   /** size: longest side of the preview image in pixels, for a large preview (an area picker); omitted for a thumbnail. */
-  | { type: 'preview'; file: InputFile; size?: number };
+  | { type: 'preview'; file: InputFile; size?: number }
+  /** Pictures of every page, one 'thumb' answer each, for a page grid. */
+  | { type: 'thumbs'; file: InputFile };

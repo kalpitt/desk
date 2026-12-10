@@ -4,6 +4,7 @@
 import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
 import { WorkerMessageHandler } from 'pdfjs-dist/build/pdf.worker.mjs';
 import type { InputFile, PreviewResult } from '../../shell/types.ts';
+import type { PageThumb } from '../../shell/worker-host.ts';
 
 // pdf.js looks for this to run its parser in the same thread instead of starting another worker.
 (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = { WorkerMessageHandler };
@@ -112,6 +113,45 @@ export async function previewPdf(file: InputFile, size?: number): Promise<Previe
     const type = size === undefined ? 'image/png' : 'image/jpeg';
     const blob = await canvas.convertToBlob(type === 'image/jpeg' ? { type, quality: 0.85 } : { type });
     return { pages, image: { bytes: await blob.arrayBuffer(), type } };
+  } finally {
+    await task.destroy();
+  }
+}
+
+/** Most pages drawn for a page grid. A longer file still opens; its later pages show as numbered boxes. */
+export const MAX_THUMBS = 2000;
+
+/** Draws every page at thumbnail size, in order, for a page grid (Organize pages). */
+export async function thumbsPdf(file: InputFile, emit: (t: PageThumb) => void): Promise<void> {
+  const task = openPdfJs(file.bytes);
+  try {
+    const doc: PDFDocumentProxy = await task.promise;
+    const pages = doc.numPages;
+    for (let n = 1; n <= pages; n++) {
+      if (n > MAX_THUMBS) {
+        emit({ page: n, pages });
+        continue;
+      }
+      try {
+        const page = await doc.getPage(n);
+        const base = page.getViewport({ scale: 1 });
+        const longest = Math.max(base.width, base.height);
+        if (!(longest > 0)) throw new Error('empty page');
+        const viewport = page.getViewport({ scale: THUMB_PX / longest });
+        const canvas = new OffscreenCanvas(Math.max(1, Math.round(viewport.width)), Math.max(1, Math.round(viewport.height)));
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('no canvas');
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: context as unknown as CanvasRenderingContext2D, canvas: null, viewport, annotationMode: 0 } as unknown as Parameters<typeof page.render>[0]).promise;
+        page.cleanup();
+        const blob = await canvas.convertToBlob({ type: 'image/png' });
+        emit({ page: n, pages, image: { bytes: await blob.arrayBuffer(), type: 'image/png' } });
+      } catch {
+        // One page that cannot be drawn shows as a numbered box; the others still come.
+        emit({ page: n, pages });
+      }
+    }
   } finally {
     await task.destroy();
   }

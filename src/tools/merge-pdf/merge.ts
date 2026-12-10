@@ -21,6 +21,8 @@ import { ToolError } from '../../shell/errors.ts';
 export interface MergeInput {
   name: string;
   bytes: ArrayBuffer | Uint8Array;
+  /** Only these pages, in this order (0-based). Default: every page as it is. Organize pages uses it for one file. */
+  pages?: readonly number[];
 }
 
 export interface MergeOptions {
@@ -28,6 +30,8 @@ export interface MergeOptions {
   fileBookmarks: boolean;
   /** Progress from 0 to 1, and the index of the file being merged (for "File 2 of 4"). */
   onProgress?: (value: number, file?: number) => void;
+  /** The Creator written into the file. Default "Desk Merge PDF". */
+  creator?: string;
 }
 
 /** Limits that keep a hostile file from using up the browser. */
@@ -188,8 +192,11 @@ function markLinks(doc: PDFDocument, pageIndex: Map<PDFRef, number>, named: Name
   }
 }
 
-/** After copying: markers in the copied links become references to the merged file's pages. */
-function fixLinks(out: PDFDocument, pages: readonly PDFRef[], first: number, count: number): void {
+/**
+ * After copying: markers in the copied links become references to the merged file's pages. `refOf` gives the new
+ * page for a page index of the source file, or undefined for a page left out (the link then loses its target).
+ */
+function fixLinks(out: PDFDocument, refOf: (sourcePage: number) => PDFRef | undefined, first: number, count: number): void {
   const ctx = out.context;
   const all = out.getPages();
   for (let p = first; p < first + count; p++) {
@@ -205,7 +212,7 @@ function fixLinks(out: PDFDocument, pages: readonly PDFRef[], first: number, cou
       if (!(where && dest instanceof PDFArray && dest.size() > 0)) continue;
       const head = dest.get(0);
       if (!(head instanceof PDFName) || !head.decodeText().startsWith(MARK)) continue;
-      const ref = pages[first + Number(head.decodeText().slice(MARK.length))];
+      const ref = refOf(Number(head.decodeText().slice(MARK.length)));
       if (ref) dest.set(0, ref);
       else where.holder.delete(N(where.key));
     }
@@ -276,7 +283,33 @@ export async function openPdf(file: MergeInput, index: number): Promise<PDFDocum
   return doc;
 }
 
-export async function mergePdfs(files: readonly MergeInput[], { fileBookmarks, onProgress }: MergeOptions): Promise<Uint8Array> {
+/** Checks a page list against a file of `count` pages: whole numbers in range, each once, at least one. */
+function checkOrder(order: readonly number[], count: number, index: number): void {
+  const seen = new Set<number>();
+  for (const p of order) {
+    if (!Number.isInteger(p) || p < 0 || p >= count || seen.has(p)) throw new ToolError('bad-pages', index);
+    seen.add(p);
+  }
+  if (order.length === 0) throw new ToolError('bad-pages', index);
+}
+
+/** Bookmarks pointed at their new pages. A bookmark to a page left out is dropped, and its children move up. */
+function remap(items: readonly Bookmark[], newIndex: (sourcePage: number) => number | undefined): Bookmark[] {
+  const out: Bookmark[] = [];
+  for (const b of items) {
+    const children = remap(b.children, newIndex);
+    if (!b.target) {
+      out.push({ ...b, children });
+      continue;
+    }
+    const page = newIndex(b.target.page);
+    if (page === undefined) out.push(...children);
+    else out.push({ ...b, target: { page, view: b.target.view }, children });
+  }
+  return out;
+}
+
+export async function mergePdfs(files: readonly MergeInput[], { fileBookmarks, onProgress, creator = 'Desk Merge PDF' }: MergeOptions): Promise<Uint8Array> {
   const out = await PDFDocument.create({ updateMetadata: false });
   const pageRefs: PDFRef[] = [];
   const outline: Bookmark[] = [];
@@ -285,8 +318,15 @@ export async function mergePdfs(files: readonly MergeInput[], { fileBookmarks, o
   for (const [i, file] of files.entries()) {
     onProgress?.((i / files.length) * 0.8, i);
     const doc = await openPdf(file, i);
+    // One file in, one file out (Organize pages): it keeps its title.
+    if (files.length === 1) {
+      const title = doc.getTitle();
+      if (title) out.setTitle(title);
+    }
     const pages = doc.getPages();
-    totalPages += pages.length;
+    const order = file.pages ?? pages.map((_, n) => n);
+    checkOrder(order, pages.length, i);
+    totalPages += order.length;
     if (totalPages > LIMITS.totalPages) throw new ToolError('too-complex', i);
     const pageIndex = new Map<PDFRef, number>(pages.map((p, n) => [p.ref, n]));
     const named = new NamedDests(doc);
@@ -296,7 +336,7 @@ export async function mergePdfs(files: readonly MergeInput[], { fileBookmarks, o
     try {
       bookmarks = readBookmarks(doc, pageIndex, named);
       markLinks(doc, pageIndex, named);
-      copied = await out.copyPages(doc, pages.map((_, n) => n));
+      copied = await out.copyPages(doc, [...order]);
     } catch (err) {
       if (err instanceof ToolError) throw err;
       throw new ToolError('damaged', i);
@@ -305,11 +345,14 @@ export async function mergePdfs(files: readonly MergeInput[], { fileBookmarks, o
       out.addPage(page);
       pageRefs.push(page.ref);
     }
-    fixLinks(out, pageRefs, first, copied.length);
+    // Where each page of this file ended up in the merged file.
+    const position = new Map<number, number>(order.map((source, k) => [source, first + k]));
+    fixLinks(out, (source) => {
+      const at = position.get(source);
+      return at === undefined ? undefined : pageRefs[at];
+    }, first, copied.length);
 
-    const offset = (items: Bookmark[]): Bookmark[] =>
-      items.map((b) => ({ ...b, target: b.target ? { page: b.target.page + first, view: b.target.view } : null, children: offset(b.children) }));
-    const own = offset(bookmarks);
+    const own = remap(bookmarks, (source) => position.get(source));
     if (fileBookmarks) outline.push({ title: titleFor(file.name), target: { page: first, view: [N('Fit')] }, open: false, children: own });
     else outline.push(...own);
     onProgress?.(((i + 1) / files.length) * 0.8, i);
@@ -330,7 +373,7 @@ export async function mergePdfs(files: readonly MergeInput[], { fileBookmarks, o
   }
 
   out.setProducer('Desk (desk.kalpit.me)');
-  out.setCreator('Desk Merge PDF');
+  out.setCreator(creator);
   const bytes = await out.save({ useObjectStreams: true });
   onProgress?.(1);
   return bytes;

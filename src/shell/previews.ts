@@ -227,3 +227,73 @@ export async function bigPreview(workerUrl: string, input: FileInput, file: File
     worker.terminate();
   }
 }
+
+/** Most page pictures a page grid takes from a worker; more is not a real document. */
+const MAX_GRID_PAGES = 10_000;
+
+/**
+ * Pictures of every page of one file, for a page grid (Organize pages), from a worker of its own. `onThumb` gets each
+ * page as it is drawn: its number, the page count, and a picture unless that page could not be drawn. Resolves true
+ * when every page came, false when the file could not be opened, a page took too long, or `signal` stopped it.
+ */
+export async function pageThumbs(
+  workerUrl: string,
+  input: FileInput,
+  file: File,
+  onThumb: (page: number, pages: number, image: Blob | null) => void,
+  signal: AbortSignal,
+  pageTimeoutMs = 15_000,
+): Promise<boolean> {
+  if (file.size === 0 || file.size > input.maxFileBytes) return false;
+  const head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer());
+  const kind = sniff(head);
+  if (kind === 'unknown' || !input.accepts.includes(kind) || signal.aborted) return false;
+  const bytes = await file.arrayBuffer();
+  if (signal.aborted) return false;
+  let worker: Worker;
+  try {
+    worker = new Worker(workerScriptUrl(workerUrl), { type: 'module', name: 'desk-preview' });
+  } catch {
+    return false;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await new Promise<boolean>((resolve) => {
+      let expected = 1;
+      // The first page may take longer: the whole file is parsed first.
+      const arm = (ms: number) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => resolve(false), ms);
+      };
+      arm(pageTimeoutMs * 2);
+      signal.addEventListener('abort', () => resolve(false), { once: true });
+      worker.onmessage = (e: MessageEvent<ToMain>) => {
+        const msg = e.data as ToMain | null;
+        if (msg?.type === 'thumbs-done') resolve(true);
+        else if (msg?.type === 'preview-error') resolve(false);
+        else if (msg?.type === 'thumb') {
+          const { page, pages } = msg;
+          // Pages come in order, once each: anything else is not a real answer.
+          if (page !== expected || !Number.isInteger(pages) || pages < page || pages > MAX_GRID_PAGES) {
+            resolve(false);
+            return;
+          }
+          expected++;
+          arm(pageTimeoutMs);
+          const clean = cleanPreview({ image: msg.image });
+          onThumb(page, pages, clean.image ? new Blob([clean.image.bytes], { type: clean.image.type }) : null);
+        }
+      };
+      worker.onerror = (e) => {
+        e.preventDefault();
+        resolve(false);
+      };
+      worker.onmessageerror = () => resolve(false);
+      const msg: ToWorker = { type: 'thumbs', file: { name: file.name, type: file.type, bytes } };
+      worker.postMessage(msg, [bytes]);
+    });
+  } finally {
+    clearTimeout(timer);
+    worker.terminate();
+  }
+}
