@@ -17,6 +17,9 @@
   "hash-generator": {
     "tests": 4
   },
+  "jpg-to-png": {
+    "tests": 6
+  },
   "json-formatter": {
     "tests": 8
   },
