@@ -5,7 +5,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
 import { parsePages } from '../../src/tools/rotate-pdf/pages.ts';
-import { MAX_PARTS, partsFor, splitPdf } from '../../src/tools/split-pdf/split.ts';
+import { MAX_PARTS, MAX_TOTAL_PAGES, partsFor, splitPdf } from '../../src/tools/split-pdf/split.ts';
 import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
 
 async function makeDoc(pages: number): Promise<Uint8Array> {
@@ -61,6 +61,12 @@ describe('Split PDF: plans', () => {
     expect(() => partsFor({ mode: 'ranges', ranges: parsePages('1-9') }, 4, 0)).toThrow(expect.objectContaining({ code: 'bad-pages' }));
     expect(() => partsFor({ mode: 'every', size: 1 }, MAX_PARTS + 1, 0)).toThrow(expect.objectContaining({ code: 'too-complex' }));
   });
+
+  it('overlapping ranges cannot copy the file over and over without limit', () => {
+    const count = 5_000;
+    expect(() => partsFor({ mode: 'ranges', ranges: parsePages('1-, 1-, 1-') }, count, 0)).toThrow(expect.objectContaining({ code: 'too-complex' }));
+    expect(partsFor({ mode: 'ranges', ranges: parsePages('1-, 1-') }, MAX_TOTAL_PAGES / 2, 0)).toHaveLength(2);
+  });
 });
 
 describe('Split PDF: files', () => {
@@ -74,6 +80,12 @@ describe('Split PDF: files', () => {
   it('pulls chosen pages into one file, in the order typed', async () => {
     const [part] = await splitPdf({ name: 'a.pdf', bytes: await makeDoc(5) }, 0, { mode: 'pick', ranges: parsePages('4, 1') });
     expect(await texts(part!.bytes)).toEqual(['Page 4', 'Page 1']);
+  });
+
+  it('stops when the parts together would hold too many bytes', async () => {
+    const bytes = await makeDoc(4);
+    const r = splitPdf({ name: 'a.pdf', bytes }, 0, { mode: 'ranges', ranges: parsePages('1-, 1-, 1-') }, () => {}, { maxOutputBytes: bytes.byteLength * 2 });
+    await expect(r).rejects.toMatchObject({ code: 'too-complex', fileIndex: 0 });
   });
 
   it('reports progress per part', async () => {

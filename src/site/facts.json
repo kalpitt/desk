@@ -60,7 +60,7 @@
     "tests": 8
   },
   "split-pdf": {
-    "tests": 11
+    "tests": 13
   },
   "text-compare": {
     "tests": 8

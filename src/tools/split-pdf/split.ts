@@ -15,6 +15,10 @@ export interface Part {
 
 /** Most files one split may make: each is a separate download. */
 export const MAX_PARTS = 500;
+/** Most pages copied in all parts together. Ranges may overlap, so this can exceed the file's own page count. */
+export const MAX_TOTAL_PAGES = 10_000;
+/** Most bytes held for all parts together, so overlapping ranges of a big file cannot use up the tab's memory. */
+export const MAX_OUTPUT_BYTES = 600_000_000;
 
 function label(pages: readonly number[]): string {
   const first = (pages[0] ?? 0) + 1;
@@ -37,6 +41,7 @@ export function partsFor(plan: SplitPlan, count: number, fileIndex: number): Par
     groups = plan.ranges.map((r) => pickPages([r], count, fileIndex));
   }
   if (groups.length > MAX_PARTS) throw new ToolError('too-complex', fileIndex);
+  if (groups.reduce((n, g) => n + g.length, 0) > MAX_TOTAL_PAGES) throw new ToolError('too-complex', fileIndex);
   return groups.map((pages) => ({ pages, label: label(pages) }));
 }
 
@@ -45,10 +50,12 @@ export async function splitPdf(
   fileIndex: number,
   plan: SplitPlan,
   onPart: (done: number, total: number) => void = () => {},
+  limits: { maxOutputBytes: number } = { maxOutputBytes: MAX_OUTPUT_BYTES },
 ): Promise<{ bytes: Uint8Array; label: string }[]> {
   const doc = await openPdf(file, fileIndex);
   const parts = partsFor(plan, doc.getPageCount(), fileIndex);
   const out: { bytes: Uint8Array; label: string }[] = [];
+  let held = 0;
   for (const [n, part] of parts.entries()) {
     const piece = await PDFDocument.create({ updateMetadata: false });
     let copied;
@@ -60,7 +67,10 @@ export async function splitPdf(
     for (const page of copied) piece.addPage(page);
     const title = doc.getTitle();
     if (title) piece.setTitle(title);
-    out.push({ bytes: await piece.save({ useObjectStreams: true }), label: part.label });
+    const bytes = await piece.save({ useObjectStreams: true });
+    held += bytes.byteLength;
+    if (held > limits.maxOutputBytes) throw new ToolError('too-complex', fileIndex);
+    out.push({ bytes, label: part.label });
     onPart(n + 1, parts.length);
   }
   return out;
