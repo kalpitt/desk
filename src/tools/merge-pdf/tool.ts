@@ -33,7 +33,7 @@ const tool: ToolDefinition = {
     'Bookmarks and links between pages come along with each file. With "Add a bookmark for each file" on, Desk adds a bookmark named after every file and puts that file\'s bookmarks under it.',
     'Your original files are not changed.',
   ],
-  privacyNote: 'The files are read and merged by code running in this tab, on your device, so this works with private documents, and offline once the page has loaded.',
+  privacyNote: 'The files are read and merged by code running in this tab, on your device, so this works with private documents.',
   questions: [
     {
       q: 'Can I merge password-protected PDFs?',

@@ -1,7 +1,7 @@
 // Compress PDF: real outcomes. The file gets smaller, opens in pdf.js with the same pages and the same text (Hindi and
 // ₹ included), photos keep their place and colour, and a file that cannot shrink comes back unchanged.
 // Every PDF and photo is made up here (AGENTS.md rule 3).
-import { decodePDFRawStream, PDFArray, PDFDocument, PDFName, PDFRawStream } from '@cantoo/pdf-lib';
+import { concatTransformationMatrix, decodePDFRawStream, drawObject, PDFArray, type PDFDict, PDFDocument, PDFName, PDFRawStream, popGraphicsState, pushGraphicsState, type PDFRef } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { resizePixels } from '../../src/tools/compress-image/compress.ts';
@@ -13,6 +13,7 @@ import { photo } from '../support/images.ts';
 import { pdfWithText } from '../support/pdf-text.ts';
 import { jpegWithMetadata, makeExif } from '../support/exif.ts';
 import { zlibSync as deflateSync } from 'fflate';
+import { hostileFiles } from '../fixtures/hostile.ts';
 
 const original = { ...LIMITS };
 afterEach(() => Object.assign(LIMITS, original));
@@ -155,6 +156,61 @@ describe('compressPdf', () => {
     expect(await errorOf(compressPdf({ name: 'a.pdf', bytes: buf(locked) }, 0, 'balanced', codec))).toBe('locked@0');
     expect(await errorOf(compressPdf({ name: 'a.pdf', bytes: buf(new TextEncoder().encode('%PDF-1.7 broken')) }, 0, 'balanced', codec))).toBe('damaged@0');
   });
+
+  it('leaves CMYK photos and JBIG2 scans exactly as they are, and keeps a masked photo and its mask the same size', async () => {
+    const doc = await PDFDocument.load(pdfWithText([['Edge cases ₹']]));
+    const ctx = doc.context;
+    const page = doc.getPage(0);
+    const image = (bytes: Uint8Array, dict: Record<string, unknown>): PDFRef =>
+      ctx.register(PDFRawStream.of(ctx.obj({ Type: 'XObject', Subtype: 'Image', BitsPerComponent: 8, Length: bytes.length, ...dict }) as PDFDict, bytes));
+    const draw = (ref: PDFRef, tag: string) => {
+      const name = page.node.newXObject(tag, ref);
+      page.pushOperators(pushGraphicsState(), concatTransformationMatrix(100, 0, 0, 80, 20, 20), drawObject(name), popGraphicsState());
+    };
+    // A big JPEG marked CMYK: the shrinker only re-encodes RGB and grey, so this must come back byte for byte.
+    const cmykJpeg = await codecs.encodeJpeg(photo(2600, 1700), 95);
+    draw(image(cmykJpeg, { Width: 2600, Height: 1700, ColorSpace: 'DeviceCMYK', Filter: 'DCTDecode' }), 'Cmyk');
+    // A JBIG2 scan (made-up bytes): not a JPEG, so never touched.
+    const jbig2 = Uint8Array.from({ length: 60_000 }, (_, i) => (i * 7919 + 13) % 251);
+    draw(image(jbig2, { Width: 1234, Height: 777, BitsPerComponent: 1, ColorSpace: 'DeviceGray', Filter: 'JBIG2Decode' }), 'Scan');
+    // A photo with a soft mask: both may get a new quality, but neither may change size, or they would not line up.
+    const maskJpeg = await codecs.encodeJpeg(photo(2400, 1600), 95, true);
+    const mask = image(maskJpeg, { Width: 2400, Height: 1600, ColorSpace: 'DeviceGray', Filter: 'DCTDecode' });
+    const masked = await codecs.encodeJpeg(photo(2400, 1600), 95);
+    draw(image(masked, { Width: 2400, Height: 1600, ColorSpace: 'DeviceRGB', Filter: 'DCTDecode', SMask: mask }), 'Masked');
+    const before = await doc.save({ useObjectStreams: false });
+
+    const r = await compressPdf({ name: 'a.pdf', bytes: buf(before) }, 0, 'strong', codec);
+    expect((await open(r.bytes)).numPages).toBe(1);
+    expect(await textOf(r.bytes)).toContain('Edge cases ₹');
+    const out = await PDFDocument.load(r.bytes);
+    const images = out.context
+      .enumerateIndirectObjects()
+      .map(([, o]) => o)
+      .filter((o): o is PDFRawStream => o instanceof PDFRawStream && o.dict.get(PDFName.of('Subtype'))?.toString() === '/Image');
+    const byWidth = (w: number) => images.filter((o) => o.dict.get(PDFName.of('Width'))?.toString() === String(w));
+    expect(byWidth(2600)).toHaveLength(1);
+    expect(byWidth(2600)[0]!.contents).toEqual(cmykJpeg);
+    expect(byWidth(1234)).toHaveLength(1);
+    expect(byWidth(1234)[0]!.contents).toEqual(jbig2);
+    // Strong would bring a plain photo down to 1200 pixels; the masked photo and its mask stay 2400 x 1600.
+    const big = byWidth(2400);
+    expect(big).toHaveLength(2);
+    for (const o of big) expect(o.dict.get(PDFName.of('Height'))?.toString()).toBe('1600');
+    const withMask = big.find((o) => o.dict.get(PDFName.of('SMask')) !== undefined)!;
+    const maskOut = out.context.lookup(withMask.dict.get(PDFName.of('SMask'))) as PDFRawStream;
+    expect(maskOut.dict.get(PDFName.of('Width'))?.toString()).toBe('2400');
+    expect(images).toHaveLength(4);
+  }, 60_000);
+
+  it('every hostile PDF gets a fixed outcome, never a crash', async () => {
+    const expected: Record<string, string> = { 'empty.pdf': 'damaged@0', 'truncated.pdf': 'damaged@0', 'locked.pdf': 'locked@0', 'notes.pdf': 'damaged@0' };
+    const pdfs = hostileFiles().filter((f) => f.name.endsWith('.pdf'));
+    expect(pdfs.map((f) => f.name).sort()).toEqual(Object.keys(expected).sort());
+    for (const f of pdfs) {
+      expect(await errorOf(compressPdf({ name: f.name, bytes: buf(f.bytes) }, 0, 'balanced', codec)), f.name).toBe(expected[f.name]);
+    }
+  }, 60_000);
 
   it('will not unpack a part past the size limit (a Flate bomb)', () => {
     LIMITS.maxUnpackedBytes = 1000;

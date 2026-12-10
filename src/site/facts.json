@@ -18,7 +18,7 @@
     "tests": 29
   },
   "compress-pdf": {
-    "tests": 10
+    "tests": 12
   },
   "convert-to-webp": {
     "tests": 5
@@ -45,7 +45,7 @@
     "tests": 11
   },
   "hash-generator": {
-    "tests": 4
+    "tests": 6
   },
   "jpg-to-pdf": {
     "tests": 10

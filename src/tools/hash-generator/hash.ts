@@ -28,7 +28,30 @@ export interface HashReport {
 }
 
 export function hashAll(bytes: Uint8Array, expected: string): HashReport {
-  const hashes = ALGORITHMS.map((algorithm) => ({ algorithm, hex: hashBytes(bytes, algorithm) }));
+  return report(
+    ALGORITHMS.map((algorithm) => ({ algorithm, hex: hashBytes(bytes, algorithm) })),
+    expected,
+  );
+}
+
+/**
+ * Hash a file read piece by piece (`read(start, end)` gives those bytes), all four hashes in one pass, so a 500 MB
+ * file is never in memory whole. `onProgress` gets the share done, 0 to 1.
+ */
+export async function hashPieces(size: number, read: (start: number, end: number) => Promise<Uint8Array>, expected: string, onProgress: (share: number) => void = () => {}): Promise<HashReport> {
+  const hs = ALGORITHMS.map((algorithm) => ({ algorithm, h: FN[algorithm].create() }));
+  for (let at = 0; at < size; at += CHUNK) {
+    const piece = await read(at, Math.min(size, at + CHUNK));
+    for (const { h } of hs) h.update(piece);
+    onProgress(Math.min(1, (at + piece.length) / size));
+  }
+  return report(
+    hs.map(({ algorithm, h }) => ({ algorithm, hex: hex(h.digest()) })),
+    expected,
+  );
+}
+
+function report(hashes: HashReport['hashes'], expected: string): HashReport {
   // Accept the expected hash in any case, with spaces or colons, as tools print it.
   const want = expected.replace(/[\s:]/g, '').toLowerCase();
   const match = want === '' ? undefined : (hashes.find((h) => h.hex === want)?.algorithm ?? null);

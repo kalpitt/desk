@@ -19,3 +19,16 @@ test('hashes text and a file exactly like Node, and checks an expected hash', as
   await expect(out).toHaveValue(/The expected hash matches SHA-256\./);
   await expectClean(page, w);
 });
+
+test('a file bigger than one 4 MB piece is read in pieces and hashed exactly like Node', async ({ page }) => {
+  const w = await watch(page);
+  await page.goto('/hash-generator');
+  await expect(page.locator('[data-tool-shell]')).toHaveAttribute('data-ready', 'true');
+  const out = page.locator('[data-text-output]');
+  const file = Buffer.alloc(9_000_001);
+  for (let i = 0; i < file.length; i++) file[i] = (i * 13) % 251;
+  await page.locator('[data-text-file]').setInputFiles({ name: 'disk.img', mimeType: 'application/octet-stream', buffer: file });
+  await expect(out).toHaveValue(new RegExp(`SHA-512: ${createHash('sha512').update(file).digest('hex')}`), { timeout: 30_000 });
+  await expect(out).toHaveValue(new RegExp(`SHA-1: ${createHash('sha1').update(file).digest('hex')}`));
+  await expectClean(page, w);
+});

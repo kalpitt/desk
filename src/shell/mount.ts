@@ -693,7 +693,19 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         fail(file.size === 0 ? 'empty-file' : 'too-big', 0, [file]);
         return;
       }
-      input = { kind: 'files', files: [{ name: file.name, type: file.type, bytes: await file.arrayBuffer() }] };
+      if (def.input.file?.lazy) {
+        input = { kind: 'blobs', files: [{ path: file.name, size: file.size, modified: file.lastModified, blob: file }] };
+      } else {
+        let bytes: ArrayBuffer;
+        try {
+          bytes = await file.arrayBuffer();
+        } catch (err) {
+          stages.result.hidden = true;
+          fail(err instanceof RangeError ? 'out-of-memory' : 'damaged', 0, [file]);
+          return;
+        }
+        input = { kind: 'files', files: [{ name: file.name, type: file.type, bytes }] };
+      }
       // A newer run may have started while the file was read.
       if (textFile !== file) return;
     } else {

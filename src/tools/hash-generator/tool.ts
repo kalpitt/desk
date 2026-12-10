@@ -10,7 +10,7 @@ const tool: ToolDefinition = {
     'Get the MD5, SHA-1, SHA-256 and SHA-512 hash of text or a file, and check a download against the hash its website gives. Files up to 500 MB. Free, and the file stays on your device.',
   lead: 'Get the MD5, SHA-1, SHA-256 and SHA-512 of text or a file, and check it against an expected hash.',
   action: 'Hash',
-  input: { kind: 'text', label: 'Text to hash', maxChars: 10_000_000, live: true, file: { maxFileBytes: 500_000_000 } },
+  input: { kind: 'text', label: 'Text to hash', maxChars: 10_000_000, live: true, file: { maxFileBytes: 500_000_000, lazy: true } },
   options: [{ type: 'text', id: 'expected', label: 'Expected hash, to check (optional)', default: '', maxChars: 200 }],
   timeoutMs: 120_000,
   howTo: [

@@ -58,7 +58,7 @@ const tool: ToolDefinition = {
     'An image never comes back bigger: if Desk cannot make it smaller, you get the original. Animated images are given back unchanged.',
     'Location, camera details and other hidden data in JPG and WebP files are left out of the new file. Photos are turned the right way up first.',
   ],
-  privacyNote: 'The images are read and compressed by code running in this tab, on your device, so this works with private photos and documents, and offline once the page has loaded.',
+  privacyNote: 'The images are read and compressed by code running in this tab, on your device, so this works with private photos and documents.',
   questions: [
     {
       q: 'How do I make a photo under 50 KB or 20 KB for a form?',
