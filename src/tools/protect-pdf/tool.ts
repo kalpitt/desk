@@ -47,10 +47,10 @@ const tool: ToolDefinition = {
     },
     {
       q: 'How do I remove the password later?',
-      a: 'Open the file with the password in your PDF reader and save a copy without one.',
+      a: 'Use Unlock PDF on Desk with the password. It saves a copy that opens without one.',
     },
   ],
-  related: ['merge-pdf', 'remove-photo-metadata'],
+  related: ['unlock-pdf', 'merge-pdf', 'remove-photo-metadata'],
 };
 
 export default tool;
