@@ -38,6 +38,9 @@
   "pdf-to-jpg": {
     "tests": 7
   },
+  "pdf-to-text": {
+    "tests": 9
+  },
   "png-to-jpg": {
     "tests": 6
   },
