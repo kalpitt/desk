@@ -75,7 +75,11 @@ describe('WebP to JPG', () => {
 
   it('a cut-off WebP is reported as damaged, naming the file', async () => {
     const whole = new Uint8Array(await webp(photo(300, 200)));
-    expect(await errorOf(convertImage({ name: 'cut.webp', bytes: buf(whole.subarray(0, 200)) }, 1, 'jpeg', opts(), deps))).toBe('damaged@1');
+    // Refused from the header, before any decoder sees it: Safari's decoder does not always reject a cut-off WebP.
+    const never = { decode: async () => Promise.reject(new Error('the decoder should not be called')) };
+    for (const cut of [40, 60, 200, whole.length - 1]) {
+      expect(await errorOf(convertImage({ name: 'cut.webp', bytes: buf(whole.subarray(0, cut)) }, 1, 'jpeg', opts(), { codecs, decoder: never }))).toBe('damaged@1');
+    }
   });
 
   it('handles every hostile file with a code, never a crash', async () => {
