@@ -6,7 +6,7 @@
     "tests": 9
   },
   "compress-image": {
-    "tests": 27
+    "tests": 28
   },
   "csv-json": {
     "tests": 14
@@ -58,6 +58,9 @@
   },
   "webp-to-jpg": {
     "tests": 11
+  },
+  "webp-to-png": {
+    "tests": 6
   },
   "word-counter": {
     "tests": 13
