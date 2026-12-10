@@ -56,6 +56,9 @@
   "merge-pdf": {
     "tests": 18
   },
+  "organize-pdf": {
+    "tests": 11
+  },
   "password-generator": {
     "tests": 9
   },

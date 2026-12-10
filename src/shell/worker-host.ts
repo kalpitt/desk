@@ -19,6 +19,19 @@ export type WorkerHandler = (input: JobInput, options: OptionValues, ctx: Worker
  */
 export type PreviewHandler = (file: InputFile, size?: number) => Promise<PreviewResult>;
 
+/** One page picture, as a page grid shows it. Page numbers start at 1. */
+export interface PageThumb {
+  page: number;
+  pages: number;
+  image?: PreviewResult['image'];
+}
+
+/**
+ * Draws every page of one file, in order, for a page grid (Organize pages), calling `emit` once per page.
+ * Throw for a file it cannot open; ToolShell then shows no grid.
+ */
+export type ThumbsHandler = (file: InputFile, emit: (thumb: PageThumb) => void) => Promise<void>;
+
 interface WorkerScope {
   postMessage(message: ToMain, transfer?: Transferable[]): void;
   onmessage: ((e: MessageEvent<ToWorker>) => void) | null;
@@ -28,7 +41,7 @@ function resultTransferables(result: ToolResult): ArrayBuffer[] {
   return (result.files ?? []).map((f) => f.bytes);
 }
 
-export function defineWorker(handler: WorkerHandler, preview?: PreviewHandler): void {
+export function defineWorker(handler: WorkerHandler, preview?: PreviewHandler, thumbs?: ThumbsHandler): void {
   const scope = globalThis as unknown as WorkerScope;
   let lastProgress = 0;
   let lastFile: number | undefined;
@@ -54,6 +67,16 @@ export function defineWorker(handler: WorkerHandler, preview?: PreviewHandler): 
         scope.postMessage({ type: 'preview-done', result }, result.image ? [result.image.bytes] : []);
       } catch {
         // A preview is optional. Nothing about the failure is sent: it could contain file content.
+        scope.postMessage({ type: 'preview-error' });
+      }
+      return;
+    }
+    if (msg?.type === 'thumbs') {
+      try {
+        if (!thumbs) throw new Error('no thumbs');
+        await thumbs(msg.file, (t) => scope.postMessage({ type: 'thumb', ...t }, t.image ? [t.image.bytes] : []));
+        scope.postMessage({ type: 'thumbs-done' });
+      } catch {
         scope.postMessage({ type: 'preview-error' });
       }
       return;

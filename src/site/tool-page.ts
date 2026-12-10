@@ -85,6 +85,18 @@ ${o.secret
 <input type="hidden" id="${id}" name="${o.id}" value="">
 </fieldset>`;
     }
+    case 'pages':
+      // The tiles are made by src/shell/pagegrid.ts once the pages are drawn.
+      return html`<fieldset class="field field-pages" data-pages="${o.id}"${show}>
+<legend>${o.label}</legend>
+<p class="hint">${copy.pagesHelp}</p>
+<p class="hint" data-pages-status>${copy.pagesEmpty}</p>
+<div class="pages-tools" data-pages-tools hidden>${(['earlier', 'later', 'start', 'end', 'delete', 'undo'] as const).map(
+        (a) => html`<button type="button" class="button button-quiet" data-pages-act="${a}" disabled>${copy.pagesAct[a]}</button>`,
+      )}</div>
+<ol class="page-grid" data-pages-grid></ol>
+<input type="hidden" id="${id}" name="${o.id}" value="">
+</fieldset>`;
     case 'color':
       return html`<div class="field field-color"${show}>
 <label for="${id}">${o.label}</label>
