@@ -29,6 +29,9 @@
   "qr-code-generator": {
     "tests": 8
   },
+  "qr-code-scanner": {
+    "tests": 4
+  },
   "regex-tester": {
     "tests": 10
   },
