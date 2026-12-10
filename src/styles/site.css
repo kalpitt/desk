@@ -1108,3 +1108,33 @@ textarea {
   font-family: var(--mono);
   font-size: 0.9rem;
 }
+
+/* Signature option (Sign PDF). */
+.sig-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 0.25rem 0 0.5rem;
+}
+
+.sig-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+}
+
+.sig-panel[hidden] {
+  display: none;
+}
+
+.sig-pad {
+  width: 100%;
+  max-width: 36rem;
+  aspect-ratio: 3 / 1;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  touch-action: none;
+  cursor: crosshair;
+}

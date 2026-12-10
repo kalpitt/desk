@@ -101,6 +101,9 @@
   "rotate-pdf": {
     "tests": 11
   },
+  "sign-pdf": {
+    "tests": 8
+  },
   "sort-lines": {
     "tests": 8
   },

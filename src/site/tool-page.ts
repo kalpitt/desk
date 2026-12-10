@@ -73,7 +73,7 @@ ${o.secret
       // The picture and the box are filled in by src/shell/region.ts once a file is chosen. The number boxes do
       // everything the box does, for keyboards and screen readers.
       const page = o.source === 'preview';
-      return html`<fieldset class="field field-region" data-region="${o.id}"${o.ratio ? html` data-region-ratio="${o.ratio}"` : ''}${page ? html` data-region-source="preview"` : ''}${show}>
+      return html`<fieldset class="field field-region" data-region="${o.id}"${o.ratio ? html` data-region-ratio="${o.ratio}"` : ''}${page ? html` data-region-source="preview"` : ''}${o.page ? html` data-region-page="${o.page}"` : ''}${o.initial ? html` data-region-initial="${o.initial.join(',')}"` : ''}${show}>
 <legend>${o.label}</legend>
 <p class="hint" data-region-empty>${page ? copy.regionPageEmpty : copy.regionEmpty}</p>
 <div class="region-stage" data-region-stage data-region-alt="${page ? copy.regionPageImage : copy.regionImage}" hidden>
@@ -85,6 +85,29 @@ ${o.secret
 <input type="hidden" id="${id}" name="${o.id}" value="">
 </fieldset>`;
     }
+    case 'signature':
+      // Filled in by src/shell/signature.ts. Type is the way to sign without a pointer.
+      return html`<fieldset class="field field-signature" data-signature="${o.id}"${show}>
+<legend>${o.label}</legend>
+<div class="sig-modes">${(['draw', 'type', 'picture'] as const).map(
+        (m) => html`<label><input type="radio" name="sig-mode-${o.id}" value="${m}" data-sig-mode${m === 'draw' ? html` checked` : ''}> ${copy.sigModes[m]}</label>`,
+      )}</div>
+<div class="sig-panel" data-sig-panel="draw">
+<canvas class="sig-pad" data-sig-pad width="900" height="300" role="img" aria-label="${copy.sigPad}"></canvas>
+<button type="button" class="button button-quiet" data-sig-clear>${copy.sigClear}</button>
+</div>
+<div class="sig-panel" data-sig-panel="type" hidden>
+<label for="${id}-name">${copy.sigName}</label>
+<input id="${id}-name" type="text" maxlength="80" autocomplete="name" data-sig-name>
+</div>
+<div class="sig-panel" data-sig-panel="picture" hidden>
+<label for="${id}-file">${copy.sigPicture}</label>
+<input id="${id}-file" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" data-sig-file>
+<div class="field-check"><input id="${id}-bg" type="checkbox" checked data-sig-clear-bg><label for="${id}-bg">${copy.sigClearBg}</label></div>
+</div>
+<label for="${id}-ink">${copy.sigInk}</label>
+<select id="${id}-ink" data-sig-ink>${(['black', 'blue'] as const).map((k) => html`<option value="${k}">${copy.sigInks[k]}</option>`)}</select>
+</fieldset>`;
     case 'pages':
       // The tiles are made by src/shell/pagegrid.ts once the pages are drawn.
       return html`<fieldset class="field field-pages" data-pages="${o.id}"${show}>

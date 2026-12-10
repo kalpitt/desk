@@ -8,6 +8,8 @@ import { runJob } from './runner.ts';
 import { droppedEntries, walkEntries } from './folders.ts';
 import { mountRegion } from './region.ts';
 import { mountPageGrid } from './pagegrid.ts';
+import { mountSignature, type SignaturePad } from './signature.ts';
+import { SIGNATURE_FONT } from './signature-fonts.ts';
 import { fileName, plainName, topFolder } from './names.ts';
 import { mountWait } from './wait.ts';
 import type { ErrorCode, JobInput, OptionValues, ToolDefinition, ToolResult } from './types.ts';
@@ -80,9 +82,52 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   // Area pickers (OptionSpec 'region') show the first chosen file, or a large preview of its first page.
   const regions = [...root.querySelectorAll<HTMLElement>('[data-region]')].map((f) => {
     const page = f.dataset.regionSource === 'preview';
-    return { page, picker: mountRegion(f, page ? copy.regionPageSize : copy.regionSize) };
+    // The number option that says which page to draw (Sign PDF), if any.
+    const pageInput = f.dataset.regionPage ? root.querySelector<HTMLInputElement>(`#opt-${f.dataset.regionPage}`) : null;
+    let shownPage = 1;
+    const pageNumber = () => {
+      const n = Math.floor(Number(pageInput?.value ?? 1));
+      return Number.isFinite(n) && n >= 1 ? n : 1;
+    };
+    return {
+      page,
+      pageInput,
+      pageNumber,
+      get shownPage() {
+        return shownPage;
+      },
+      set shownPage(n: number) {
+        shownPage = n;
+      },
+      picker: mountRegion(f, page ? (w, h) => copy.regionPageSize(shownPage, w, h) : copy.regionSize),
+    };
   });
   let regionFile: File | null = null;
+  let regionDraw = 0;
+  /** Draws the chosen page of the first file under a page area picker. A newer call wins over an older one. */
+  const drawRegionPage = (r: (typeof regions)[number], file: File | null) => {
+    const ticket = ++regionDraw;
+    r.picker.setFile(null);
+    if (!file || !fileInputDef) return;
+    const n = r.pageNumber();
+    r.shownPage = n;
+    r.picker.wait(copy.regionDrawing(n));
+    void bigPreview(workerUrl, fileInputDef, file, REGION_PREVIEW_PX, n).then((blob) => {
+      // Another file or page may have been chosen while this one was drawn.
+      if (ticket !== regionDraw || regionFile !== file) return;
+      if (blob) r.picker.setFile(blob);
+      else r.picker.wait(copy.regionNoPreview(n));
+    });
+  };
+  for (const r of regions) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    r.pageInput?.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (regionFile && r.pageNumber() !== r.shownPage) drawRegionPage(r, regionFile);
+      }, 300);
+    });
+  }
   /** A file chosen instead of text, for text tools that also take a file (TextInput.file). */
   let textFile: File | null = null;
 
@@ -110,6 +155,10 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     mountPageGrid(f, { empty: copy.pagesEmpty, drawing: copy.pagesDrawing, failed: copy.pagesFailed, page: copy.pageName, summary: copy.pagesSummary }, say),
   );
   let gridJob: AbortController | null = null;
+  // Signature options: drawn, typed or chosen, read as one PNG when the job starts.
+  const signatures = new Map<string, SignaturePad>(
+    [...root.querySelectorAll<HTMLElement>('[data-signature]')].map((f) => [f.dataset.signature!, mountSignature(f, SIGNATURE_FONT)]),
+  );
 
   const fail = (code: ErrorCode, fileIndex?: number, list: readonly File[] = files) => {
     const ctx: ErrorContext = { input: def.input, timeoutMs: def.timeoutMs };
@@ -197,15 +246,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
           r.picker.setFile(first);
           continue;
         }
-        r.picker.setFile(null);
-        if (!first || !fileInputDef) continue;
-        r.picker.wait(copy.regionDrawing);
-        void bigPreview(workerUrl, fileInputDef, first, REGION_PREVIEW_PX).then((blob) => {
-          // Another file may have been chosen while this one was drawn.
-          if (regionFile !== first) return;
-          if (blob) r.picker.setFile(blob);
-          else r.picker.wait(copy.regionNoPreview);
-        });
+        drawRegionPage(r, first);
       }
     }
     if (!fileList) return;
@@ -316,6 +357,10 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     const values: OptionValues = {};
     for (const o of def.options) {
       const el = optionEl<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(o.id);
+      if (o.type === 'signature') {
+        values[o.id] = (await signatures.get(o.id)?.read()) ?? null;
+        continue;
+      }
       if (o.type === 'image') {
         // A hidden option (showIf) is not in use, so its picture is not sent.
         const file = el && !el.closest('[hidden]') ? (el as HTMLInputElement).files?.[0] : undefined;
