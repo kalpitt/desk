@@ -1,6 +1,7 @@
 // The image encoders: MozJPEG, libwebp and oxipng from jSquash (Squoosh's codecs), compiled to WebAssembly.
 // Each WASM file is shipped from this site (wasm-urls.ts) and compiled only when first needed.
 // We call the codecs' own glue directly, with the module we compiled, so nothing is fetched from anywhere else.
+import mozjpegDecFactory from '@jsquash/jpeg/codec/dec/mozjpeg_dec.js';
 import mozjpegFactory from '@jsquash/jpeg/codec/enc/mozjpeg_enc.js';
 import { defaultOptions as jpegDefaults } from '@jsquash/jpeg/meta.js';
 import { initEmscriptenModule } from '@jsquash/jpeg/utils.js';
@@ -23,6 +24,8 @@ export type LoadWasm = (url: string) => Promise<WebAssembly.Module>;
 /** Where each codec's WASM file is: URLs in the browser (see wasm-urls.ts), paths on disk in unit tests. */
 export interface WasmUrls {
   jpeg: string;
+  /** The JPEG decoder, for photos inside PDFs (Compress PDF), which must be read exactly as stored. */
+  jpegDec: string;
   webp: string;
   webpSimd: string;
   oxipng: string;
@@ -32,12 +35,17 @@ interface EncoderModule {
   encode(data: BufferSource, width: number, height: number, options: object): Uint8Array | null;
 }
 
+interface DecoderModule {
+  decode(data: BufferSource, preserveOrientation: boolean): { data: Uint8ClampedArray<ArrayBuffer>; width: number; height: number } | null;
+}
+
 /** oxipng effort, 0 to 6. 2 is Squoosh's default: most of the saving, a fraction of the time of higher levels. */
 const OXIPNG_LEVEL = 2;
 
 
 export class Codecs {
   private jpeg?: Promise<EncoderModule>;
+  private jpegDec?: Promise<DecoderModule>;
   private webp?: Promise<EncoderModule>;
   private png?: Promise<unknown>;
 
@@ -49,18 +57,27 @@ export class Codecs {
     this.urls = urls;
   }
 
-  private emscripten(factory: unknown, url: string): Promise<EncoderModule> {
-    return this.load(url).then(
-      (module) => initEmscriptenModule(factory as never, module) as unknown as Promise<EncoderModule>,
-    );
+  private emscripten<T = EncoderModule>(factory: unknown, url: string): Promise<T> {
+    return this.load(url).then((module) => initEmscriptenModule(factory as never, module) as unknown as Promise<T>);
   }
 
-  async encodeJpeg(px: Pixels, quality: number): Promise<Uint8Array> {
+  /** `gray` writes a one-channel JPEG, for photos that must stay grey (a PDF's DeviceGray images). */
+  async encodeJpeg(px: Pixels, quality: number, gray = false): Promise<Uint8Array> {
     this.jpeg ??= this.emscripten(mozjpegFactory, this.urls.jpeg);
     const m = await this.jpeg;
-    const out = m.encode(px.data, px.width, px.height, { ...jpegDefaults, quality });
+    // color_space 1 is grayscale in MozJPEG's options; the default (3) is YCbCr.
+    const out = m.encode(px.data, px.width, px.height, { ...jpegDefaults, quality, ...(gray ? { color_space: 1 } : {}) });
     if (!out) throw new Error('JPEG encoding failed');
     return out.slice();
+  }
+
+  /** Decodes a JPEG as stored: no colour management, and the orientation tag is not applied. */
+  async decodeJpeg(bytes: Uint8Array): Promise<Pixels> {
+    this.jpegDec ??= this.emscripten<DecoderModule>(mozjpegDecFactory, this.urls.jpegDec);
+    const m = await this.jpegDec;
+    const out = m.decode(bytes as Uint8Array<ArrayBuffer>, true);
+    if (!out) throw new Error('JPEG decoding failed');
+    return { data: new Uint8ClampedArray(out.data), width: out.width, height: out.height };
   }
 
   /** `lossless` keeps every pixel exactly (Rotate image, for lossless WebP files); quality then sets effort only. */

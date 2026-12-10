@@ -11,6 +11,9 @@
   "compress-image": {
     "tests": 28
   },
+  "compress-pdf": {
+    "tests": 10
+  },
   "convert-to-webp": {
     "tests": 5
   },

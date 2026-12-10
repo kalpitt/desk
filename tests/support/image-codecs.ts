@@ -16,6 +16,7 @@ const wasm = (pkg: string) => new URL(`../../node_modules/${pkg}`, import.meta.u
 /** The same WASM files the site ships (src/tools/compress-image/wasm-urls.ts), read from disk. */
 export const codecs = new Codecs(compile, {
   jpeg: wasm('@jsquash/jpeg/codec/enc/mozjpeg_enc.wasm'),
+  jpegDec: wasm('@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm'),
   webp: wasm('@jsquash/webp/codec/enc/webp_enc.wasm'),
   webpSimd: wasm('@jsquash/webp/codec/enc/webp_enc_simd.wasm'),
   oxipng: wasm('@jsquash/oxipng/codec/pkg/squoosh_oxipng_bg.wasm'),
