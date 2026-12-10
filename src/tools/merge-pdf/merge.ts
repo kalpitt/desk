@@ -246,7 +246,8 @@ function titleFor(name: string): string {
   return name.replace(/\.pdf$/i, '') || name;
 }
 
-async function open(file: MergeInput, index: number): Promise<PDFDocument> {
+/** Loads a PDF, refusing locked, empty and cut-off files with an error that names the file. Shared by the PDF tools. */
+export async function openPdf(file: MergeInput, index: number): Promise<PDFDocument> {
   let doc: PDFDocument;
   try {
     doc = await PDFDocument.load(file.bytes, { ignoreEncryption: true, updateMetadata: false, throwOnInvalidObject: false, warnOnInvalidObjects: false });
@@ -283,7 +284,7 @@ export async function mergePdfs(files: readonly MergeInput[], { fileBookmarks, o
 
   for (const [i, file] of files.entries()) {
     onProgress?.((i / files.length) * 0.8, i);
-    const doc = await open(file, i);
+    const doc = await openPdf(file, i);
     const pages = doc.getPages();
     totalPages += pages.length;
     if (totalPages > LIMITS.totalPages) throw new ToolError('too-complex', i);

@@ -53,6 +53,9 @@
   "resize-image": {
     "tests": 15
   },
+  "rotate-pdf": {
+    "tests": 11
+  },
   "sort-lines": {
     "tests": 8
   },

@@ -141,6 +141,10 @@ export const copy = {
         return 'That is more than one QR code can hold. Shorten it, or pick a lower error correction level.';
       case 'bad-pattern':
         return 'That pattern is not a valid regular expression. Check for a bracket or a backslash that is not closed or escaped.';
+      case 'bad-pages':
+        return ctx.fileName
+          ? `${ctx.fileName} does not have all the pages in your list. Check the page numbers, then try again.`
+          : 'The page list could not be read. Write page numbers and ranges like 1, 3-5, 8.';
       case 'timeout':
         return `This took longer than ${Math.round((ctx.timeoutMs ?? 0) / 1000)} seconds, so it was stopped. ${ctx.input?.kind === 'text' ? 'Try shorter text or a simpler pattern.' : 'Try a smaller file.'}`;
       case 'cancelled':
