@@ -5,6 +5,9 @@
   "base64": {
     "tests": 9
   },
+  "blur-image": {
+    "tests": 12
+  },
   "case-converter": {
     "tests": 9
   },

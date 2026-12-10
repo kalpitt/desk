@@ -164,6 +164,8 @@ export const copy = {
         return `That is not the password for ${file === 'This file' ? 'this file' : file}. Check it and try again. Desk cannot find or guess a password.`;
       case 'bad-logo':
         return 'Choose a logo first: a PNG, JPG or WebP picture within the size limit shown under the box.';
+      case 'no-area':
+        return 'Move or resize the box over the part to hide first. Right now it covers the whole picture.';
       case 'zip-bomb':
         return `${file} would unpack to far more data than a browser can safely hold, so Desk stopped before unpacking it. ZIP files built to fill up memory look like this.`;
       case 'over-capacity':
