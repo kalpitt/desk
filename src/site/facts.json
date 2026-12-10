@@ -41,6 +41,9 @@
   "text-compare": {
     "tests": 8
   },
+  "unit-converter": {
+    "tests": 6
+  },
   "unix-timestamp": {
     "tests": 7
   },
