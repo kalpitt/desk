@@ -35,6 +35,9 @@
   "text-compare": {
     "tests": 8
   },
+  "unix-timestamp": {
+    "tests": 6
+  },
   "url-encode": {
     "tests": 7
   },
