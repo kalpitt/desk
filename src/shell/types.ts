@@ -256,6 +256,7 @@ export type ErrorCode =
   | 'over-capacity'
   | 'zip-bomb'
   | 'bad-logo'
+  | 'no-area'
   | 'passwords-differ'
   | 'wrong-password'
   | 'timeout'
