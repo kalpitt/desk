@@ -17,7 +17,7 @@ export type DecodeResult = { ok: true; text: string } | { ok: false; at: number 
  */
 export function decodeUrl(text: string, plusAsSpace: boolean): DecodeResult {
   const src = plusAsSpace ? text.replace(/\+/g, ' ') : text;
-  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   let out = '';
   let i = 0;
   while (i < src.length) {
