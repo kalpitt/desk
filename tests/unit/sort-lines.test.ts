@@ -29,6 +29,17 @@ describe('sort lines', () => {
     expect(sort('3\nx\n10\n1', { order: 'numberDesc' })).toBe('10\n3\n1\nx');
   });
 
+  it('a hyphen inside a label is not a minus, and "10,20" is 10, not 1020', () => {
+    expect(firstNumber('item-10')).toBe(10);
+    expect(firstNumber('item-2')).toBe(2);
+    expect(firstNumber('-5 apples')).toBe(-5);
+    expect(firstNumber('x (−3)')).toBe(-3);
+    expect(firstNumber('10,20')).toBe(10);
+    expect(firstNumber('1,234,567 rows')).toBe(1234567);
+    expect(firstNumber('₹10,00,000 cost')).toBe(1000000);
+    expect(sort('item-10\nitem-2\nitem-1', { order: 'numberAsc' })).toBe('item-1\nitem-2\nitem-10');
+  });
+
   it('sorts by length in visible characters, keeping ties in order', () => {
     expect(sort('किताब\nabcd\nab\nxy', { order: 'shortest' })).toBe('ab\nxy\nकिताब\nabcd');
     expect(sort('ab\nabcd\nxy', { order: 'longest' })).toBe('abcd\nab\nxy');

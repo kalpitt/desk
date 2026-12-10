@@ -26,12 +26,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
 const GEN = join(ROOT, '.build');
 const includeTestTools = process.env.DESK_TEST_TOOLS === '1';
-const beaconToken = process.env.CF_BEACON_TOKEN?.trim() || undefined;
 const buildId = process.env.DESK_BUILD_ID?.trim() || undefined;
 if (buildId && !/^[0-9a-f]{7,40}$/.test(buildId)) throw new Error('DESK_BUILD_ID must be a commit hash');
-if (beaconToken && !/^[a-f0-9]{32}$/i.test(beaconToken)) {
-  throw new Error('CF_BEACON_TOKEN must be the 32-character Web Analytics site token');
-}
 
 const FONT_FILES = [
   ['@fontsource/ibm-plex-sans', 'ibm-plex-sans-latin-400-normal.woff2'],
@@ -239,7 +235,6 @@ async function main() {
       scripts: visible.length > 0 ? [outputFor(pages.metafile, pageEntries.home!)] : [],
       jsonLd: [homeLd()],
       assets,
-      beaconToken,
       buildId,
     }),
   );
@@ -256,7 +251,6 @@ async function main() {
         jsonLd: [categoryLd(c)],
         noindex: testOnly,
         assets,
-        beaconToken,
         buildId,
       }),
     );
@@ -276,7 +270,6 @@ async function main() {
         jsonLd: [toolBreadcrumbLd(def)],
         noindex: Boolean(def.testOnly),
         assets,
-        beaconToken: def.testOnly ? undefined : beaconToken,
         buildId,
       }),
     );
@@ -291,7 +284,6 @@ async function main() {
       description: 'How Desk handles your files: they are processed in your browser and stay on your device. Desk doesn\'t set cookies or use trackers.',
       body: privacyBody(),
       assets,
-      beaconToken,
       buildId,
     }),
   );
@@ -303,7 +295,6 @@ async function main() {
       description: 'The open-source code and fonts that Desk sends to your browser, with their licences.',
       body: licencesBody(await licences(shipped.bundledFiles)),
       assets,
-      beaconToken,
       buildId,
     }),
   );
@@ -317,7 +308,6 @@ async function main() {
       body: notFoundBody(),
       noindex: true,
       assets,
-      beaconToken,
       buildId,
     }),
   );

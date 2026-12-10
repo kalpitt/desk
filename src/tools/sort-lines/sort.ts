@@ -11,7 +11,9 @@ export interface SortOptions {
 
 const BREAK = /\r\n|[\r\n\u2028\u2029]/u;
 // The first number in a line: "-12.5", "1,00,000" (Indian grouping) or "1,000,000". Commas between digits are ignored.
-const NUMBER = /[-−]?\d[\d,]*(?:\.\d+)?/u;
+// A minus sign counts only at the start or after a space or bracket, so "item-10" is 10, not -10. Commas count only
+// as thousands groups, Western (1,000,000) or Indian (10,00,000), so "10,20" is 10, not 1020.
+const NUMBER = /(?:(?<![\p{L}\p{N}])[-−])?(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}|\d+)(?:\.\d+)?/u;
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 export function firstNumber(line: string): number | null {

@@ -65,6 +65,6 @@ Plain static pages, built by our own small script. No framework, few dependencie
 
 ## Security choices
 
-- The CSP allows scripts only from this site (plus the Cloudflare Web Analytics counter), WebAssembly compiled from this site's files (`'wasm-unsafe-eval'`, which does not allow `eval`), no inline scripts or styles, and Trusted Types with a single policy, `desk`, that only lets ToolShell start workers from `/assets/`.
+- The CSP allows scripts only from this site (no outside script, not even analytics), WebAssembly compiled from this site's files (`'wasm-unsafe-eval'`, which does not allow `eval`), no inline scripts or styles, and Trusted Types with a single policy, `desk`, that only lets ToolShell start workers from `/assets/`.
 - File names and contents are only ever put on the page with `textContent`, never `innerHTML`.
 - Error text from inside a worker is never shown or sent, only an error code.

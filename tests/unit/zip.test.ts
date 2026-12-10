@@ -32,6 +32,16 @@ describe('ZIP of results', () => {
     expect(zip.size).toBe(big.length + (30 + 46) * 2 + ('big.bin'.length + 'empty.txt'.length) * 2 + 22);
   });
 
+  it('takes results that came back as Blobs (Extract ZIP) as well as plain bytes', async () => {
+    const zip = await zipFiles([
+      { name: 'a.txt', bytes: new ArrayBuffer(0), blob: new Blob(['from a blob ₹']) },
+      { name: 'b.txt', bytes: bytes('plain') },
+    ]);
+    const out = unzipSync(new Uint8Array(await zip.arrayBuffer()));
+    expect(new TextDecoder().decode(out['a.txt'])).toBe('from a blob ₹');
+    expect(new TextDecoder().decode(out['b.txt'])).toBe('plain');
+  });
+
   it('numbers repeated names instead of overwriting, ignoring case', () => {
     expect(uniqueNames(['a.jpg', 'A.jpg', 'a.jpg', 'a (2).jpg', 'noext', 'noext'])).toEqual([
       'a.jpg',

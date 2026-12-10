@@ -6,6 +6,7 @@ import type { OutputFile } from '../../shell/types.ts';
 import type { Codecs, Pixels } from './codecs.ts';
 import { readHeader, type ImageKind } from '../../shell/image-header.ts';
 import { hasTransparency, LIMITS, onWhite, type Decoder } from './pixels.ts';
+import { stripMetadata } from '../remove-photo-metadata/strip.ts';
 
 export { hasTransparency, LIMITS, onColour, onWhite, type Decoder, type Rgb } from './pixels.ts';
 
@@ -83,10 +84,13 @@ export async function compressImage(
   onStep: (fraction: number) => void = () => {},
 ): Promise<Compressed> {
   const header = readHeader(file.bytes, fileIndex);
-  const original = (missedTarget: boolean): Compressed => ({
-    file: { ext: EXT[header.kind], from: fileIndex, type: MIME[header.kind], bytes: file.bytes, before: file.bytes.byteLength },
-    missedTarget,
-  });
+  // The file as it came, but never with its hidden data: location, camera details and the like are taken out
+  // losslessly (the page promises that), keeping only the orientation tag. Without any, the very same bytes come back.
+  const original = (missedTarget: boolean): Compressed => {
+    const stripped = stripMetadata(file.bytes, fileIndex).bytes;
+    const bytes = stripped.byteLength < file.bytes.byteLength ? (stripped.slice().buffer as ArrayBuffer) : file.bytes;
+    return { file: { ext: EXT[header.kind], from: fileIndex, type: MIME[header.kind], bytes, before: file.bytes.byteLength }, missedTarget };
+  };
   // Checked before decoding, so a hostile header cannot make the browser allocate gigabytes.
   if (header.width * header.height > LIMITS.maxPixels) throw new ToolError('too-complex', fileIndex);
   // Re-encoding an animation would keep only its first frame.
@@ -95,8 +99,9 @@ export async function compressImage(
   const outKind: ImageKind = opts.format === 'same' ? header.kind : opts.format;
   const encode = encoder(outKind, deps.codecs);
   const done = (bytes: Uint8Array, missedTarget: boolean): Compressed => {
-    // Never give back a bigger file than the user started with.
-    if (bytes.byteLength >= file.bytes.byteLength) return original(missedTarget && file.bytes.byteLength > opts.targetBytes);
+    // Never give back a bigger file than the user started with, unless they asked for another format: then they get
+    // that format, since a form that takes only JPG has no use for the PNG.
+    if (outKind === header.kind && bytes.byteLength >= file.bytes.byteLength) return original(missedTarget && file.bytes.byteLength > opts.targetBytes);
     const out = bytes.buffer.byteLength === bytes.byteLength ? (bytes.buffer as ArrayBuffer) : bytes.slice().buffer;
     return { file: { ext: EXT[outKind], from: fileIndex, type: MIME[outKind], bytes: out, before: file.bytes.byteLength }, missedTarget };
   };
@@ -125,13 +130,16 @@ export async function compressImage(
   if (first.fits || !opts.allowShrink) return done(first.bytes, !first.fits);
 
   let smallest = first.bytes;
+  // Every smaller size is made from the full picture, never from the last smaller one, so blur does not build up.
+  const full = px;
+  let scale = 1;
   for (let tries = 0; tries < 12; tries++) {
     // Bytes grow roughly with the pixel count, so scale both sides by the square root of how far off we are.
-    const ratio = Math.max(0.5, Math.min(0.9, Math.sqrt(opts.targetBytes / smallest.byteLength) * 0.95));
-    const width = Math.round(px.width * ratio);
-    const height = Math.round(px.height * ratio);
+    scale *= Math.max(0.5, Math.min(0.9, Math.sqrt(opts.targetBytes / smallest.byteLength) * 0.95));
+    const width = Math.round(full.width * scale);
+    const height = Math.round(full.height * scale);
     if (Math.min(width, height) < LIMITS.minSide) break;
-    px = await resizePixels(px, width, height);
+    px = await resizePixels(full, width, height);
     // One encode per step, at a middle quality: from here on, detail comes from pixels rather than quality.
     const bytes = await encode(px, SHRINK_QUALITY);
     onStep(0.7 + 0.25 * ((tries + 1) / 12));

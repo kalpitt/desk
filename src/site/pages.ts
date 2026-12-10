@@ -91,10 +91,8 @@ export function privacyBody(): Safe {
 <p>Every tool on Desk runs inside your browser, on your own device. Files and text you open here stay on that device. When you close the tab, they are gone.</p>
 <h2>Cookies and tracking</h2>
 <p>Desk doesn't set cookies, show adverts or use trackers. It doesn't keep your files in browser storage either.</p>
-<h2>The page counter</h2>
-<p>Desk uses Cloudflare Web Analytics to count how often each page is opened. It doesn't set cookies or follow you to other sites, and it can't see your files.</p>
 <h2>Scripts and fonts</h2>
-<p>Every script, font and library loads from desk.kalpit.me itself. The site's security policy tells your browser to refuse requests to any other server, apart from that counter.</p>
+<p>Every script, font and library loads from desk.kalpit.me itself. No script from anyone else runs on these pages, not even an analytics counter. The site's security policy tells your browser to refuse requests to any other server.</p>
 <h2>Check it yourself</h2>
 <p>The code is public on <a href="${REPO_URL}">GitHub</a>. To watch it work, open your browser's developer tools and look at the Network tab while you use a tool.</p>
 </section>`;

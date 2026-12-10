@@ -9,7 +9,7 @@ export function allPages(): string[] {
 }
 
 /** The only host a built page may contact besides itself (decision 16a). Blocked in tests, never loaded. */
-export const ALLOWED_EXTERNAL_HOSTS = new Set(['static.cloudflareinsights.com', 'cloudflareinsights.com']);
+export const ALLOWED_EXTERNAL_HOSTS = new Set<string>();
 
 export interface Watch {
   external: string[];

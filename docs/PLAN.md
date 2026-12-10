@@ -41,7 +41,7 @@ Working rules for agents are in [AGENTS.md](../AGENTS.md).
 ### Privacy
 - Promise: **"Your files never leave your device."**
 - Files and text are processed only in the browser.
-- No cookies or trackers. One cookie-free counter (Cloudflare Web Analytics).
+- No cookies, trackers or analytics scripts: no outside script runs on any page (Kalpit, 10 Dec 2026). Visits are seen only in Cloudflare's own server-side request counts.
 - All libraries self-hosted.
 - Strict CSP header.
 
@@ -106,7 +106,7 @@ How agents work, merge and get reviewed is in [AGENTS.md](../AGENTS.md) (one sou
 
 ### Phase 1: foundations and 3 example tools (now)
 - Foundations (ToolShell, workers, tests, checks, CI, deploy), including everything Kalpit approved on 2026-12-06 ([decisions](research/decisions-2026-12-06.md) 16 and N1–N4):
-  - Checks: no requests to other hosts (allow only the Cloudflare Web Analytics beacon); tool-specific text not over ~50% the same as another tool page (ToolShell and shared privacy text excluded, tuned after 10 pages); Lighthouse budgets; no `vale off` comments.
+  - Checks: no requests to other hosts (none allowed); tool-specific text not over ~50% the same as another tool page (ToolShell and shared privacy text excluded, tuned after 10 pages); Lighthouse budgets; no `vale off` comments.
   - Deploy job behind the `production` Environment; rollback steps for Kalpit; live smoke test after each deploy (200, CSP header, real 404, domain attached, kalpit.me/desk redirects to desk.kalpit.me).
   - Headers: CSP plus `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `frame-ancestors 'none'`, `Permissions-Policy` (camera only on the QR scanner).
   - Supply chain: actions pinned to full commit SHAs, `npm ci --ignore-scripts`, audit gate on high/critical CVEs, `/licenses` checked against the lockfile plus a manifest for WASM codecs and fonts.
