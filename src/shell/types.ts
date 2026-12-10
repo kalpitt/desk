@@ -138,6 +138,8 @@ export interface OutputFile {
   from?: number;
   type: string;
   bytes: ArrayBuffer;
+  /** Tells apart several files made from one original, such as "pages-1-3" for a part of a split PDF. Goes into the name. */
+  part?: string;
   /** Size of the file this one was made from, for tools that give one file back per file in (ToolShell shows the saving). */
   before?: number;
 }

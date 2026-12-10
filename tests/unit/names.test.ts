@@ -10,6 +10,10 @@ describe('Download names', () => {
 
   it('only replaces the last extension', () => {
     expect(fileName('backup.tar.gz', 'COMPRESSED', 'zip')).toBe('backup.tar-compressed-by-desk.zip');
+    // Several files made from one: a part label goes before the suffix.
+    expect(fileName('report.pdf', 'SPLIT', 'pdf', 'pages 1-3')).toBe('report-pages-1-3-split-by-desk.pdf');
+    expect(fileName('report-split-by-desk.pdf', 'SPLIT', 'pdf', 'page-4')).toBe('report-page-4-split-by-desk.pdf');
+    expect(fileName('a.pdf', 'SPLIT', 'pdf', '../..')).toBe('a-split-by-desk.pdf');
     expect(fileName('noext', 'COMPRESSED', 'webp')).toBe('noext-compressed-by-desk.webp');
   });
 
