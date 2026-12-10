@@ -59,6 +59,9 @@
   "webp-to-jpg": {
     "tests": 11
   },
+  "webp-to-png": {
+    "tests": 6
+  },
   "word-counter": {
     "tests": 13
   }
