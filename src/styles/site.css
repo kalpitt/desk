@@ -240,6 +240,37 @@ main {
   margin: 0;
 }
 
+.camera[hidden] {
+  display: none;
+}
+
+.camera {
+  margin: 0.75rem 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.camera video {
+  width: 100%;
+  max-width: 32rem;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--ink);
+  border-radius: var(--radius);
+}
+
+.camera-status {
+  margin: 0;
+  text-align: center;
+}
+
+.camera-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .runs-here {
   margin: 0.25rem 0 0;
   font-size: 0.9rem;

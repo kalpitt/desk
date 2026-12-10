@@ -30,6 +30,12 @@ export interface FileInput {
    * so a run can take more data than fits in memory at once (Create ZIP).
    */
   lazy?: boolean;
+  /**
+   * A "Use the camera" button as well (QR code scanner). Frames go to the tool's worker, which needs a FrameHandler
+   * (defineWorker's fifth argument). The first frame in which it finds something becomes the chosen file, and the
+   * tool runs. Only pages whose Permissions-Policy allows the camera (public/_headers) can use it.
+   */
+  camera?: boolean;
 }
 
 export interface TextInput {
@@ -322,6 +328,8 @@ export type ErrorCode =
   | 'cannot-flatten'
   | 'passwords-differ'
   | 'wrong-password'
+  | 'camera-blocked'
+  | 'no-camera'
   | 'timeout'
   | 'cancelled'
   | 'out-of-memory'
@@ -362,7 +370,8 @@ export type ToMain =
   /** One page picture for a page grid (OptionSpec 'pages'); `image` is missing for a page that could not be drawn. */
   | { type: 'thumb'; page: number; pages: number; image?: PreviewResult['image'] }
   | { type: 'thumbs-done' }
-  | { type: 'fields-done'; fields: FormField[] };
+  | { type: 'fields-done'; fields: FormField[] }
+  | { type: 'frame-done'; found: boolean };
 
 export type ToWorker =
   | { type: 'run'; input: JobInput; options: OptionValues }
@@ -371,4 +380,6 @@ export type ToWorker =
   /** Pictures of every page, one 'thumb' answer each, for a page grid. */
   | { type: 'thumbs'; file: InputFile }
   /** The fillable fields of a form, for the form option. */
-  | { type: 'fields'; file: InputFile };
+  | { type: 'fields'; file: InputFile }
+  /** One camera frame (FileInput.camera): does it hold what the tool looks for? */
+  | { type: 'frame'; frame: ImageData };

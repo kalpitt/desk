@@ -84,7 +84,7 @@
     "tests": 8
   },
   "qr-code-scanner": {
-    "tests": 4
+    "tests": 6
   },
   "regex-tester": {
     "tests": 10

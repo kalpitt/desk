@@ -44,7 +44,10 @@ function resultTransferables(result: ToolResult): ArrayBuffer[] {
 /** Reads the fillable fields of a form (Fill PDF form). Throw for a file it cannot open. */
 export type FieldsHandler = (file: InputFile) => Promise<FormField[]>;
 
-export function defineWorker(handler: WorkerHandler, preview?: PreviewHandler, thumbs?: ThumbsHandler, fields?: FieldsHandler): void {
+/** Says whether one camera frame holds what the tool looks for (FileInput.camera). Must be quick: it runs a few times a second. */
+export type FrameHandler = (frame: ImageData) => Promise<boolean>;
+
+export function defineWorker(handler: WorkerHandler, preview?: PreviewHandler, thumbs?: ThumbsHandler, fields?: FieldsHandler, frame?: FrameHandler): void {
   const scope = globalThis as unknown as WorkerScope;
   let lastProgress = 0;
   let lastFile: number | undefined;
@@ -92,6 +95,16 @@ export function defineWorker(handler: WorkerHandler, preview?: PreviewHandler, t
       } catch {
         scope.postMessage({ type: 'preview-error' });
       }
+      return;
+    }
+    if (msg?.type === 'frame') {
+      let found = false;
+      try {
+        found = frame ? (await frame(msg.frame)) === true : false;
+      } catch {
+        // A frame that cannot be read is simply not a match.
+      }
+      scope.postMessage({ type: 'frame-done', found });
       return;
     }
     if (msg?.type !== 'run') return;
