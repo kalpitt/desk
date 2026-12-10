@@ -26,16 +26,18 @@ export function parseInput(raw: string, unit: Unit, zone: Zone, nowMs: number): 
   const [, y, mo, d, h = '0', mi = '0', sec = '0', frac = '', tz] = m;
   const fields = [Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(sec), Number((frac + '000').slice(0, 3))] as const;
   // Reject 2026-02-30 and 25:00 instead of rolling them over.
-  const check = new Date(Date.UTC(...fields));
+  // Date.UTC and new Date() read years 0-99 as 1900-1999, so the year is set again afterwards.
+  const utc = (f: typeof fields) => new Date(Date.UTC(...f)).setUTCFullYear(f[0]);
+  const check = new Date(utc(fields));
   if (check.getUTCMonth() !== fields[1] || check.getUTCDate() !== fields[2] || fields[3] > 23 || fields[4] > 59 || fields[5] > 59) return { ok: false };
-  let ms = Date.UTC(...fields);
+  let ms = utc(fields);
   if (tz && tz.toUpperCase() !== 'Z') {
     const sign = tz.startsWith('-') ? -1 : 1;
     const digits = tz.slice(1).replace(':', '');
     ms -= sign * (Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2))) * 60_000;
   } else if (!tz) {
     if (zone === 'ist') ms -= 330 * 60_000;
-    else if (zone === 'local') ms = new Date(...fields).getTime();
+    else if (zone === 'local') ms = new Date(...fields).setFullYear(fields[0]);
   }
   return { ok: true, ms, unit: 'date' };
 }
