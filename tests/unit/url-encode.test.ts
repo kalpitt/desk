@@ -16,6 +16,10 @@ describe('url encode', () => {
     expect(encodeUrl('a\ud83d', 'component', false)).toBe('a%EF%BF%BD');
   });
 
+  it('keeps a byte order mark at the start instead of dropping it', () => {
+    expect(decodeUrl('%EF%BB%BFa', false)).toEqual({ ok: true, text: '\uFEFFa' });
+  });
+
   it('round-trips Hindi, ₹ and emoji', () => {
     for (const scope of ['component', 'full'] as const) {
       const r = decodeUrl(encodeUrl(TRICKY_TEXT, scope, false), false);

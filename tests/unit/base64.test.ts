@@ -19,6 +19,10 @@ describe('base64', () => {
     }
   });
 
+  it('keeps a byte order mark when the decoded bytes are text', () => {
+    expect(asUtf8(Uint8Array.from([0xef, 0xbb, 0xbf, 0x61]))).toBe('\uFEFFa');
+  });
+
   it('encodes every byte value and big buffers', () => {
     const all = Uint8Array.from({ length: 256 }, (_, i) => i);
     expect(encodeBytes(all, false)).toBe(Buffer.from(all).toString('base64'));

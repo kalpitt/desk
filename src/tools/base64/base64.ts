@@ -52,7 +52,7 @@ export function decodeBase64(input: string): DecodeResult {
 /** The bytes as text if they are valid UTF-8, otherwise null (an image, a PDF, a ZIP...). */
 export function asUtf8(bytes: Uint8Array): string | null {
   try {
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes);
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
     return null;
   }
