@@ -124,6 +124,19 @@ export type OptionSpec = (
       label: string;
       ratio?: string;
       source?: 'file' | 'preview';
+      /** With source 'preview': the id of a number option holding the page to draw (Sign PDF). Default page 1. */
+      page?: string;
+      /** Where the box starts, as fractions of the picture [left, top, width, height]. Default: the whole picture. */
+      initial?: readonly [number, number, number, number];
+    }
+  | {
+      /**
+       * A signature (Sign PDF): drawn with a mouse, finger or pen, typed in a handwriting font, or chosen as a picture.
+       * The worker gets an OptionImage: a PNG with a clear background cut to the ink, or null when there is none.
+       */
+      type: 'signature';
+      id: string;
+      label: string;
     }
   | {
       /**
@@ -279,6 +292,7 @@ export type ErrorCode =
   | 'bad-logo'
   | 'no-area'
   | 'no-characters'
+  | 'no-signature'
   | 'passwords-differ'
   | 'wrong-password'
   | 'timeout'
@@ -309,6 +323,6 @@ export type ToMain =
 export type ToWorker =
   | { type: 'run'; input: JobInput; options: OptionValues }
   /** size: longest side of the preview image in pixels, for a large preview (an area picker); omitted for a thumbnail. */
-  | { type: 'preview'; file: InputFile; size?: number }
+  | { type: 'preview'; file: InputFile; size?: number; page?: number }
   /** Pictures of every page, one 'thumb' answer each, for a page grid. */
   | { type: 'thumbs'; file: InputFile };

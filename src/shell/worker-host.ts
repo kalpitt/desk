@@ -17,7 +17,7 @@ export type WorkerHandler = (input: JobInput, options: OptionValues, ctx: Worker
  * Makes a preview of one file. Throw for a file it cannot preview; ToolShell then shows none.
  * `size` asks for a large preview (longest side in pixels) for an area picker; without it, a thumbnail.
  */
-export type PreviewHandler = (file: InputFile, size?: number) => Promise<PreviewResult>;
+export type PreviewHandler = (file: InputFile, size?: number, page?: number) => Promise<PreviewResult>;
 
 /** One page picture, as a page grid shows it. Page numbers start at 1. */
 export interface PageThumb {
@@ -63,7 +63,8 @@ export function defineWorker(handler: WorkerHandler, preview?: PreviewHandler, t
       try {
         if (!preview) throw new Error('no preview');
         const size = typeof msg.size === 'number' && Number.isFinite(msg.size) ? msg.size : undefined;
-        const result = await preview(msg.file, size);
+        const page = typeof msg.page === 'number' && Number.isInteger(msg.page) && msg.page >= 1 ? msg.page : undefined;
+        const result = await preview(msg.file, size, page);
         scope.postMessage({ type: 'preview-done', result }, result.image ? [result.image.bytes] : []);
       } catch {
         // A preview is optional. Nothing about the failure is sent: it could contain file content.

@@ -191,7 +191,7 @@ export class PreviewQueue {
  * One large preview of a file (for an area picker: Crop PDF draws its box on page 1), from a worker of its own that
  * stops as soon as it answers. Resolves to null when there is no preview, it fails or it takes too long.
  */
-export async function bigPreview(workerUrl: string, input: FileInput, file: File, size: number, timeoutMs = 30_000): Promise<Blob | null> {
+export async function bigPreview(workerUrl: string, input: FileInput, file: File, size: number, page = 1, timeoutMs = 30_000): Promise<Blob | null> {
   if (file.size === 0 || file.size > input.maxFileBytes) return null;
   const head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer());
   const kind = sniff(head);
@@ -216,7 +216,7 @@ export async function bigPreview(workerUrl: string, input: FileInput, file: File
         resolve(null);
       };
       worker.onmessageerror = () => resolve(null);
-      const msg: ToWorker = { type: 'preview', file: { name: file.name, type: file.type, bytes }, size };
+      const msg: ToWorker = { type: 'preview', file: { name: file.name, type: file.type, bytes }, size, page };
       worker.postMessage(msg, [bytes]);
     });
     if (got?.type !== 'preview-done') return null;

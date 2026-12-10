@@ -142,6 +142,12 @@ export function mountRegion(field: HTMLElement, sizeText: (w: number, h: number)
   let rect: Rect = { x: 0, y: 0, w: 0, h: 0 };
 
   const ratio = () => parseRatio(ratioSelect?.value);
+  // Where the box starts, as fractions (RegionOption.initial); the whole picture when not given.
+  const initial = (field.dataset.regionInitial ?? '').split(',').map(Number);
+  const start = (): Rect =>
+    initial.length === 4 && initial.every((n) => Number.isFinite(n) && n >= 0 && n <= 1)
+      ? { x: initial[0]! * width, y: initial[1]! * height, w: initial[2]! * width, h: initial[3]! * height }
+      : { x: 0, y: 0, w: width, h: height };
 
   const draw = () => {
     hidden.value = width > 0 ? regionValue(rect, width, height) : '';
@@ -161,7 +167,7 @@ export function mountRegion(field: HTMLElement, sizeText: (w: number, h: number)
   };
 
   const reset = () => {
-    rect = fitRatio({ x: 0, y: 0, w: width, h: height }, ratio(), width, height);
+    rect = fitRatio(start(), ratio(), width, height);
     draw();
   };
 

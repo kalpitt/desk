@@ -91,14 +91,16 @@ export function openPdfJs(bytes: ArrayBuffer | Uint8Array, maxImageSize = 16_000
   });
 }
 
-export async function previewPdf(file: InputFile, size?: number): Promise<PreviewResult> {
+export async function previewPdf(file: InputFile, size?: number, pageNumber = 1): Promise<PreviewResult> {
   const px = size === undefined ? THUMB_PX : Math.min(BIG_PX, Math.max(THUMB_PX, Math.round(size)));
   // Images over 16 megapixels are skipped in previews.
   const task = openPdfJs(file.bytes);
   try {
     const doc: PDFDocumentProxy = await task.promise;
     const pages = doc.numPages;
-    const page = await doc.getPage(1);
+    // A page the file does not have: no picture, but the page count, so the shell can say so.
+    if (pageNumber > pages) return { pages };
+    const page = await doc.getPage(pageNumber);
     const base = page.getViewport({ scale: 1 });
     const longest = Math.max(base.width, base.height);
     if (!(longest > 0)) return { pages };

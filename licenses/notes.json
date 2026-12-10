@@ -20,6 +20,7 @@
   "dijkstrajs": "Picks the shortest way to store text in a QR code (QR code generator, used by the QR library)",
   "zxing-wasm": "Reads QR codes from pictures (QR code scanner)",
   "@fontsource/noto-sans-devanagari": "Devanagari font file for Hindi digits (Add page numbers)",
+  "@fontsource/kalam": "Handwriting font files for typed signatures, Latin and Devanagari (Sign PDF)",
   "fontkit": "Reads fonts and embeds only the letters used into a PDF (Add page numbers)",
   "restructure": "Binary font table reading inside the font library (Add page numbers)",
   "unicode-trie": "Unicode data lookups inside the font library (Add page numbers)",

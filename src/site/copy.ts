@@ -57,12 +57,21 @@ export const copy = {
   pagesSummary: (kept: number, total: number, picked: number) =>
     `${kept === total ? `${formatNumber(total)} ${total === 1 ? 'page' : 'pages'}` : `${formatNumber(kept)} of ${formatNumber(total)} pages kept`}, ${formatNumber(picked)} ticked.`,
   pagesAct: { earlier: 'Move earlier', later: 'Move later', start: 'Move to start', end: 'Move to end', delete: 'Delete', undo: 'Undo' },
+  sigModes: { draw: 'Draw', type: 'Type', picture: 'Picture' },
+  sigPad: 'Signature drawing area. Draw with a mouse, a finger or a pen. To use the keyboard, pick Type instead.',
+  sigClear: 'Clear',
+  sigName: 'Your name, as you sign it',
+  sigPicture: 'A photo or scan of your signature (PNG or JPG)',
+  sigClearBg: 'Make a light background clear',
+  sigInk: 'Ink',
+  sigInks: { black: 'Black', blue: 'Blue' },
   generated: 'Made a new one. It is in the result box.',
-  regionPageEmpty: 'Choose a PDF to see its first page here.',
-  regionPageImage: 'Page 1 of the chosen PDF',
-  regionPageSize: (w: number, h: number) => `Page 1, drawn at ${formatNumber(w)} × ${formatNumber(h)} pixels. The numbers below use these pixels.`,
-  regionDrawing: 'Drawing page 1 of the PDF.',
-  regionNoPreview: 'Page 1 of this PDF could not be drawn, so no area can be picked. Pressing the button keeps every page whole.',
+  regionPageEmpty: 'Choose a PDF to see a page of it here.',
+  regionPageImage: 'A page of the chosen PDF',
+  regionPageSize: (page: number, w: number, h: number) =>
+    `Page ${formatNumber(page)}, drawn at ${formatNumber(w)} × ${formatNumber(h)} pixels. The numbers below use these pixels.`,
+  regionDrawing: (page: number) => `Drawing page ${formatNumber(page)} of the PDF.`,
+  regionNoPreview: (page: number) => `Page ${formatNumber(page)} of this PDF could not be drawn, so no area can be picked here.`,
   moreFiles: (n: number) => (n === 1 ? 'and 1 more file' : `and ${formatNumber(n)} more files`),
   moveUpLabel: 'Up',
   moveDownLabel: 'Down',
@@ -175,6 +184,8 @@ export const copy = {
         return `That is not the password for ${file === 'This file' ? 'this file' : file}. Check it and try again. Desk cannot find or guess a password.`;
       case 'bad-logo':
         return 'Choose a logo first: a PNG, JPG or WebP picture within the size limit shown under the box.';
+      case 'no-signature':
+        return 'Draw, type or choose your signature first.';
       case 'no-characters':
         return 'Tick at least one kind of character.';
       case 'no-area':
