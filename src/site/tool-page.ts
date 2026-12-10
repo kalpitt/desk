@@ -58,7 +58,9 @@ function option(o: OptionSpec, all: readonly OptionSpec[]): Safe {
       }
       return html`<div class="field"${show}>
 <label for="${id}">${o.label}</label>
-<input id="${id}" name="${o.id}" type="text" spellcheck="false" autocomplete="off" maxlength="${o.maxChars}" value="${o.default}">
+${o.secret
+  ? html`<input id="${id}" name="${o.id}" type="password" autocomplete="new-password" maxlength="${o.maxChars}" value="">`
+  : html`<input id="${id}" name="${o.id}" type="text" spellcheck="false" autocomplete="off" maxlength="${o.maxChars}" value="${o.default}">`}
 </div>`;
     case 'color':
       return html`<div class="field field-color"${show}>

@@ -141,6 +141,8 @@ export const copy = {
         return `${file} is password-protected. Unlock it first, then try again.`;
       case 'too-complex':
         return `${file} is too complex to handle safely in a browser. Try a smaller or simpler file.`;
+      case 'passwords-differ':
+        return 'The two passwords are not the same. Type the password again in both boxes.';
       case 'zip-bomb':
         return `${file} would unpack to far more data than a browser can safely hold, so Desk stopped before unpacking it. ZIP files built to fill up memory look like this.`;
       case 'over-capacity':
