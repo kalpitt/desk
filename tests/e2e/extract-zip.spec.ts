@@ -40,7 +40,8 @@ test('lists every file with its folder, and each download keeps its own name and
   await expect(page.getByRole('link', { name: 'Download पर्ची ₹.txt' })).toHaveAttribute('download', 'पर्ची ₹.txt');
   // Not a real picture, so it downloads as plain bytes in every browser (Firefox opens real pictures in a tab).
   const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download dot (2).png' }).click()]);
-  expect(d.suggestedFilename()).toBe('dot (2).png');
+  await expect(page.getByRole('link', { name: 'Download dot (2).png' })).toHaveAttribute('download', 'dot (2).png');
+  expect(d.suggestedFilename()).toMatch(/^dot[ _]\(2\)\.png$/); // Safari's test build writes the space as _
   expect(await readFile((await d.path())!, 'utf8')).toBe('not a picture');
 
   const [z] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download all as ZIP' }).click()]);
