@@ -17,7 +17,8 @@ test('a file chosen on the home page filters the directory to tools that can ope
   await expect(page.locator('.card', { hasText: 'Test echo' })).toBeVisible();
   await expect(page.locator('.card', { hasText: 'Merge PDF' })).toBeHidden();
 
-  await page.locator('[data-home-input]').setInputFiles({ name: 'x.zip', mimeType: 'application/zip', buffer: Buffer.from([0x50, 0x4b, 3, 4, 0, 0]) });
+  // No tool opens GIF files (Extract ZIP made ZIP files openable, so this used to be a ZIP).
+  await page.locator('[data-home-input]').setInputFiles({ name: 'x.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a\x01\x00\x01\x00', 'latin1') });
   await expect(page.locator('[data-home-status]')).toHaveText('No tool here can open that file yet. All tools are shown below.');
   await expect(page.locator('.card:visible')).toHaveCount(all);
 });

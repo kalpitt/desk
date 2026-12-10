@@ -97,6 +97,8 @@ export const copy = {
     'target-missed': 'At least one file could not get down to the size you asked for, so you get the smallest version Desk could make of it.',
     'first-frame': 'At least one picture was animated. The new file keeps only its first frame, because this format cannot move.',
     'no-text': 'No text was found. The pages may be scanned pictures of text, which this tool cannot read.',
+    'left-out': 'At least one item could not be unpacked here, so it was left out. The list below says which, and why.',
+    'no-files': 'This ZIP has no files in it, only empty folders or nothing at all.',
   } satisfies Record<NoticeCode, string>,
 
   error(code: ErrorCode, ctx: ErrorContext): string {
@@ -138,6 +140,8 @@ export const copy = {
         return `${file} is password-protected. Unlock it first, then try again.`;
       case 'too-complex':
         return `${file} is too complex to handle safely in a browser. Try a smaller or simpler file.`;
+      case 'zip-bomb':
+        return `${file} would unpack to far more data than a browser can safely hold, so Desk stopped before unpacking it. ZIP files built to fill up memory look like this.`;
       case 'over-capacity':
         return 'That is more than one QR code can hold. Shorten it, or pick a lower error correction level.';
       case 'bad-pattern':

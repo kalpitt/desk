@@ -35,7 +35,7 @@ Plain static pages, built by our own small script. No framework, few dependencie
    - Throw `new ToolError('damaged', fileIndex)`, `'locked'`, `'too-complex'` and so on. Never write your own error text.
    - Call `ctx.progress(0..1)` on long jobs.
    - Check sizes before allocating (pixel counts, page counts, ZIP entry sizes). Return `notice: 'not-smaller'` and the original file when output would be bigger.
-   - Output files: give `ext` (for example `pdf`) and `from` (index of the chosen file it was made from), never a name. ToolShell names every download (`src/shell/names.ts`): `report.pdf` becomes `report-compressed-by-desk.pdf` (the stamp word, lower case); typed text and the ZIP become `compressed-by-desk.txt` / `.zip`.
+   - Output files: give `ext` (for example `pdf`) and `from` (index of the chosen file it was made from), never a name. ToolShell names every download (`src/shell/names.ts`): `report.pdf` becomes `report-compressed-by-desk.pdf` (the stamp word, lower case); typed text and the ZIP become `compressed-by-desk.txt` / `.zip`. The one exception: files taken out of a ZIP keep their own names, through `name` (Extract ZIP).
    - PNG, JPEG and WebP results get a small preview under their download link (never SVG, which could carry script).
    - Tools that give one file back per file in: set `before` on each output file (its original size) so ToolShell shows the saving. More than one output file gets a "Download all as ZIP" button.
    - Options: a number option with `slider: true` is a slider; `showIf: { option, value }` shows an option only while a select has that value.
