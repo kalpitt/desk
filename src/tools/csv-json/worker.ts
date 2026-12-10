@@ -14,7 +14,8 @@ defineWorker(async (input, options): Promise<ToolResult> => {
     if (!f) throw new ToolError('failed');
     // Spreadsheet exports are UTF-8 nearly always; a stray byte becomes U+FFFD instead of failing.
     text = new TextDecoder('utf-8').decode(f.bytes);
-  } else text = input.text;
+  } else if (input.kind === 'text') text = input.text;
+  else throw new ToolError('failed');
   const toCsv = options.direction === 'json-to-csv';
   const chosen = NAMED[String(options.delimiter)];
   const d: Delimiter = chosen ?? (toCsv ? ',' : detectDelimiter(text));

@@ -5,7 +5,8 @@ import { ToolError } from './errors.ts';
 import { formatBytes, formatNumber, formatSaving } from './format.ts';
 import { PreviewQueue } from './previews.ts';
 import { runJob } from './runner.ts';
-import { fileName, plainName } from './names.ts';
+import { droppedEntries, walkEntries } from './folders.ts';
+import { fileName, plainName, topFolder } from './names.ts';
 import { mountWait } from './wait.ts';
 import type { ErrorCode, JobInput, OptionValues, ToolDefinition, ToolResult } from './types.ts';
 import { validateFiles, validateText } from './validate.ts';
@@ -17,6 +18,8 @@ type Stage = 'input' | 'busy' | 'result';
 const BUSY_DELAY_MS = 400;
 /** Result files that get a picture preview. */
 const PREVIEW_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+/** Most chosen files listed one by one. The rest are counted in one line. */
+const MAX_ROWS = 200;
 
 function q<T extends Element>(root: ParentNode, sel: string): T {
   const el = root.querySelector<T>(sel);
@@ -60,6 +63,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   const optionBoxes = [...root.querySelectorAll<HTMLElement>('[data-options]')];
   const optionEl = <T extends Element>(id: string) => root.querySelector<T>(`#opt-${id}`);
   const fileInput = opt<HTMLInputElement>(root, '[data-file-input]');
+  const folderInput = opt<HTMLInputElement>(root, '[data-folder-input]');
   const fileList = opt<HTMLUListElement>(root, '[data-file-list]');
   const dropzone = opt<HTMLElement>(root, '[data-dropzone]');
   const textInput = opt<HTMLTextAreaElement>(root, '[data-text-input]');
@@ -70,6 +74,9 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   let textFile: File | null = null;
 
   let files: File[] = [];
+  /** Paths of files that came inside a dropped folder (FileInput.folders). Files from the folder picker carry their own. */
+  const droppedPaths = new WeakMap<File, string>();
+  const pathOf = (f: File) => droppedPaths.get(f) ?? (f.webkitRelativePath || f.name);
   // Files in the job that is running, for "File 2 of 4" on the wait screen.
   let jobFileCount = 0;
   const wait = mountWait(stages.busy, () => jobFileCount);
@@ -156,8 +163,14 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     rows.clear();
     const reorderable = canReorder && files.length > 1;
     fileList.dataset.reorder = String(reorderable);
+    // A whole folder can hold thousands of files: the list shows the first ones and a count of the rest.
+    const shown = reorderable || files.length <= MAX_ROWS ? files : files.slice(0, MAX_ROWS);
+    const more = files.length - shown.length;
+    const moreRow = document.createElement('li');
+    moreRow.className = 'file-more';
+    moreRow.textContent = copy.moreFiles(more);
     fileList.replaceChildren(
-      ...files.map((f, i) => {
+      ...shown.map((f, i) => {
         const li = document.createElement('li');
         rows.set(f, li);
         if (previews) {
@@ -170,7 +183,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         main.className = 'file-main';
         const name = document.createElement('span');
         name.className = 'file-name';
-        name.textContent = f.name;
+        name.textContent = pathOf(f);
         const meta = document.createElement('span');
         meta.className = 'file-meta';
         if (previews) {
@@ -234,10 +247,11 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         fillPreview(li, f);
         return li;
       }),
+      ...(more > 0 ? [moreRow] : []),
     );
   };
 
-  const addFiles = (incoming: FileList | null) => {
+  const addFiles = (incoming: FileList | readonly File[] | null) => {
     if (!incoming || incoming.length === 0 || def.input.kind !== 'files') return;
     clearError();
     const list = Array.from(incoming);
@@ -363,11 +377,13 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         // A file's own name (Extract ZIP): entryName drops folders, control characters and leading dots, and turns ".." into "file".
         if (f.name !== undefined) return entryName(f.name);
         const source = sources[f.from ?? 0];
-        return source === undefined ? plainName(def.stamp, f.ext) : fileName(source, def.stamp, f.ext, f.part);
+        if (source === undefined) return plainName(def.stamp, f.ext);
+        return fileName(f.folder ? topFolder(source) : source, def.stamp, f.ext, f.part);
       }));
       const named = r.files.map((f, i) => ({ ...f, name: names[i] as string }));
       for (const f of named) {
-        const url = URL.createObjectURL(new Blob([f.bytes], { type: f.type }));
+        // A large result arrives as a Blob, which the browser may keep on disk: it is linked as it is, never copied.
+        const url = URL.createObjectURL(f.blob ?? new Blob([f.bytes], { type: f.type }));
         objectUrls.push(url);
         const li = document.createElement('li');
         const a = document.createElement('a');
@@ -377,7 +393,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         a.textContent = `${copy.download} ${f.name}`;
         const size = document.createElement('span');
         size.className = 'file-size';
-        const after = f.bytes.byteLength;
+        const after = f.blob?.size ?? f.bytes.byteLength;
         size.textContent =
           f.before === undefined
             ? formatBytes(after)
@@ -396,7 +412,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         }
         downloads.append(li);
       }
-      if (r.files.length > 1) {
+      if (r.files.length > 1 && !r.files.some((f) => f.blob)) {
         downloadAll.replaceChildren(zipButton(named));
         downloadAll.hidden = false;
       }
@@ -459,10 +475,12 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     try {
       if (def.input.kind === 'files') {
         await validateFiles(def.input, chosen);
-        input = {
-          kind: 'files',
-          files: await Promise.all(chosen.map(async (f) => ({ name: f.name, type: f.type, bytes: await f.arrayBuffer() }))),
-        };
+        input = def.input.lazy
+          ? { kind: 'blobs', files: chosen.map((f) => ({ path: pathOf(f), size: f.size, modified: f.lastModified, blob: f })) }
+          : {
+              kind: 'files',
+              files: await Promise.all(chosen.map(async (f) => ({ name: f.name, type: f.type, bytes: await f.arrayBuffer() }))),
+            };
       } else {
         const text = textInput?.value ?? '';
         validateText(def.input, text);
@@ -478,7 +496,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     controller = job;
     previews?.pause();
     progress.removeAttribute('value');
-    jobFileCount = input.kind === 'files' ? input.files.length : 0;
+    jobFileCount = input.kind === 'text' ? 0 : input.files.length;
     let lastPct = -1;
     // Jobs that finish within BUSY_DELAY_MS go straight to the result: no flash of the wait screen, and no added delay.
     let busyShown = false;
@@ -506,7 +524,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       });
       clearTimeout(busyTimer);
       wait.stop();
-      showResult(result, chosen.map((f) => f.name));
+      showResult(result, chosen.map(pathOf));
     } catch (err) {
       clearTimeout(busyTimer);
       wait.stop();
@@ -628,6 +646,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     previews?.clear();
     renderFiles();
     if (fileInput) fileInput.value = '';
+    if (folderInput) folderInput.value = '';
     if (textInput) textInput.value = '';
     textOut.value = '';
     clearError();
@@ -642,6 +661,13 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       fileInput.value = '';
     });
   }
+  if (folderInput) {
+    // Files from the folder picker carry their path inside the folder (webkitRelativePath).
+    folderInput.addEventListener('change', () => {
+      addFiles(folderInput.files);
+      folderInput.value = '';
+    });
+  }
   if (dropzone) {
     dropzone.addEventListener('dragover', (e) => {
       e.preventDefault();
@@ -651,7 +677,19 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     dropzone.addEventListener('drop', (e) => {
       e.preventDefault();
       delete dropzone.dataset.over;
-      addFiles(e.dataTransfer?.files ?? null);
+      const entries = fileInputDef?.folders ? droppedEntries(e.dataTransfer) : null;
+      if (!entries) {
+        addFiles(e.dataTransfer?.files ?? null);
+        return;
+      }
+      // A dropped folder: walk it for its files and their paths. One more file than the limit is enough to say "too many".
+      walkEntries(entries, fileInputDef?.maxFiles ?? 0).then(
+        (found) => {
+          for (const d of found) droppedPaths.set(d.file, d.path);
+          addFiles(found.map((d) => d.file));
+        },
+        () => fail('failed'),
+      );
     });
   }
   // A file dropped anywhere else would make the browser navigate away from the page.

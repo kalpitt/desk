@@ -231,7 +231,7 @@ main {
   background: #f3f6fa;
 }
 
-.dropzone:has(input:focus-visible) label {
+.dropzone input:focus-visible + label {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
@@ -282,6 +282,10 @@ main {
 
 .file-name {
   overflow-wrap: anywhere;
+}
+
+.file-list li.file-more {
+  color: var(--ink-soft);
 }
 
 .file-meta {

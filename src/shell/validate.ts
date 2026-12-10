@@ -19,11 +19,13 @@ export async function validateFiles(input: FileInput, files: readonly FileLike[]
   if (files.length > input.maxFiles) throw new ToolError('too-many');
   let total = 0;
   for (const [i, f] of files.entries()) {
-    if (f.size === 0) throw new ToolError('empty-file', i);
+    if (f.size === 0 && !input.allowEmpty) throw new ToolError('empty-file', i);
     if (f.size > input.maxFileBytes) throw new ToolError('too-big', i);
     total += f.size;
   }
   if (total > input.maxTotalBytes) throw new ToolError('too-big-total');
+  // A tool that takes any file never opens it, so there is nothing to check the type for.
+  if (input.accepts.includes('any')) return;
   for (const [i, f] of files.entries()) {
     const head = new Uint8Array(await f.slice(0, SNIFF_BYTES).arrayBuffer());
     const kind = sniff(head);

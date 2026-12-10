@@ -17,6 +17,7 @@ const ACCEPT_ATTR: Record<FileKind, string> = {
   zip: '.zip,application/zip',
   svg: '.svg,image/svg+xml',
   text: '.txt,text/plain',
+  any: '',
 };
 
 /** Wraps an option's field so ToolShell can show or hide it (OptionSpec.showIf). Hidden at first unless its default applies. */
@@ -96,10 +97,12 @@ ${t.input.file ? html`<div class="text-file">
 </div>`;
   }
   const input = t.input;
-  const accept = [...new Set(input.accepts.map((k) => ACCEPT_ATTR[k]))].join(',');
+  const accept = input.accepts.includes('any') ? '' : [...new Set(input.accepts.map((k) => ACCEPT_ATTR[k]))].join(',');
   return html`<div class="dropzone" data-dropzone>
-<input type="file" id="file-input" class="visually-hidden" accept="${accept}"${input.multiple ? html` multiple` : ''} data-file-input>
-<label for="file-input" class="button button-primary">${copy.chooseFiles(input)}</label>
+<input type="file" id="file-input" class="visually-hidden"${accept ? html` accept="${accept}"` : ''}${input.multiple ? html` multiple` : ''} data-file-input>
+<label for="file-input" class="button button-primary">${copy.chooseFiles(input)}</label>${input.folders ? html`
+<input type="file" id="folder-input" class="visually-hidden" webkitdirectory multiple data-folder-input>
+<label for="folder-input" class="button">${copy.chooseFolder}</label>` : ''}
 <p class="dropzone-hint">${copy.dropHint(input)}</p>
 <p class="runs-here">${copy.runsHere}</p>
 </div>
@@ -113,7 +116,10 @@ function limitItems(t: ToolDefinition): Safe {
 <li>Each run stops after ${Math.round(t.timeoutMs / 1000)} seconds, so a slow job cannot freeze your browser.</li>`;
   }
   const i = t.input;
-  return html`<li>File types: ${i.accepts.map((k) => KIND_LABEL[k]).join(', ')}. Desk reads the first bytes of each file to check its type, so a renamed file is caught.</li>
+  const types = i.accepts.includes('any')
+    ? html`<li>Any type of file. Desk does not open the files, so it does not check their type.</li>`
+    : html`<li>File types: ${i.accepts.map((k) => KIND_LABEL[k]).join(', ')}. Desk reads the first bytes of each file to check its type, so a renamed file is caught.</li>`;
+  return html`${types}
 <li>Each file can be up to ${formatBytes(i.maxFileBytes)}.${i.multiple ? html` You can add ${formatNumber(i.maxFiles)} files, up to ${formatBytes(i.maxTotalBytes)} together.` : ''}</li>
 <li>Each run stops after ${Math.round(t.timeoutMs / 1000)} seconds, so a slow job cannot freeze your browser.</li>`;
 }

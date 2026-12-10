@@ -32,6 +32,16 @@ describe('validateFiles', () => {
     expect(await code(validateFiles(pdfOnly, [file('a.pdf', pdf), file('b.pdf', pdf)]))).toBe('ok');
   });
 
+  it('takes any file and empty files only when a tool says so, and still applies the limits', async () => {
+    const any: FileInput = { ...pdfOnly, accepts: ['any'], allowEmpty: true };
+    const odd = new Uint8Array([1, 2, 3]);
+    expect(await code(validateFiles(any, [file('a.bin', odd), file('empty.txt', new Uint8Array(0))]))).toBe('ok');
+    expect(await code(validateFiles(pdfOnly, [file('empty.pdf', new Uint8Array(0))]))).toBe('empty-file@0');
+    expect(await code(validateFiles(pdfOnly, [file('a.bin', odd)]))).toBe('wrong-type@0');
+    expect(await code(validateFiles(any, [file('big.bin', new Uint8Array(5001))]))).toBe('too-big@0');
+    expect(await code(validateFiles(any, [file('a', odd), file('b', odd), file('c', odd)]))).toBe('too-many');
+  });
+
   it('asks for more files when a tool needs several', async () => {
     const two: FileInput = { ...pdfOnly, minFiles: 2 };
     expect(await code(validateFiles(two, [file('a.pdf', pdf)]))).toBe('too-few');

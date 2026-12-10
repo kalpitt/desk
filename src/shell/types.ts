@@ -4,8 +4,11 @@
 
 export type Category = 'pdf' | 'images' | 'text' | 'developer' | 'security' | 'converters';
 
-/** File kinds ToolShell can recognise from the first bytes of a file (not from its name). */
-export type FileKind = 'pdf' | 'png' | 'jpeg' | 'webp' | 'gif' | 'zip' | 'svg' | 'text';
+/**
+ * File kinds ToolShell can recognise from the first bytes of a file (not from its name).
+ * 'any' is for tools that take every file as it is without opening it (Create ZIP): no type check is made.
+ */
+export type FileKind = 'pdf' | 'png' | 'jpeg' | 'webp' | 'gif' | 'zip' | 'svg' | 'text' | 'any';
 
 export interface FileInput {
   kind: 'files';
@@ -18,6 +21,15 @@ export interface FileInput {
   maxTotalBytes: number;
   /** The order of the files matters: ToolShell lets the user reorder them (drag, or Move up / Move down). */
   reorder?: boolean;
+  /** Whole folders can be chosen or dropped too. Each file then carries its path inside the folder. */
+  folders?: boolean;
+  /** Empty files are fine (they are copied as they are), instead of being refused. */
+  allowEmpty?: boolean;
+  /**
+   * The files are not read into memory on the page. The worker gets { kind: 'blobs' } and reads each file in pieces,
+   * so a run can take more data than fits in memory at once (Create ZIP).
+   */
+  lazy?: boolean;
 }
 
 export interface TextInput {
@@ -149,7 +161,10 @@ export interface InputFile {
 export interface OutputFile {
   /** Extension without the dot, for example "pdf". ToolShell names the file (src/shell/names.ts). */
   ext: string;
-  /** Index of the chosen file this one was made from; its name goes into the download name. Default 0 (the first file). */
+  /**
+   * Index of the chosen file this one was made from; its name goes into the download name. Default 0 (the first file).
+   * -1 means it was made from all the chosen files together (a ZIP of them): it gets a plain name such as zipped-by-desk.zip.
+   */
   from?: number;
   type: string;
   bytes: ArrayBuffer;
@@ -162,6 +177,13 @@ export interface OutputFile {
    * Only for files taken out of a ZIP, which keep their names (decided by Kalpit, 10 Dec).
    */
   name?: string;
+  /** Named after the top folder of the `from` file's path instead of the file (photos/a.jpg -> photos-zipped-by-desk.zip). */
+  folder?: boolean;
+  /**
+   * The file as a Blob, for results too big to hold in memory as one piece (Create ZIP). `bytes` is then empty.
+   * The browser can keep a Blob on disk, so a 2 GB ZIP never has to sit in memory whole.
+   */
+  blob?: Blob;
 }
 
 /** Notices ToolShell knows how to word. Tools pick a code, never write their own text. */
@@ -186,7 +208,20 @@ export interface ToolResult {
   notice?: NoticeCode;
 }
 
-export type JobInput = { kind: 'files'; files: InputFile[] } | { kind: 'text'; text: string };
+/** A chosen file that is not read yet (FileInput.lazy). The worker reads `blob` in pieces. */
+export interface LazyFile {
+  /** The file's path inside a chosen folder, such as photos/2024/a.jpg, or just its name. */
+  path: string;
+  size: number;
+  /** Last change time, in milliseconds since 1970. */
+  modified: number;
+  blob: Blob;
+}
+
+export type JobInput =
+  | { kind: 'files'; files: InputFile[] }
+  | { kind: 'blobs'; files: LazyFile[] }
+  | { kind: 'text'; text: string };
 
 export type ErrorCode =
   | 'no-input'

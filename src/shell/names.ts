@@ -44,3 +44,9 @@ function partLabel(part: string): string {
 export function plainName(stamp: string, ext: string): string {
   return `${suffix(stamp)}.${ext}`;
 }
+
+/** The first folder of a path ("photos" for photos/2024/a.jpg), or the path itself when it has no folder. */
+export function topFolder(path: string): string {
+  const first = path.split(/[/\\]/).find((p) => p.trim() !== '');
+  return first ?? path;
+}
