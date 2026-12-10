@@ -1,6 +1,6 @@
 // Builds made-up ZIP files byte by byte, including broken and hostile ones, for the Extract ZIP tests.
 import { deflateRawSync } from 'node:zlib';
-import { crc32 } from '../../src/tools/extract-zip/unzip.ts';
+import { crc32 } from '../../src/shell/crc32.ts';
 
 export interface ZipItem {
   /** Name bytes as stored, or a string written as UTF-8. */

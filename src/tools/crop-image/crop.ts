@@ -5,7 +5,7 @@ import { ToolError } from '../../shell/errors.ts';
 import { parseRegion } from '../../shell/region.ts';
 import type { OutputFile } from '../../shell/types.ts';
 import type { Codecs, Pixels } from '../compress-image/codecs.ts';
-import { readHeader } from '../compress-image/header.ts';
+import { readHeader } from '../../shell/image-header.ts';
 import { LIMITS, type Decoder } from '../compress-image/pixels.ts';
 import { EXT, MIME, saveLike } from '../compress-image/save.ts';
 

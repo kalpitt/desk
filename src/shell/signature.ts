@@ -1,6 +1,7 @@
 // The signature option (OptionSpec type 'signature', Sign PDF): draw it with a mouse, finger or pen, type it in a
 // handwriting font, or choose a picture of it. Whichever is used becomes one PNG with a clear background, cut to the
 // ink, which the tool's worker gets as an OptionImage. Everything happens in this tab.
+import { readHeader } from './image-header.ts';
 import type { OptionImage } from './types.ts';
 
 /** The smallest box holding every pixel with some ink (alpha above `min`), or null for a blank picture. */
@@ -36,6 +37,8 @@ export function clearLight(data: Uint8ClampedArray, dark = 150, light = 215): vo
 
 /** Longest side of the signature picture sent to the worker. */
 export const MAX_SIDE = 1600;
+/** Largest signature picture, in pixels, the same cap as the image tools (a 48-megapixel phone photo). */
+export const MAX_PICTURE_PIXELS = 50_000_000;
 
 const INK: Record<string, string> = { black: '#111111', blue: '#1a3d8f' };
 
@@ -158,6 +161,14 @@ export function mountSignature(field: HTMLElement, font: { family: string; faces
       }
       const file = fileInput.files?.[0];
       if (!file || file.size > 20_000_000) return null;
+      // Read the size from the header first: a small file can claim 50,000 x 50,000 pixels, and decoding that on the
+      // page would use gigabytes.
+      try {
+        const header = readHeader(await file.arrayBuffer(), 0);
+        if (header.width * header.height > MAX_PICTURE_PIXELS) return null;
+      } catch {
+        return null;
+      }
       let bitmap: ImageBitmap;
       try {
         bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });

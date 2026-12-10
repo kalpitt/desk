@@ -1,7 +1,7 @@
 // Reads an image's size and a few facts from its header, without decoding it.
 // Run before any decoder sees the file, so a hostile header (50,000 x 50,000 pixels) is refused before memory is used.
-import { ToolError } from '../../shell/errors.ts';
-import { sniff } from '../../shell/sniff.ts';
+import { ToolError } from './errors.ts';
+import { sniff } from './sniff.ts';
 
 export type ImageKind = 'jpeg' | 'png' | 'webp';
 

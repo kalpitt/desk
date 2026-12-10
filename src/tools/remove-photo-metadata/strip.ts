@@ -3,6 +3,7 @@
 import { ToolError } from '../../shell/errors.ts';
 import { sniff } from '../../shell/sniff.ts';
 import { orientationOnly, readExif, type Findings } from './exif.ts';
+import { crc32 } from '../../shell/crc32.ts';
 
 export interface Report extends Findings {
   /** Other kinds of hidden data that were present, in plain words. */
@@ -153,21 +154,13 @@ function stripPng(b: Uint8Array, fileIndex: number): Stripped {
   return { bytes: concat(parts), kind: 'png', report };
 }
 
-const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-
 function pngChunk(type: string, data: Uint8Array): Uint8Array {
   const out = new Uint8Array(12 + data.length);
   const dv = new DataView(out.buffer);
   dv.setUint32(0, data.length);
   for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
   out.set(data, 8);
-  let c = 0xffffffff;
-  for (const v of out.subarray(4, 8 + data.length)) c = (CRC_TABLE[(c ^ v) & 0xff] as number) ^ (c >>> 8);
-  dv.setUint32(8 + data.length, (c ^ 0xffffffff) >>> 0);
+  dv.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
   return out;
 }
 

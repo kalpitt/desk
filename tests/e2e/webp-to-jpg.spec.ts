@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { readFile } from 'node:fs/promises';
 import { sniff } from '../../src/shell/sniff.ts';
-import { readHeader } from '../../src/tools/compress-image/header.ts';
+import { readHeader } from '../../src/shell/image-header.ts';
 import { codecs, decodeJpeg, initDecoders, rgbAt } from '../support/image-codecs.ts';
 import { photo } from '../support/images.ts';
 import { expectClean, watch } from './helpers.ts';

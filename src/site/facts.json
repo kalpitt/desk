@@ -15,7 +15,7 @@
     "tests": 9
   },
   "compress-image": {
-    "tests": 28
+    "tests": 29
   },
   "compress-pdf": {
     "tests": 10
@@ -108,7 +108,7 @@
     "tests": 11
   },
   "sign-pdf": {
-    "tests": 8
+    "tests": 9
   },
   "sort-lines": {
     "tests": 8
@@ -135,7 +135,7 @@
     "tests": 6
   },
   "watermark-image": {
-    "tests": 7
+    "tests": 8
   },
   "watermark-pdf": {
     "tests": 6

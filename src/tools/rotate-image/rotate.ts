@@ -4,7 +4,7 @@
 import { ToolError } from '../../shell/errors.ts';
 import type { OutputFile } from '../../shell/types.ts';
 import type { Codecs } from '../compress-image/codecs.ts';
-import { readHeader } from '../compress-image/header.ts';
+import { readHeader } from '../../shell/image-header.ts';
 import { LIMITS, type Decoder } from '../compress-image/pixels.ts';
 import { EXT, MIME, saveLike } from '../compress-image/save.ts';
 import { jpegOrientation } from '../jpg-to-pdf/orientation.ts';

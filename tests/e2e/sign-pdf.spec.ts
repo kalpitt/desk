@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { readFile } from 'node:fs/promises';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { makePng } from '../fixtures/hostile.ts';
 import { photo, storedPng } from '../support/images.ts';
 import { expectClean, watch } from './helpers.ts';
 
@@ -94,6 +95,18 @@ test('a typed name (Hindi too) and a photo of a signature both work', async ({ p
   await page.getByLabel('A photo or scan of your signature (PNG or JPG)').setInputFiles({ name: 'sig.png', mimeType: 'image/png', buffer: Buffer.from(storedPng(photo(240, 80))) });
   await sign(page);
   expect((await pages(await download(page, 'photo-signed-by-desk.pdf')))[0]!.images).toBe(1);
+  await expectClean(page, w);
+});
+
+test('a signature picture that claims 50,000 x 50,000 pixels is refused before it is decoded', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  await page.locator('[data-file-input]').setInputFiles([await pdf('huge-sig.pdf', 1)]);
+  await expect(page.locator('[data-region-stage]')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('radio', { name: 'Picture' }).check();
+  await page.getByLabel('A photo or scan of your signature (PNG or JPG)').setInputFiles({ name: 'sig.png', mimeType: 'image/png', buffer: Buffer.from(makePng(50_000, 50_000)) });
+  await sign(page);
+  await expect(page.locator('[data-error]')).toHaveText('Draw, type or choose your signature first.', { timeout: 30_000 });
   await expectClean(page, w);
 });
 

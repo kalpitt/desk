@@ -76,10 +76,15 @@ describe('protecting', () => {
     const err = await protectPdf({ name: 'x.pdf', bytes: makeLockedPdf() }, 0, 'p').catch((e) => e);
     expect(err).toBeInstanceOf(ToolError);
     expect(err.code).toBe('locked');
-    for (const f of hostileFiles()) {
-      if (!f.name.endsWith('.pdf') || f.name.includes('locked')) continue;
-      const r = await protectPdf({ name: f.name, bytes: f.bytes }, 0, 'p').catch((e) => e);
-      if (r instanceof Error) expect((r as ToolError).code, f.name).toBe('damaged');
+    const pdfs = hostileFiles().filter((f) => f.name.endsWith('.pdf') && !f.name.includes('locked'));
+    expect(pdfs.length).toBeGreaterThan(0);
+    for (const f of pdfs) {
+      const e = await protectPdf({ name: f.name, bytes: f.bytes }, 0, 'p').then(
+        () => null,
+        (err: unknown) => err,
+      );
+      expect(e, f.name).toBeInstanceOf(ToolError);
+      expect((e as ToolError).code, f.name).toBe('damaged');
     }
   });
 });

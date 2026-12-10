@@ -3,7 +3,8 @@
 import { ToolError } from '../../shell/errors.ts';
 import { sniff } from '../../shell/sniff.ts';
 import type { OptionImage } from '../../shell/types.ts';
-import { readHeader } from '../compress-image/header.ts';
+import { readHeader } from '../../shell/image-header.ts';
+import { LIMITS } from '../compress-image/pixels.ts';
 import { loadFonts, outlineFor } from '../watermark-image/render.ts';
 import type { MarkImage } from './stamp.ts';
 
@@ -56,6 +57,8 @@ export async function logoMark(logo: OptionImage): Promise<MarkImage> {
   } catch {
     throw new ToolError('bad-logo');
   }
+  // A small file can claim 50,000 x 50,000 pixels: refuse it before anything decodes it.
+  if (header.width * header.height > LIMITS.maxPixels) throw new ToolError('bad-logo');
   const scale = Math.min(1, MAX_WIDTH / Math.max(header.width, header.height));
   let bitmap: ImageBitmap;
   try {

@@ -1,6 +1,6 @@
 import { ToolError } from '../../shell/errors.ts';
 import { defineWorker } from '../../shell/worker-host.ts';
-import { readHeader } from '../compress-image/header.ts';
+import { readHeader } from '../../shell/image-header.ts';
 import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader';
 import readerWasm from 'zxing-wasm/reader/zxing_reader.wasm';
 import { report, type Found } from './report.ts';
@@ -27,7 +27,10 @@ async function pixels(bytes: ArrayBuffer, index: number): Promise<ImageData> {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw new ToolError('out-of-memory');
     ctx.drawImage(bitmap, 0, 0);
-    return ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+    const img = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+    // Free the canvas's own copy of the pixels now.
+    canvas.width = canvas.height = 0;
+    return img;
   } finally {
     bitmap.close();
   }

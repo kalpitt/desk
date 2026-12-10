@@ -3,6 +3,7 @@
 // Inflating uses fflate's streaming Inflate, fed in small chunks, so a lying size is caught after at most one chunk.
 import { Inflate } from 'fflate';
 import { ToolError } from '../../shell/errors.ts';
+import { crc32 } from '../../shell/crc32.ts';
 
 export const LIMITS = {
   /** Most items (files and folders) read from one ZIP. */
@@ -45,23 +46,6 @@ const SIG_CENTRAL = 0x02014b50;
 const SIG_END = 0x06054b50;
 const SIG_END64 = 0x06064b50;
 const SIG_LOCATOR64 = 0x07064b50;
-
-const CRC_TABLE = (() => {
-  const t = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    t[n] = c >>> 0;
-  }
-  return t;
-})();
-
-/** Standard CRC-32 (the one ZIP uses). `crc` carries a running value between chunks. */
-export function crc32(b: Uint8Array, crc = 0): number {
-  let c = ~crc >>> 0;
-  for (let i = 0; i < b.length; i++) c = (CRC_TABLE[(c ^ (b[i] as number)) & 0xff] as number) ^ (c >>> 8);
-  return ~c >>> 0;
-}
 
 // The DOS code page old ZIP tools use for names (code page 437), bytes 128 to 255.
 const CP437_HIGH =
