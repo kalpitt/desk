@@ -65,6 +65,13 @@ export const copy = {
   sigClearBg: 'Make a light background clear',
   sigInk: 'Ink',
   sigInks: { black: 'Black', blue: 'Blue' },
+  formEmpty: 'Choose a PDF form to see its fields here.',
+  formReading: 'Reading the form fields.',
+  formNone: 'This PDF has no fields to fill in. It may be a scan or a plain document.',
+  formFailed: 'The fields of this PDF could not be read.',
+  formCount: (n: number) => `${formatNumber(n)} ${n === 1 ? 'field' : 'fields'} to fill in.`,
+  formPage: (n: number) => `page ${formatNumber(n)}`,
+  formNoChoice: 'Nothing picked',
   generated: 'Made a new one. It is in the result box.',
   regionPageEmpty: 'Choose a PDF to see a page of it here.',
   regionPageImage: 'A page of the chosen PDF',
@@ -133,6 +140,7 @@ export const copy = {
     'not-locked': 'At least one PDF had no password, so it comes back unchanged.',
     'whole-picture': 'The box covers the whole picture, so you get the original back, unchanged. Make the box smaller to crop.',
     'weak-password': 'Under 80 bits: fine for low-value logins, but make it longer or allow more kinds of character for accounts that matter.',
+    'viewer-font': 'Some answers use letters the form\'s font cannot write, such as Hindi or ₹. Your PDF viewer shows them in its own font.',
     'no-changes': 'No page was moved or deleted, so you get the original PDF back, unchanged.',
     'whole-page': 'The box covers the whole page, so you get the original PDF back, unchanged. Make the box smaller to crop.',
     'turn-setting': 'JPG photos were turned by changing their turn setting, so their quality is untouched. If a website still shows one sideways, run it again with "Turn the pixels too".',
@@ -184,6 +192,10 @@ export const copy = {
         return `That is not the password for ${file === 'This file' ? 'this file' : file}. Check it and try again. Desk cannot find or guess a password.`;
       case 'bad-logo':
         return 'Choose a logo first: a PNG, JPG or WebP picture within the size limit shown under the box.';
+      case 'no-fields':
+        return `${file} has no fields to fill in. It may be a scan or a plain document.`;
+      case 'cannot-flatten':
+        return 'Desk cannot lock answers written in Hindi or with ₹ yet. Turn off Lock the answers, and the PDF viewer will show them in its own font.';
       case 'no-signature':
         return 'Draw, type or choose your signature first.';
       case 'no-characters':

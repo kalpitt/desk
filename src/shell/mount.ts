@@ -3,11 +3,12 @@
 import { copy, type ErrorContext } from '../site/copy.ts';
 import { ToolError } from './errors.ts';
 import { formatBytes, formatNumber, formatSaving } from './format.ts';
-import { bigPreview, pageThumbs, PreviewQueue } from './previews.ts';
+import { bigPreview, pageThumbs, PreviewQueue, readFields } from './previews.ts';
 import { runJob } from './runner.ts';
 import { droppedEntries, walkEntries } from './folders.ts';
 import { mountRegion } from './region.ts';
 import { mountPageGrid } from './pagegrid.ts';
+import { mountFormFields } from './formfields.ts';
 import { mountSignature, type SignaturePad } from './signature.ts';
 import { SIGNATURE_FONT } from './signature-fonts.ts';
 import { fileName, plainName, topFolder } from './names.ts';
@@ -155,6 +156,10 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     mountPageGrid(f, { empty: copy.pagesEmpty, drawing: copy.pagesDrawing, failed: copy.pagesFailed, page: copy.pageName, summary: copy.pagesSummary }, say),
   );
   let gridJob: AbortController | null = null;
+  // Form options (OptionSpec 'form') show the fields of the first chosen file.
+  const forms = [...root.querySelectorAll<HTMLElement>('[data-form]')].map((f) =>
+    mountFormFields(f, { empty: copy.formEmpty, reading: copy.formReading, none: copy.formNone, failed: copy.formFailed, count: copy.formCount, page: copy.formPage, noChoice: copy.formNoChoice }),
+  );
   // Signature options: drawn, typed or chosen, read as one PNG when the job starts.
   const signatures = new Map<string, SignaturePad>(
     [...root.querySelectorAll<HTMLElement>('[data-signature]')].map((f) => [f.dataset.signature!, mountSignature(f, SIGNATURE_FONT)]),
@@ -232,6 +237,13 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       gridJob?.abort();
       gridJob = null;
       for (const g of grids) g.reset(Boolean(first));
+      for (const f of forms) f.reset(Boolean(first));
+      if (first && fileInputDef && forms.length > 0) {
+        const asked = first;
+        void readFields(workerUrl, fileInputDef, first).then((found) => {
+          if (regionFile === asked) for (const f of forms) f.show(found);
+        });
+      }
       if (first && fileInputDef && grids.length > 0) {
         const job = new AbortController();
         gridJob = job;
@@ -368,13 +380,14 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         continue;
       }
       if (!el) {
-        values[o.id] = o.type === 'region' || o.type === 'pages' ? '' : o.default;
+        values[o.id] = o.type === 'region' || o.type === 'pages' || o.type === 'form' ? '' : o.default;
         continue;
       }
       if (o.type === 'checkbox') values[o.id] = (el as HTMLInputElement).checked;
       else if (o.type === 'text') values[o.id] = el.value.slice(0, o.maxChars);
       else if (o.type === 'region') values[o.id] = /^\d+(,\d+){5}$/.test(el.value) ? el.value : '';
       else if (o.type === 'pages') values[o.id] = /^\d+(,\d+)*$/.test(el.value) ? el.value : '';
+      else if (o.type === 'form') values[o.id] = el.value.length <= 2_000_000 ? el.value : '';
       else if (o.type === 'color') values[o.id] = /^#[0-9a-f]{6}$/i.test(el.value) ? el.value.toLowerCase() : o.default;
       else if (o.type === 'number') {
         const n = Number(el.value);

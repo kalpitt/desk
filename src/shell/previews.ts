@@ -3,7 +3,8 @@
 // or fails is skipped: it never blocks the real job, and the worker is stopped and replaced.
 import { sniff, SNIFF_BYTES } from './sniff.ts';
 import { workerScriptUrl } from './trusted.ts';
-import type { FileInput, PreviewImageType, PreviewResult, ToMain, ToWorker } from './types.ts';
+import { cleanFields } from './formfields.ts';
+import type { FileInput, FormField, PreviewImageType, PreviewResult, ToMain, ToWorker } from './types.ts';
 
 export interface Preview {
   /** blob: URL of the preview image. Revoked by the queue when the file is removed. */
@@ -290,6 +291,42 @@ export async function pageThumbs(
       };
       worker.onmessageerror = () => resolve(false);
       const msg: ToWorker = { type: 'thumbs', file: { name: file.name, type: file.type, bytes } };
+      worker.postMessage(msg, [bytes]);
+    });
+  } finally {
+    clearTimeout(timer);
+    worker.terminate();
+  }
+}
+
+/** The fillable fields of a form (Fill PDF form), read by a worker of its own; null when it could not be read. */
+export async function readFields(workerUrl: string, input: FileInput, file: File, timeoutMs = 30_000): Promise<FormField[] | null> {
+  if (file.size === 0 || file.size > input.maxFileBytes) return null;
+  const head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer());
+  const kind = sniff(head);
+  if (kind === 'unknown' || !input.accepts.includes(kind)) return null;
+  const bytes = await file.arrayBuffer();
+  let worker: Worker;
+  try {
+    worker = new Worker(workerScriptUrl(workerUrl), { type: 'module', name: 'desk-preview' });
+  } catch {
+    return null;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await new Promise<FormField[] | null>((resolve) => {
+      timer = setTimeout(() => resolve(null), timeoutMs);
+      worker.onmessage = (e: MessageEvent<ToMain>) => {
+        const msg = e.data as ToMain | null;
+        if (msg?.type === 'fields-done') resolve(cleanFields(msg.fields));
+        else if (msg?.type === 'preview-error') resolve(null);
+      };
+      worker.onerror = (e) => {
+        e.preventDefault();
+        resolve(null);
+      };
+      worker.onmessageerror = () => resolve(null);
+      const msg: ToWorker = { type: 'fields', file: { name: file.name, type: file.type, bytes } };
       worker.postMessage(msg, [bytes]);
     });
   } finally {
