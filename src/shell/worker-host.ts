@@ -99,12 +99,14 @@ export function defineWorker(handler: WorkerHandler, preview?: PreviewHandler, t
     }
     if (msg?.type === 'frame') {
       let found = false;
+      let failed = false;
       try {
         found = frame ? (await frame(msg.frame)) === true : false;
       } catch {
-        // A frame that cannot be read is simply not a match.
+        // Not a match. The camera gives up after a few of these in a row, because the reader itself is not working.
+        failed = true;
       }
-      scope.postMessage({ type: 'frame-done', found });
+      scope.postMessage({ type: 'frame-done', found, failed });
       return;
     }
     if (msg?.type !== 'run') return;

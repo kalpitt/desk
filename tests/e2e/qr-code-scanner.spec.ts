@@ -89,12 +89,25 @@ const cameraState = (page: import('@playwright/test').Page) =>
     const result = document.querySelector<HTMLTextAreaElement>('[data-text-output]')?.value ?? '';
     if (result) return result;
     const video = document.querySelector<HTMLVideoElement>('[data-camera-video]');
+    // A frame drawn from the video: the made-up code is black on white, so 0 means a blank frame.
+    const darkPixels = (v: HTMLVideoElement) => {
+      const c = document.createElement('canvas');
+      c.width = v.videoWidth;
+      c.height = v.videoHeight;
+      const x = c.getContext('2d');
+      if (!x || c.width === 0) return -1;
+      x.drawImage(v, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if ((d[i] ?? 255) < 100 && (d[i + 3] ?? 0) > 0) n++;
+      return n;
+    };
     return JSON.stringify({
       status: document.querySelector('[data-camera-status]')?.textContent,
       panelHidden: document.querySelector<HTMLElement>('[data-camera]')?.hidden,
       playButtonHidden: document.querySelector<HTMLElement>('[data-camera-play]')?.hidden,
       error: document.querySelector('[data-error]')?.textContent,
-      video: video && { readyState: video.readyState, paused: video.paused, width: video.videoWidth, time: video.currentTime },
+      video: video && { readyState: video.readyState, paused: video.paused, width: video.videoWidth, time: video.currentTime, darkPixels: darkPixels(video) },
     });
   });
 
