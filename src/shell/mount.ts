@@ -9,6 +9,7 @@ import { droppedEntries, walkEntries } from './folders.ts';
 import { cameraAvailable, mountCamera } from './camera.ts';
 import { mountMarks } from './marks.ts';
 import { mountRegion } from './region.ts';
+import { readHeader } from './image-header.ts';
 import { mountPageGrid } from './pagegrid.ts';
 import { mountFormFields } from './formfields.ts';
 import { mountSignature, type SignaturePad } from './signature.ts';
@@ -21,6 +22,10 @@ import { entryName, uniqueNames, zipFiles } from './zip.ts';
 
 /** Longest side of the page preview an area is picked on (OptionSpec 'region' with source 'preview'). */
 const REGION_PREVIEW_PX = 1600;
+/** Same pixel limit as the image tools: a bigger picture is not drawn on the page for an area picker. */
+const MAX_PICTURE_PIXELS = 50_000_000;
+/** Enough of a file to find a JPEG's size past large photo-data blocks. */
+const PICTURE_HEAD_BYTES = 1024 * 1024;
 
 type Stage = 'input' | 'busy' | 'result';
 
@@ -243,6 +248,30 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     return b;
   };
 
+  /**
+   * Shows the chosen picture under an area picker. The page decodes it, so its size is read from its header first:
+   * a picture past the image tools' pixel limit (or one whose header cannot be read) is never handed to the page.
+   */
+  const showPicture = async (r: (typeof regions)[number], file: File | null) => {
+    if (!file) {
+      r.picker.setFile(null);
+      return;
+    }
+    let fits = false;
+    try {
+      const head = readHeader(await file.slice(0, PICTURE_HEAD_BYTES).arrayBuffer(), 0);
+      fits = head.width * head.height <= MAX_PICTURE_PIXELS;
+    } catch {
+      fits = false;
+    }
+    if (regionFile !== file) return;
+    if (fits) r.picker.setFile(file);
+    else {
+      r.picker.setFile(null);
+      r.picker.wait(copy.regionTooBig);
+    }
+  };
+
   const renderFiles = () => {
     const first = files[0] ?? null;
     if (first !== regionFile) {
@@ -269,7 +298,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       for (const r of regions) {
         r.picker.newFile();
         if (!r.page) {
-          r.picker.setFile(first);
+          void showPicture(r, first);
           continue;
         }
         drawRegionPage(r, first);

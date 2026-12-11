@@ -12,13 +12,13 @@
     "tests": 12
   },
   "case-converter": {
-    "tests": 9
+    "tests": 10
   },
   "compress-image": {
     "tests": 31
   },
   "compress-pdf": {
-    "tests": 12
+    "tests": 13
   },
   "convert-to-webp": {
     "tests": 5
@@ -27,13 +27,13 @@
     "tests": 20
   },
   "crop-image": {
-    "tests": 14
+    "tests": 15
   },
   "crop-pdf": {
     "tests": 13
   },
   "csv-json": {
-    "tests": 14
+    "tests": 16
   },
   "extract-zip": {
     "tests": 25
@@ -54,7 +54,7 @@
     "tests": 6
   },
   "json-formatter": {
-    "tests": 8
+    "tests": 9
   },
   "jwt-decoder": {
     "tests": 5

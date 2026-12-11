@@ -4,6 +4,7 @@ import { cropPixels } from '../../src/tools/crop-image/crop.ts';
 import { jpegWithMetadata, makeExif } from '../support/exif.ts';
 import { codecs, decodeJpeg, decodePng, difference, initDecoders } from '../support/image-codecs.ts';
 import { photo, storedPng } from '../support/images.ts';
+import { makePng } from '../fixtures/hostile.ts';
 import { expectClean, watch } from './helpers.ts';
 
 // Crop image in a real browser: the box over the picture, the number boxes, shapes, the keyboard, and the browser's
@@ -133,5 +134,18 @@ test('the box sits exactly over the area it stands for', async ({ page }) => {
   expect(Math.abs(stage.width - img.width)).toBeLessThan(1);
   expect(Math.abs(box.x - (img.x + img.width / 4))).toBeLessThan(1.5);
   expect(Math.abs(box.width - img.width / 2)).toBeLessThan(1.5);
+  await expectClean(page, w);
+});
+
+test('a picture past the pixel limit is never drawn on the page, and cropping it gets a plain message', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  // A PNG whose header says 50,000 by 50,000 pixels (2.5 billion): the page must not try to decode it.
+  await page.locator('[data-file-input]').setInputFiles([{ name: 'huge.png', mimeType: 'image/png', buffer: Buffer.from(makePng(50_000, 50_000)) }]);
+  await expect(page.locator('[data-region-empty]')).toHaveText(/too big or too damaged to show here/);
+  await expect(page.locator('[data-region-stage]')).toBeHidden();
+  expect(await page.locator('[data-region-img]').getAttribute('src')).toBeNull();
+  await crop(page);
+  await expect(page.locator('[data-error]')).toContainText('too complex', { timeout: 30_000 });
   await expectClean(page, w);
 });
