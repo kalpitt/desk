@@ -6,6 +6,11 @@ import { locate, type Place } from '../../shell/locate.ts';
 
 /** Indented output grows with depth times lines; past this depth only minify is allowed. */
 export const MAX_INDENT_DEPTH = 1_000;
+/**
+ * Most characters of indentation added to the output. The input is capped, so indentation is the only way the
+ * output can grow: deep nesting with many short values could otherwise turn 5 MB into gigabytes.
+ */
+export const MAX_ADDED_CHARS = 40_000_000;
 
 export type Mode = 'format' | 'minify' | 'tree';
 
@@ -58,7 +63,16 @@ function run(text: string, mode: Mode, indent: string): JsonOk {
   const skipWs = () => {
     while (i < n && WS.has(text.charCodeAt(i))) i++;
   };
-  const nl = () => (pretty ? `\n${indent.repeat(stack.length)}` : '');
+  let added = 0;
+  const grow = (chars: number) => {
+    added += chars;
+    if (added > MAX_ADDED_CHARS) throw new ToolError('too-complex');
+  };
+  const nl = () => {
+    if (!pretty) return '';
+    grow(1 + indent.length * stack.length);
+    return `\n${indent.repeat(stack.length)}`;
+  };
 
   const readString = (): string => {
     const start = i;
@@ -109,7 +123,10 @@ function run(text: string, mode: Mode, indent: string): JsonOk {
   // and filled in when it closes, once its item count is known. No copying, so large files stay linear.
   const treeStack: { head: string; at: number; type: '{' | '[' }[] = [];
   const treeRoot: string[] = [];
-  const treeAdd = (line: string) => treeRoot.push(`${'  '.repeat(treeStack.length)}${line}`);
+  const treeAdd = (line: string) => {
+    grow(1 + 2 * treeStack.length);
+    treeRoot.push(`${'  '.repeat(treeStack.length)}${line}`);
+  };
 
   const value = (): void => {
     skipWs();

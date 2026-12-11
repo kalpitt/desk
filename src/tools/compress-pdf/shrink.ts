@@ -21,6 +21,7 @@ import type { Pixels } from '../compress-image/codecs.ts';
 import { openPdf } from '../merge-pdf/merge.ts';
 // A PDF ignores the JPEG orientation tag, so a turned photo is left alone (the tag would be lost when re-encoded).
 import { jpegOrientation } from '../jpg-to-pdf/orientation.ts';
+import { readHeader } from '../../shell/image-header.ts';
 
 export type Level = 'lossless' | 'balanced' | 'strong';
 
@@ -186,6 +187,13 @@ async function shrinkPhoto(
   const height = num(d, 'Height');
   if (!comps || !width || !height || width * height > LIMITS.maxPixels) return null;
   if (jpegOrientation(stream.contents) !== 1) return null;
+  // The PDF's Width and Height could lie: the JPEG's own header must agree before a byte is decoded.
+  try {
+    const own = readHeader(stream.contents, 0);
+    if (own.kind !== 'jpeg' || own.width !== width || own.height !== height) return null;
+  } catch {
+    return null;
+  }
 
   let px: Pixels;
   try {

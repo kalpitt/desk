@@ -104,6 +104,7 @@ export const copy = {
   regionPageSize: (page: number, w: number, h: number) =>
     `Page ${formatNumber(page)}, drawn at ${formatNumber(w)} × ${formatNumber(h)} pixels. The numbers below use these pixels.`,
   regionDrawing: (page: number) => `Drawing page ${formatNumber(page)} of the PDF.`,
+  regionTooBig: 'This picture is too big or too damaged to show here, so no area can be picked. Try a smaller copy of it.',
   regionNoPreview: (page: number) => `Page ${formatNumber(page)} of this PDF could not be drawn, so no area can be picked here.`,
   moreFiles: (n: number) => (n === 1 ? 'and 1 more file' : `and ${formatNumber(n)} more files`),
   moveUpLabel: 'Up',

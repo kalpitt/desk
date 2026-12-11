@@ -138,6 +138,28 @@ describe('compressPdf', () => {
     expect(again.photos).toBe(0);
   });
 
+  it('never decodes a photo whose own header disagrees with the PDF (a JPEG claiming 9000 by 9000)', async () => {
+    const jpeg = await codecs.encodeJpeg(photo(2400, 1600), 95);
+    const doc = await PDFDocument.create();
+    const img = await doc.embedJpg(jpeg);
+    doc.addPage().drawImage(img, { x: 0, y: 0, width: 300, height: 200 });
+    const honest = await doc.save();
+    // Change the JPEG's own size (in its SOF header) and leave the PDF's Width and Height at 2400 by 1600.
+    const lying = honest.slice();
+    for (let i = 0; i + 9 < lying.length; i++) {
+      if (lying[i] === 0xff && (lying[i + 1] === 0xc0 || lying[i + 1] === 0xc2) && lying[i + 5] === 1600 >> 8 && lying[i + 6] === (1600 & 255)) {
+        lying.set([9000 >> 8, 9000 & 255, 9000 >> 8, 9000 & 255], i + 5);
+        break;
+      }
+    }
+    expect(lying).not.toEqual(honest);
+    let decoded = 0;
+    const counting: Codec = { ...codec, decodeJpeg: (b) => (decoded++, codec.decodeJpeg(b)) };
+    const r = await compressPdf({ name: 'a.pdf', bytes: buf(lying) }, 0, 'strong', counting);
+    expect(decoded).toBe(0);
+    expect(r.photos).toBe(0);
+  });
+
   it('leaves a photo with an orientation tag alone, since a PDF ignores the tag', async () => {
     const jpeg = jpegWithMetadata(await codecs.encodeJpeg(photo(2400, 1600), 95), makeExif({ orientation: 6 }), false);
     expect(jpegOrientation(jpeg)).toBe(6);

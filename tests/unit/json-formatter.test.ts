@@ -87,3 +87,20 @@ describe('JSON formatter', () => {
     expect(lines).toHaveLength(1 + 60_000 * 6);
   });
 });
+
+describe('output size', () => {
+  it('refuses to indent deep nesting with many values into gigabytes, and minify still works', () => {
+    const deep = '['.repeat(900) + Array.from({ length: 200_000 }, () => '1').join(',') + ']'.repeat(900);
+    const code = (() => {
+      try {
+        processJson(deep, 'format', '  ');
+        return 'ok';
+      } catch (e) {
+        return e instanceof ToolError ? e.code : String(e);
+      }
+    })();
+    expect(code).toBe('too-complex');
+    const min = processJson(deep, 'minify', '');
+    expect(min.ok && min.text.length).toBe(deep.length);
+  });
+});

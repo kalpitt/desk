@@ -83,9 +83,9 @@ function webp(b: Uint8Array, dv: DataView): Omit<ImageHeader, 'kind'> | null {
 }
 
 /** The image's header, or ToolError('damaged') when it cannot be read. */
-export function readHeader(bytes: ArrayBuffer, fileIndex: number): ImageHeader {
-  const b = new Uint8Array(bytes);
-  const dv = new DataView(bytes);
+export function readHeader(bytes: ArrayBuffer | Uint8Array, fileIndex: number): ImageHeader {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const kind = sniff(b.subarray(0, 1024));
   let found: Omit<ImageHeader, 'kind'> | null = null;
   try {

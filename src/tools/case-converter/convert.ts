@@ -59,7 +59,8 @@ export function codeWords(line: string): string[] {
   const words: string[] = [];
   for (const chunk of line.match(/[\p{L}\p{M}\p{N}]+/gu) ?? []) {
     const parts = chunk.match(/\p{Lu}+(?=\p{Lu}\p{Ll})|\p{Lu}?[\p{Ll}\p{M}]+[\p{N}]*|\p{Lu}+[\p{N}]*|[\p{L}\p{M}\p{N}]+/gu) ?? [chunk];
-    words.push(...parts);
+    // A loop, not push(...parts): a long line can split into hundreds of thousands of words.
+    for (const p of parts) words.push(p);
   }
   return words;
 }
