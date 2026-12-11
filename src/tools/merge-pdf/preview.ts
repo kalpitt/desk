@@ -1,0 +1,160 @@
+// Thumbnail of a PDF's first page and its page count, drawn with pdf.js inside the tool's worker.
+// pdf.js runs without its own worker (its worker code is bundled here), without eval, without font
+// loading (glyphs are drawn as paths) and without fetching anything: the file's bytes are all it gets.
+import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
+import { WorkerMessageHandler } from 'pdfjs-dist/build/pdf.worker.mjs';
+import type { InputFile, PreviewResult } from '../../shell/types.ts';
+import type { PageThumb } from '../../shell/worker-host.ts';
+
+// pdf.js looks for this to run its parser in the same thread instead of starting another worker.
+(globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = { WorkerMessageHandler };
+
+/** Longest side of a thumbnail, in pixels. Small, so a hostile page size cannot use up memory. */
+export const THUMB_PX = 160;
+/** Longest side of a large preview (the page an area is picked on). Kept well under ToolShell's size limit. */
+export const BIG_PX = 1600;
+
+/** Canvases for pdf.js in a worker, where there is no document to make <canvas> elements. */
+class OffscreenCanvasFactory {
+  create(width: number, height: number) {
+    if (!(width > 0 && height > 0)) throw new Error('Invalid canvas size');
+    const canvas = new OffscreenCanvas(width, height);
+    return { canvas, context: canvas.getContext('2d', { willReadFrequently: true }) };
+  }
+  reset(c: { canvas: OffscreenCanvas | null }, width: number, height: number) {
+    if (!c.canvas || !(width > 0 && height > 0)) throw new Error('Invalid canvas');
+    c.canvas.width = width;
+    c.canvas.height = height;
+  }
+  destroy(c: { canvas: OffscreenCanvas | null; context: unknown }) {
+    if (c.canvas) c.canvas.width = c.canvas.height = 0;
+    c.canvas = null;
+    c.context = null;
+  }
+  getNoAlphaContext(canvas: OffscreenCanvas) {
+    return canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+  }
+}
+
+/** SVG filters need a document; thumbnails do without them. */
+class NoFilterFactory {
+  addFilter() {
+    return 'none';
+  }
+  addHCMFilter() {
+    return 'none';
+  }
+  addAlphaFilter() {
+    return 'none';
+  }
+  addLuminosityFilter() {
+    return 'none';
+  }
+  addKnockoutFilter() {
+    return 'none';
+  }
+  addHighlightHCMFilter() {
+    return 'none';
+  }
+  addSelectionHCMFilter() {
+    return 'none';
+  }
+  addSelectionFilter() {
+    return 'none';
+  }
+  createSelectionStyle() {
+    return null;
+  }
+  destroy() {}
+}
+
+/** Opens a PDF with pdf.js inside this worker, under the strict CSP. Shared by the PDF tools that draw pages. */
+export function openPdfJs(bytes: ArrayBuffer | Uint8Array, maxImageSize = 16_000_000) {
+  return getDocument({
+    data: new Uint8Array(bytes),
+    // Bigger images are skipped, so a hostile image cannot use up memory.
+    maxImageSize,
+    canvasMaxAreaInBytes: 64_000_000,
+    // Fonts load through the worker's own FontFaceSet where the browser has one; without it, glyphs are drawn as paths.
+    ownerDocument: globalThis as unknown as Document,
+    disableFontFace: !('fonts' in globalThis),
+    useSystemFonts: 'fonts' in globalThis,
+    useWorkerFetch: false,
+    useWasm: false,
+    enableXfa: false,
+    stopAtErrors: false,
+    isOffscreenCanvasSupported: true,
+    disableWorkerRendering: true,
+    verbosity: 0,
+    CanvasFactory: OffscreenCanvasFactory,
+    FilterFactory: NoFilterFactory,
+  });
+}
+
+export async function previewPdf(file: InputFile, size?: number, pageNumber = 1): Promise<PreviewResult> {
+  const px = size === undefined ? THUMB_PX : Math.min(BIG_PX, Math.max(THUMB_PX, Math.round(size)));
+  // Images over 16 megapixels are skipped in previews.
+  const task = openPdfJs(file.bytes);
+  try {
+    const doc: PDFDocumentProxy = await task.promise;
+    const pages = doc.numPages;
+    // A page the file does not have: no picture, but the page count, so the shell can say so.
+    if (pageNumber > pages) return { pages };
+    const page = await doc.getPage(pageNumber);
+    const base = page.getViewport({ scale: 1 });
+    const longest = Math.max(base.width, base.height);
+    if (!(longest > 0)) return { pages };
+    const viewport = page.getViewport({ scale: px / longest });
+    const canvas = new OffscreenCanvas(Math.max(1, Math.round(viewport.width)), Math.max(1, Math.round(viewport.height)));
+    const context = canvas.getContext('2d');
+    if (!context) return { pages };
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: context as unknown as CanvasRenderingContext2D, canvas: null, viewport, annotationMode: 0 } as unknown as Parameters<typeof page.render>[0]).promise;
+    // A large preview is a JPEG: a page full of photos as a PNG this size could be several megabytes.
+    const type = size === undefined ? 'image/png' : 'image/jpeg';
+    const blob = await canvas.convertToBlob(type === 'image/jpeg' ? { type, quality: 0.85 } : { type });
+    return { pages, image: { bytes: await blob.arrayBuffer(), type } };
+  } finally {
+    await task.destroy();
+  }
+}
+
+/** Most pages drawn for a page grid. A longer file still opens; its later pages show as numbered boxes. */
+export const MAX_THUMBS = 2000;
+
+/** Draws every page at thumbnail size, in order, for a page grid (Organize pages). */
+export async function thumbsPdf(file: InputFile, emit: (t: PageThumb) => void): Promise<void> {
+  const task = openPdfJs(file.bytes);
+  try {
+    const doc: PDFDocumentProxy = await task.promise;
+    const pages = doc.numPages;
+    for (let n = 1; n <= pages; n++) {
+      if (n > MAX_THUMBS) {
+        emit({ page: n, pages });
+        continue;
+      }
+      try {
+        const page = await doc.getPage(n);
+        const base = page.getViewport({ scale: 1 });
+        const longest = Math.max(base.width, base.height);
+        if (!(longest > 0)) throw new Error('empty page');
+        const viewport = page.getViewport({ scale: THUMB_PX / longest });
+        const canvas = new OffscreenCanvas(Math.max(1, Math.round(viewport.width)), Math.max(1, Math.round(viewport.height)));
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('no canvas');
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: context as unknown as CanvasRenderingContext2D, canvas: null, viewport, annotationMode: 0 } as unknown as Parameters<typeof page.render>[0]).promise;
+        page.cleanup();
+        const blob = await canvas.convertToBlob({ type: 'image/png' });
+        emit({ page: n, pages, image: { bytes: await blob.arrayBuffer(), type: 'image/png' } });
+      } catch {
+        // One page that cannot be drawn shows as a numbered box; the others still come.
+        emit({ page: n, pages });
+      }
+    }
+  } finally {
+    await task.destroy();
+  }
+}

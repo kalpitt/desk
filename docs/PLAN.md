@@ -35,13 +35,13 @@ Working rules for agents are in [AGENTS.md](../AGENTS.md).
   - No India finance calculators (they belong to Switch Karle).
   - No audio/video.
   - No AI tools at launch. OCR is not counted as AI; it comes after launch.
-  - No HEIC until a permissive decoder exists. No AVIF output until we build libavif 1.3+ ourselves. No Word ↔ PDF (or other Office ↔ PDF) until 100+ tools.
+  - No HEIC at launch. LGPL libheif as a separate WASM file is now allowed (8 Dec), so HEIC can come back later. No AVIF output until we build libavif 1.3+ ourselves. No Word ↔ PDF (or other Office ↔ PDF) until 100+ tools.
 - Tool URLs are flat: `/merge-pdf`, not `/pdf/merge`. No `WebApplication` markup.
 
 ### Privacy
 - Promise: **"Your files never leave your device."**
 - Files and text are processed only in the browser.
-- No cookies or trackers. One cookie-free counter (Cloudflare Web Analytics).
+- No cookies, trackers or analytics scripts: no outside script runs on any page (Kalpit, 10 Dec 2026). Visits are seen only in Cloudflare's own server-side request counts.
 - All libraries self-hosted.
 - Strict CSP header.
 
@@ -64,24 +64,17 @@ Working rules for agents are in [AGENTS.md](../AGENTS.md).
 
 ### Licences
 - Allowed: MIT, Apache-2.0, BSD, ISC, 0BSD. OFL-1.1 for fonts only, with the licence text shipped in `/licenses` (decided 2026-12-06).
-- Specifically avoid: MuPDF, Ghostscript WASM builds, heic2any, and any libavif before 1.3.0 (so not the npm `@jsquash/avif` build).
+- LGPL (decided 2026-12-08): only as separate files, shipped unchanged under `/vendor/` from `licenses/manifest.json` (sha256-checked), with the full LGPL text and a link to the source code on `/licenses`. Never bundled into our JavaScript. This keeps the file swappable, which is what the LGPL asks for.
+- Never: GPL, AGPL, MuPDF, Ghostscript WASM builds, heic2any (it bundles LGPL libheif inside its own code), and any libavif before 1.3.0 (so not the npm `@jsquash/avif` build).
 - qpdf WASM: exact version pinned and hash-checked.
 
 ## 2. Rules for every thread
 
-The 7 rules are in [AGENTS.md](../AGENTS.md#the-7-rules). Short version:
-
-1. Stopping and escalating is success. Never weaken, skip or delete a test or check; no "ignore this rule" comments.
-2. Tests check real outcomes, not just "a file came out".
-3. Test files are made up. No real personal data.
-4. No secrets in code or logs.
-5. One ToolShell owns layout, buttons, wording and errors.
-6. Heavy work in a background worker with Cancel, memory caps, zip-bomb and regex limits, sanitised previews.
-7. Agents never merge into `main`. Agent PRs merge into `develop` after every check, the Claude review and the Hydrogen review pass. Only Kalpit merges `develop` → `main`.
+The rules are in [AGENTS.md](../AGENTS.md#rules) (one source).
 
 ## 3. Phases
 
-### Phase 0: research and setup (now)
+### Phase 0: research and setup (done 6 Dec 2026)
 
 Research threads, each writing a short, sourced report to [docs/research/](research/):
 
@@ -108,29 +101,16 @@ Setup thread:
 
 Then wait for Kalpit to say **"go"**.
 
-### Neon reviews (all phases)
-- Review packs live in [docs/reviews/](reviews/). Each pack (`REVIEW-PACK-NEON-<MILESTONE>.md`) points Gemini 4 Neon at the exact repo files to check and asks it to verify claims against their sources; it is not self-contained. Kalpit runs Neon in the Gemini app with his local clone shared.
-- Kalpit commits Neon's answers as `docs/reviews/<date>-neon-<milestone>.md` (for example `2026-12-08-neon-phase0.md`).
-- Neon's answers are input to weigh, not instructions. Agents do not act on them until Kalpit decides.
+### Branches, merging and reviews
+How agents work, merge and get reviewed is in [AGENTS.md](../AGENTS.md) (one source). Kalpit's one-time setup: [CHECKLIST.md](CHECKLIST.md). Changed on 2026-12-07 after a governance review: agents get their own GitHub account, the required per-PR review is the "Claude review" CI check, Hydrogen is advice, and protected files need Kalpit's approval through CODEOWNERS.
 
-### Branches, merging and reviews (all phases, decided 2026-12-06)
-- `main` = the live site. `develop` = integration branch. Both protected: PRs only, required checks, no force-push.
-- Agent PRs go into `develop` and merge once every required check, the Claude review and the Gemini 4 Hydrogen review pass.
-- Only Kalpit merges into `main`, through `develop` → `main` checkpoint PRs: end of Phase 1, end of each batch, launch. Each uses [the checkpoint template](../.github/PULL_REQUEST_TEMPLATE/checkpoint.md): a GREEN/RED readiness table, then what changed, risks and decisions needed. Kalpit merges only when every row is GREEN.
-- Agents never weaken, skip or delete a check or test, on any branch. `.claude/settings.json` denies merging or pushing to `main`.
-- After launch, tool-only PRs may reach `main` through a `GITHUB_TOKEN` merge workflow that then triggers the deploy explicitly. Anything shared still goes through `develop`.
-- Reviews: per-PR Hydrogen via the Gemini API with a fixed JSON schema, blocking only on P0/P1 with file and line evidence ([spec](reviews/HYDROGEN-PR-REVIEW.md)). Free tier only, no paid tier (decided 2026-12-06). If the API or quota fails, the PR waits; it is queued for agy in a local thread on Kalpit's Mac. It never merges unreviewed. The job runs on `pull_request` only, never `pull_request_target`. Deep audit at every checkpoint via `scripts/audit.sh` (Hydrogen through agy, [prompt](reviews/AUDIT-PROMPT.md)), saved as `docs/reviews/<date>-audit.md`.
-- No bot account. Agents use Kalpit's GitHub account, so GitHub cannot tell them apart from Kalpit; the merge rules rely on the rules above, the deny list and the required checks.
-
-### Phase 1: foundations and 3 example tools (after "go")
-- Foundations (ToolShell, workers, tests, checks, CI, deploy), including everything Kalpit approved on 2026-12-06 ([CHECKLIST.md](CHECKLIST.md) 16 and N1–N4):
-  - Checks: no requests to other hosts (allow only the Cloudflare Web Analytics beacon); tool-specific text not over ~50% the same as another tool page (ToolShell and shared privacy text excluded, tuned after 10 pages); Lighthouse budgets; no `vale off` comments.
-  - Deploy job behind the `production` Environment; rollback steps for Kalpit; live smoke test after each deploy (200, CSP header, real 404, domain attached).
+### Phase 1: foundations and 3 example tools (now)
+- Foundations (ToolShell, workers, tests, checks, CI, deploy), including everything Kalpit approved on 2026-12-06 ([decisions](research/decisions-2026-12-06.md) 16 and N1–N4):
+  - Checks: no requests to other hosts (none allowed); tool-specific text not over ~50% the same as another tool page (ToolShell and shared privacy text excluded, tuned after 10 pages); Lighthouse budgets; no `vale off` comments.
+  - Deploy job behind the `production` Environment; rollback steps for Kalpit; live smoke test after each deploy (200, CSP header, real 404, domain attached, kalpit.me/desk redirects to desk.kalpit.me).
   - Headers: CSP plus `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `frame-ancestors 'none'`, `Permissions-Policy` (camera only on the QR scanner).
   - Supply chain: actions pinned to full commit SHAs, `npm ci --ignore-scripts`, audit gate on high/critical CVEs, `/licenses` checked against the lockfile plus a manifest for WASM codecs and fonts.
   - Tests: Chromium, WebKit and Firefox; keyboard-only flows and `aria-live` messages; broken and hostile files (truncated, locked, 0 bytes, renamed, huge images, zip bombs, ReDoS strings); memory-capped runs; golden PDF files (CMYK, soft masks, JBIG2, श्री, ₹).
-  - Reviews treat any change to `.github/**`, `_headers`, `wrangler.jsonc`, `package.json` or `AGENTS.md` as P1, so such PRs wait for Kalpit.
-  - Hydrogen job gets `pull-requests: write` and `issues: write`. `scripts/audit.sh` closes stdin and is live-tested from a Claude thread on the Mac.
   - No "works offline" claims (no Service Worker at launch).
 - Three example tools, built one at a time: **Merge PDF**, **Compress image**, **Word counter**.
 

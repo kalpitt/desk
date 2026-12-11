@@ -1,0 +1,96 @@
+// Case changes. Pure functions, so they can be tested in Node. Letters without case (Hindi, Chinese, digits, ₹) pass through.
+
+export const CASES = ['upper', 'lower', 'title', 'sentence', 'camel', 'pascal', 'snake', 'kebab', 'constant'] as const;
+export type CaseName = (typeof CASES)[number];
+
+const wordSeg = new Intl.Segmenter(undefined, { granularity: 'word' });
+const LETTER = /\p{L}/u;
+
+/** Upper-case the first letter of a piece of text and lower-case the rest, without splitting "é" or "कि". */
+function capitalise(word: string): string {
+  const m = LETTER.exec(word);
+  if (!m) return word.toLowerCase();
+  const at = m.index;
+  const first = String.fromCodePoint(word.codePointAt(at) ?? 0);
+  return word.slice(0, at).toLowerCase() + first.toUpperCase() + word.slice(at + first.length).toLowerCase();
+}
+
+function titleCase(text: string): string {
+  let out = '';
+  for (const s of wordSeg.segment(text)) out += s.isWordLike ? capitalise(s.segment) : s.segment;
+  return out;
+}
+
+/**
+ * Lower everything, then capitalise the first letter of the text, of each line, and after ". ", "? ", "! " or "। ".
+ * A simple scan rather than Intl.Segmenter, which does not end a sentence before a lower-case letter.
+ */
+function sentenceCase(text: string): string {
+  let out = '';
+  let capNext = true;
+  let afterEnd = false;
+  for (const ch of text.toLowerCase()) {
+    if (/[\r\n\u2028\u2029]/u.test(ch)) {
+      capNext = true;
+      afterEnd = false;
+    } else if (/\s/u.test(ch)) {
+      if (afterEnd) capNext = true;
+    } else if (/[.!?\u0964]/u.test(ch)) {
+      afterEnd = true;
+      capNext = false;
+    } else {
+      afterEnd = false;
+      if (capNext && LETTER.test(ch)) {
+        out += ch.toUpperCase();
+        capNext = false;
+        continue;
+      }
+    }
+    out += ch;
+  }
+  return out;
+}
+
+/**
+ * Split one line into words for code-style names: at spaces and punctuation, and where "fooBar" or "HTMLParser"
+ * changes case. Letters with their marks and digits stay together, so Hindi words are kept whole.
+ */
+export function codeWords(line: string): string[] {
+  const words: string[] = [];
+  for (const chunk of line.match(/[\p{L}\p{M}\p{N}]+/gu) ?? []) {
+    const parts = chunk.match(/\p{Lu}+(?=\p{Lu}\p{Ll})|\p{Lu}?[\p{Ll}\p{M}]+[\p{N}]*|\p{Lu}+[\p{N}]*|[\p{L}\p{M}\p{N}]+/gu) ?? [chunk];
+    // A loop, not push(...parts): a long line can split into hundreds of thousands of words.
+    for (const p of parts) words.push(p);
+  }
+  return words;
+}
+
+function codeCase(text: string, join: (words: string[]) => string): string {
+  return text
+    .split(/(\r\n|[\r\n\u2028\u2029])/u)
+    .map((part, i) => (i % 2 === 1 ? part : join(codeWords(part))))
+    .join('');
+}
+
+export function convertCase(text: string, to: CaseName): string {
+  switch (to) {
+    case 'upper':
+      return text.toUpperCase();
+    case 'lower':
+      return text.toLowerCase();
+    case 'title':
+      return titleCase(text);
+    case 'sentence':
+      return sentenceCase(text);
+    case 'camel':
+      return codeCase(text, (w) => w.map((x, i) => (i === 0 ? x.toLowerCase() : capitalise(x))).join(''));
+    case 'pascal':
+      return codeCase(text, (w) => w.map(capitalise).join(''));
+    case 'snake':
+      return codeCase(text, (w) => w.map((x) => x.toLowerCase()).join('_'));
+    case 'kebab':
+      return codeCase(text, (w) => w.map((x) => x.toLowerCase()).join('-'));
+    case 'constant':
+      return codeCase(text, (w) => w.map((x) => x.toUpperCase()).join('_'));
+  }
+}

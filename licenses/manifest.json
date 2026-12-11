@@ -1,0 +1,4 @@
+{
+  "$comment": "Third-party files shipped as they are under dist/vendor/, not bundled: required for LGPL code (AGENTS.md licences). Fields: name, version (must match the installed package), licence, use, licenceFile (in licenses/; the full LGPL text for LGPL), sourceUrl (where the source code is; required for LGPL), source (path from the repo root, usually in node_modules), shipped (path under vendor/), sha256 of the file. The build copies source to dist/<shipped> and the licence check compares both with sha256. npm packages that esbuild bundles are found automatically and do not go here.",
+  "entries": []
+}

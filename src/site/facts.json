@@ -1,0 +1,152 @@
+{
+  "add-page-numbers": {
+    "tests": 14
+  },
+  "annotate-pdf": {
+    "tests": 18
+  },
+  "base64": {
+    "tests": 9
+  },
+  "blur-image": {
+    "tests": 13
+  },
+  "case-converter": {
+    "tests": 10
+  },
+  "compress-image": {
+    "tests": 32
+  },
+  "compress-pdf": {
+    "tests": 13
+  },
+  "convert-to-webp": {
+    "tests": 5
+  },
+  "create-zip": {
+    "tests": 20
+  },
+  "crop-image": {
+    "tests": 18
+  },
+  "crop-pdf": {
+    "tests": 13
+  },
+  "csv-json": {
+    "tests": 16
+  },
+  "extract-zip": {
+    "tests": 25
+  },
+  "fill-pdf-form": {
+    "tests": 10
+  },
+  "find-and-replace": {
+    "tests": 11
+  },
+  "hash-generator": {
+    "tests": 6
+  },
+  "jpg-to-pdf": {
+    "tests": 12
+  },
+  "jpg-to-png": {
+    "tests": 6
+  },
+  "json-formatter": {
+    "tests": 9
+  },
+  "jwt-decoder": {
+    "tests": 5
+  },
+  "merge-pdf": {
+    "tests": 19
+  },
+  "organize-pdf": {
+    "tests": 11
+  },
+  "password-generator": {
+    "tests": 9
+  },
+  "pdf-to-jpg": {
+    "tests": 7
+  },
+  "pdf-to-text": {
+    "tests": 9
+  },
+  "png-to-jpg": {
+    "tests": 6
+  },
+  "protect-pdf": {
+    "tests": 7
+  },
+  "qr-code-generator": {
+    "tests": 8
+  },
+  "qr-code-scanner": {
+    "tests": 6
+  },
+  "regex-tester": {
+    "tests": 10
+  },
+  "remove-duplicate-lines": {
+    "tests": 7
+  },
+  "remove-line-breaks": {
+    "tests": 9
+  },
+  "remove-photo-metadata": {
+    "tests": 12
+  },
+  "resize-image": {
+    "tests": 15
+  },
+  "rotate-image": {
+    "tests": 10
+  },
+  "rotate-pdf": {
+    "tests": 11
+  },
+  "sign-pdf": {
+    "tests": 9
+  },
+  "sort-lines": {
+    "tests": 9
+  },
+  "split-pdf": {
+    "tests": 13
+  },
+  "text-compare": {
+    "tests": 8
+  },
+  "unit-converter": {
+    "tests": 7
+  },
+  "unix-timestamp": {
+    "tests": 7
+  },
+  "unlock-pdf": {
+    "tests": 9
+  },
+  "url-encode": {
+    "tests": 7
+  },
+  "uuid-generator": {
+    "tests": 6
+  },
+  "watermark-image": {
+    "tests": 8
+  },
+  "watermark-pdf": {
+    "tests": 6
+  },
+  "webp-to-jpg": {
+    "tests": 11
+  },
+  "webp-to-png": {
+    "tests": 6
+  },
+  "word-counter": {
+    "tests": 13
+  }
+}

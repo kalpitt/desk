@@ -14,7 +14,7 @@ The decided list of tools for launch. Decided by Kalpit on 6 Dec 2026 (decisions
 
 Changes from the research list: Edit PDF is named Annotate PDF; HEIC to JPG is out; AVIF output waits for our own libavif 1.3+ build; Lorem ipsum is out; Unit converter and Regex tester are in. Remove line breaks stays as the 50th tool, since HEIC left a slot (Kalpit, 6 Dec).
 
-**Not at launch:** HEIC (until a permissive decoder exists), AVIF output (until we build libavif 1.3+), OCR (after launch; counts as not AI), Word ↔ PDF and other Office ↔ PDF (not until 100+ tools). Never: India finance calculators, audio/video, AI tools at launch.
+**Not at launch:** HEIC (LGPL is allowed as a separate file since 8 Dec, so HEIC can come back after launch, for example with libheif WASM; not built yet), AVIF output (until we build libavif 1.3+), OCR (after launch; counts as not AI), Word ↔ PDF and other Office ↔ PDF (not until 100+ tools). Never: India finance calculators, audio/video, AI tools at launch.
 
 Confidence: **High** = direct volume or usage data. **Medium** = related keyword data or on every competitor. **Low** = competitor menus only.
 
@@ -93,7 +93,7 @@ Confidence: **High** = direct volume or usage data. **Medium** = related keyword
 | # | Tool | Confidence | Must do well |
 |---|---|---|---|
 | 1 | QR code generator | High | URL, text, Wi-Fi, contact card; PNG and SVG; scannable test passes; no expiring links |
-| 2 | QR code scanner (from image) | Low | Read from an uploaded image or camera; show content before opening any link |
+| 2 | QR code scanner (from image) | Low | Read from an uploaded image or camera; show content before opening any link. Slug must be `qr-code-scanner`: only that page may use the camera (`public/_headers`) |
 | 3 | Create ZIP | Medium | Many files and folders; shows total size; works for 1 GB+ without crashing |
 | 4 | Extract ZIP | Medium | Zip-bomb limits; preview file list; download one file or all |
 | 5 | Unit converter | Medium | Length, weight, temperature, area, volume, speed, data size; exact conversion tables with tests; no network |

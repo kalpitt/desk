@@ -1,0 +1,48 @@
+{
+  "name": "desk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Free everyday browser tools at desk.kalpit.me. Your files never leave your device.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "build:test": "DESK_TEST_TOOLS=1 node scripts/build.ts",
+    "serve": "wrangler dev --port 8788 --ip 127.0.0.1 --local",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@cantoo/pdf-lib": "2.11.1",
+    "@fontsource-variable/bricolage-grotesque": "5.3.0",
+    "@fontsource/ibm-plex-sans": "5.3.0",
+    "@fontsource/kalam": "5.3.1",
+    "@fontsource/noto-sans-devanagari": "5.3.2",
+    "@jsquash/jpeg": "1.6.0",
+    "@jsquash/oxipng": "2.3.0",
+    "@jsquash/webp": "1.5.0",
+    "@noble/hashes": "2.5.0",
+    "diff": "9.0.0",
+    "fflate": "0.8.4",
+    "fontkit": "3.0.0",
+    "pdfjs-dist": "6.5.438",
+    "pica": "10.0.3",
+    "qrcode": "1.5.4",
+    "zxing-wasm": "3.1.8"
+  },
+  "devDependencies": {
+    "@jsquash/png": "3.1.1",
+    "@playwright/test": "1.65.2",
+    "@types/node": "22.20.7",
+    "esbuild": "0.28.2",
+    "impeccable": "4.13.2",
+    "lighthouse": "13.7.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.171.0"
+  }
+}

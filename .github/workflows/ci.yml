@@ -1,0 +1,115 @@
+# Required checks for every PR. Changes need Kalpit's approval (.github/CODEOWNERS).
+# Actions are pinned to full commit SHAs (the tag is in the comment). Installs never run package scripts.
+# Tools are called directly, never through package.json scripts, so editing package.json cannot weaken a check.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build, types and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx tsc --noEmit
+      - run: npx vitest run
+      - run: node scripts/build.ts
+      - name: Every tool has its own browser test
+        run: node scripts/checks/tool-tests.ts
+      - name: Wait screen numbers match the tests
+        run: node scripts/checks/facts.ts
+      - name: No ignore comments or skipped tests
+        run: node scripts/checks/no-ignores.ts
+      - name: Voice (banned words, exclamation marks, emoji)
+        run: node scripts/checks/voice.ts
+      - name: Tool page text is distinct
+        run: node scripts/checks/similarity.ts
+      - name: Licences
+        run: node scripts/checks/licenses.ts
+
+  pages:
+    name: Lighthouse, Impeccable and Vale
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/build.ts
+      - name: Lighthouse budgets
+        run: node scripts/checks/lighthouse.ts
+      - name: Impeccable
+        run: node scripts/checks/impeccable.ts
+      - name: Vale
+        run: |
+          scripts/install-vale.sh
+          node scripts/checks/vale.ts
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: npm audit (high and critical fail)
+        run: npm audit --audit-level=high
+
+  browsers:
+    name: Browser tests (${{ matrix.project }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: chromium, browser: chromium }
+          - { project: firefox, browser: firefox }
+          - { project: webkit, browser: webkit }
+          - { project: mobile-chromium, browser: chromium }
+          - { project: low-memory, browser: chromium }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npx playwright test --project=${{ matrix.project }}
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-${{ matrix.project }}
+          path: playwright-report/
+          retention-days: 7

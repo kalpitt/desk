@@ -1,0 +1,27 @@
+# PRs into main must be checkpoint PRs from develop (AGENTS.md "Checkpoints").
+name: Checkpoint
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+jobs:
+  source:
+    name: Comes from develop
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Check the source branch
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REF" != "develop" ] || [ "$HEAD_REPO" != "$BASE_REPO" ]; then
+            echo "::error::Only checkpoint PRs from develop may target main. This PR comes from $HEAD_REPO:$HEAD_REF."
+            exit 1
+          fi
+          echo "Checkpoint PR from develop."
