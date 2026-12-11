@@ -42,7 +42,7 @@ const tool: ToolDefinition = {
   howTo: [
     'Paste CSV copied from a spreadsheet, or choose a .csv file. Or paste JSON to go the other way.',
     'Pick the direction. The result appears under the box as you type.',
-    'Copy it, or download it as data.json or data.csv.',
+    'Copy it, or download it as a .json or .csv file.',
   ],
   whatHappens: [
     'CSV is read by RFC 4180, the rules most spreadsheets use. A cell in double quotes may hold the separator, line breaks and "" for a quote mark. Desk shows the line and column of any quote left open.',

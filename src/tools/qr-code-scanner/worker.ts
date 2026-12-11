@@ -23,6 +23,8 @@ async function pixels(bytes: ArrayBuffer, index: number): Promise<ImageData> {
     throw new ToolError('damaged', index);
   }
   try {
+    // The header can disagree with what the decoder made of the file: check the real size too.
+    if (bitmap.width * bitmap.height > MAX_PIXELS) throw new ToolError('too-complex', index);
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw new ToolError('out-of-memory');

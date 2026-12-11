@@ -98,6 +98,8 @@ export function hideArea(px: Pixels, r: Rect, style: HideStyle): void {
 export interface Hidden {
   file: OutputFile;
   area: Rect;
+  /** The picture was animated and the new file keeps only its first frame. */
+  firstFrameOnly: boolean;
 }
 
 export async function hideImage(
@@ -121,5 +123,6 @@ export async function hideImage(
   return {
     file: { ext: EXT[header.kind], from: fileIndex, type: MIME[header.kind], bytes: bytes.byteLength === bytes.buffer.byteLength ? (bytes.buffer as ArrayBuffer) : bytes.slice().buffer },
     area,
+    firstFrameOnly: header.animated,
   };
 }

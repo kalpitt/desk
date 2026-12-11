@@ -49,3 +49,13 @@ describe('remove line breaks', () => {
     expect(performance.now() - start).toBeLessThan(5_000);
   });
 });
+
+describe('Remove line breaks: long text', () => {
+  it('joins 50,000 hyphenated lines quickly', () => {
+    const text = Array.from({ length: 50_000 }, (_, i) => (i % 2 ? 'ing words here' : 'start- ')).join('\n');
+    const t = performance.now();
+    const out = cleanText(text, { ...base, joinHyphens: true });
+    expect(performance.now() - t).toBeLessThan(2000);
+    expect(out.text.startsWith('starting words here starting words here')).toBe(true);
+  });
+});

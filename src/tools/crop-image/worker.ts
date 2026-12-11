@@ -16,5 +16,6 @@ defineWorker(async (input, options, ctx) => {
     ],
   };
   if (r.unchanged) result.notice = 'whole-picture';
+  else if (r.firstFrameOnly) result.notice = 'first-frame';
   return result;
 }, preview);

@@ -32,6 +32,8 @@ interface Item {
   /** Position on the page as shown, from its top-left corner, in points. */
   x: number;
   y: number;
+  /** Length of the text along its line, in points. */
+  width: number;
 }
 
 async function read(bytes: Uint8Array): Promise<{ width: number; height: number; items: Item[] }[]> {
@@ -47,7 +49,7 @@ async function read(bytes: Uint8Array): Promise<{ width: number; height: number;
       for (const it of tc.items) {
         if (!('str' in it) || it.str.trim() === '') continue;
         const [x, y] = vp.convertToViewportPoint(it.transform[4], it.transform[5]) as [number, number];
-        items.push({ str: it.str, x, y });
+        items.push({ str: it.str, x, y, width: it.width });
       }
       out.push({ width: vp.width, height: vp.height, items });
     }
@@ -143,7 +145,10 @@ describe('numbering', () => {
       // Runs left to right on the page as shown, centred.
       const xs = items.map((it) => it.x);
       expect(xs).toEqual([...xs].sort((a, b) => a - b));
-      expect(Math.abs((xs[0]! + (p.width - xs[0]!)) / 2 - p.width / 2)).toBeLessThan(60);
+      const left = Math.min(...xs);
+      const right = Math.max(...items.map((it) => it.x + it.width));
+      expect(right - left, `page ${i + 1}`).toBeGreaterThan(20);
+      expect(Math.abs((left + right) / 2 - p.width / 2), `page ${i + 1}`).toBeLessThan(10);
     });
   });
 

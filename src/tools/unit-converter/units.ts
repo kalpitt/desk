@@ -161,3 +161,8 @@ export function formatValue(n: number): string {
   if (abs >= 1e15 || abs < 1e-6) return n.toPrecision(12).replace(/\.?0+e/, 'e').replace('e+', ' × 10^').replace('e-', ' × 10^-');
   return new Intl.NumberFormat('en-IN', { maximumSignificantDigits: 12 }).format(n);
 }
+
+/** One line of the result. Past about 1.8 × 10^308 a number can't be stored: say so instead of printing "Infinity". */
+export function resultLine(n: number, unit: string): string {
+  return Number.isFinite(n) ? `${formatValue(n)} ${unit}` : `${unit}: too large to show`;
+}

@@ -9,13 +9,13 @@
     "tests": 9
   },
   "blur-image": {
-    "tests": 12
+    "tests": 13
   },
   "case-converter": {
     "tests": 10
   },
   "compress-image": {
-    "tests": 31
+    "tests": 32
   },
   "compress-pdf": {
     "tests": 13
@@ -27,7 +27,7 @@
     "tests": 20
   },
   "crop-image": {
-    "tests": 15
+    "tests": 18
   },
   "crop-pdf": {
     "tests": 13
@@ -48,7 +48,7 @@
     "tests": 6
   },
   "jpg-to-pdf": {
-    "tests": 10
+    "tests": 12
   },
   "jpg-to-png": {
     "tests": 6
@@ -93,10 +93,10 @@
     "tests": 7
   },
   "remove-line-breaks": {
-    "tests": 8
+    "tests": 9
   },
   "remove-photo-metadata": {
-    "tests": 10
+    "tests": 12
   },
   "resize-image": {
     "tests": 15
@@ -120,7 +120,7 @@
     "tests": 8
   },
   "unit-converter": {
-    "tests": 6
+    "tests": 7
   },
   "unix-timestamp": {
     "tests": 7

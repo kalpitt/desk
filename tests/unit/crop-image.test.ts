@@ -90,3 +90,32 @@ describe('cropImage', () => {
     expect(await errorOf(cropImage({ bytes: buf(new TextEncoder().encode('not a picture at all')) }, 0, '', deps))).toBe('damaged@0');
   });
 });
+
+/** A still WebP whose extended header says it is animated, as a moving WebP's would. */
+async function flaggedWebp(w: number, h: number): Promise<ArrayBuffer> {
+  const still = await codecs.encodeWebp(photo(w, h), 80);
+  const vp8x = [0x56, 0x50, 0x38, 0x58, 10, 0, 0, 0, 0x02, 0, 0, 0, (w - 1) & 255, (w - 1) >> 8, 0, (h - 1) & 255, (h - 1) >> 8, 0];
+  const out = new Uint8Array([...still.subarray(0, 12), ...vp8x, ...still.subarray(12)]);
+  new DataView(out.buffer).setUint32(4, out.byteLength - 8, true);
+  return buf(out);
+}
+const firstFrame = (w: number, h: number) => ({ decode: async () => photo(w, h) });
+
+describe('cropImage: moving pictures', () => {
+  it('says when an animated picture keeps only its first frame', async () => {
+    const r = await cropImage({ bytes: await flaggedWebp(80, 60) }, 0, '10,10,30,30,80,60', { codecs, decoder: firstFrame(80, 60) });
+    expect([r.width, r.height, r.firstFrameOnly]).toEqual([30, 30, true]);
+  });
+
+  it('an animated picture cropped to the whole picture comes back as it was, moving', async () => {
+    const bytes = await flaggedWebp(80, 60);
+    const r = await cropImage({ bytes }, 0, '0,0,80,60,80,60', { codecs, decoder: firstFrame(80, 60) });
+    expect([r.unchanged, r.firstFrameOnly]).toEqual([true, false]);
+    expect(new Uint8Array(r.file.bytes)).toEqual(new Uint8Array(bytes));
+  });
+
+  it('a still picture is not marked', async () => {
+    const r = await cropImage({ bytes: storedPng(photo(80, 60)) }, 0, '10,10,30,30,80,60', deps);
+    expect(r.firstFrameOnly).toBe(false);
+  });
+});

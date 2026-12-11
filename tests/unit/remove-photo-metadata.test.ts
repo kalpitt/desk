@@ -139,3 +139,20 @@ describe('Remove photo metadata: files', () => {
     }
   });
 });
+
+describe('Remove photo metadata: run 5 audit cases', () => {
+  it('a WebP that says it is longer than it is counts as damaged', async () => {
+    const still = await codecs.encodeWebp(photo(32, 32), 80);
+    expect(await errorOf(Promise.resolve().then(() => stripMetadata(buf(still.subarray(0, still.length - 10)), 2)))).toBe('damaged@2');
+  });
+
+  it('a second EXIF block without an orientation keeps the first one\'s turn', async () => {
+    const jpg = await codecs.encodeJpeg(photo(40, 20), 80);
+    const first = jpegWithMetadata(jpg, makeExif({ orientation: 6 }), false);
+    const both = jpegWithMetadata(first, makeExif({ make: 'Testcam', model: 'Testcam Z9' }), false);
+    const r = stripMetadata(buf(both), 0);
+    expect(r.report.orientation).toBe(6);
+    expect(r.report.camera).toBe('Testcam Z9');
+    expect(jpegOrientation(r.bytes)).toBe(6);
+  });
+});

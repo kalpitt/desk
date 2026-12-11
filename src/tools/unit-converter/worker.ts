@@ -1,7 +1,7 @@
 import { ToolError } from '../../shell/errors.ts';
 import { locate } from '../../shell/locate.ts';
 import { defineWorker } from '../../shell/worker-host.ts';
-import { CATEGORIES, convert, formatValue, parseNumber } from './units.ts';
+import { CATEGORIES, convert, formatValue, parseNumber, resultLine } from './units.ts';
 
 defineWorker(async (input, options) => {
   if (input.kind !== 'text') throw new ToolError('failed');
@@ -15,7 +15,7 @@ defineWorker(async (input, options) => {
   const lines = [`${formatValue(value)} ${from.name} is:`, ''];
   for (const u of category.units) {
     if (u.id === from.id) continue;
-    lines.push(`${formatValue(convert(value, category, from.id, u.id))} ${u.name}`);
+    lines.push(resultLine(convert(value, category, from.id, u.id), u.name));
   }
   return { text: lines.join('\n') };
 });

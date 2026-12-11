@@ -1,7 +1,7 @@
 // Unit converter: known exact conversions, the option lists match the tables, and number formatting.
 import { describe, expect, it } from 'vitest';
 import tool from '../../src/tools/unit-converter/tool.ts';
-import { CATEGORIES, convert, formatValue, parseNumber } from '../../src/tools/unit-converter/units.ts';
+import { CATEGORIES, convert, formatValue, parseNumber, resultLine } from '../../src/tools/unit-converter/units.ts';
 
 const cat = (id: string) => CATEGORIES.find((c) => c.id === id)!;
 const conv = (v: number, c: string, from: string, to: string) => Number(convert(v, cat(c), from, to).toPrecision(12));
@@ -53,5 +53,15 @@ describe('unit converter', () => {
     expect(formatValue(0.1 + 0.2)).toBe('0.3');
     expect(formatValue(100000)).toBe('1,00,000');
     expect(formatValue(1.5e-9)).toBe('1.5 × 10^-9');
+  });
+});
+
+describe('Unit converter: numbers too large to store', () => {
+  it('says "too large to show" instead of Infinity', () => {
+    const length = CATEGORIES.find((c) => c.id === 'length')!;
+    const huge = convert(1e308, length, length.units.at(-1)!.id, length.units[0]!.id);
+    expect(Number.isFinite(huge)).toBe(false);
+    expect(resultLine(huge, 'mm')).toBe('mm: too large to show');
+    expect(resultLine(2500, 'm')).toBe('2,500 m');
   });
 });

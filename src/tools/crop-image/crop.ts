@@ -25,6 +25,8 @@ export interface Cropped {
   height: number;
   /** The area was the whole picture, so the original comes back unchanged. */
   unchanged: boolean;
+  /** The picture was animated and the new file keeps only its first frame. */
+  firstFrameOnly: boolean;
 }
 
 export async function cropImage(
@@ -47,10 +49,10 @@ export async function cropImage(
   onStep(0.4);
   const area = parseRegion(region, px.width, px.height);
   if (!area || (area.w === px.width && area.h === px.height)) {
-    return { file: out(original), width: px.width, height: px.height, unchanged: true };
+    return { file: out(original), width: px.width, height: px.height, unchanged: true, firstFrameOnly: false };
   }
   const cut = cropPixels(px, area.x, area.y, area.w, area.h);
   onStep(0.6);
   const bytes = await saveLike(header.kind, original, cut, deps.codecs);
-  return { file: out(bytes), width: area.w, height: area.h, unchanged: false };
+  return { file: out(bytes), width: area.w, height: area.h, unchanged: false, firstFrameOnly: header.animated };
 }

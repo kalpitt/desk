@@ -292,3 +292,12 @@ describe('Batch output cap', () => {
     expect((err as ToolError).fileIndex).toBe(2);
   });
 });
+
+describe('Compress image: damaged PNG', () => {
+  it('a PNG with a good header but broken picture data counts as damaged, naming the file', async () => {
+    const png = new Uint8Array(storedPng(photo(64, 64)));
+    // Overwrite the middle of the picture data, after the header and before the end chunk.
+    png.fill(0xab, 200, png.length - 40);
+    expect(await errorOf(compressImage({ name: 'broken.png', bytes: buf(png) }, 3, opts(), deps))).toBe('damaged@3');
+  });
+});

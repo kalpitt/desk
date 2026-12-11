@@ -47,7 +47,7 @@ export function drawWatermark(px: Pixels, opts: WatermarkOptions): Pixels {
   const canvas = new OffscreenCanvas(px.width, px.height);
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new ToolError('out-of-memory');
-  ctx.putImageData(new ImageData(new Uint8ClampedArray(px.data), px.width, px.height), 0, 0);
+  ctx.putImageData(new ImageData(px.data, px.width, px.height), 0, 0); // putImageData copies; no extra copy here
   const w = markWidth(px.width, opts.size);
   let h: number;
   let draw: () => void;

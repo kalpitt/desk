@@ -46,8 +46,12 @@ function keepJpegSegment(marker: number, b: Uint8Array, at: number): boolean {
 
 function noteJpegSegment(marker: number, b: Uint8Array, at: number, len: number, r: Report) {
   if (marker === 0xe1 && ascii(b, at + 4, 6) === 'Exif\0\0') {
+    // A photo can carry more than one Exif block: a later one fills gaps but never undoes what an earlier one said.
     const exif = readExif(b.subarray(at + 10, at + 2 + len));
-    Object.assign(r, { ...exif, other: r.other });
+    for (const [k, v] of Object.entries(exif) as [keyof typeof exif, unknown][]) {
+      if (v === undefined || (k === 'orientation' && v === 1)) continue;
+      Object.assign(r, { [k]: v });
+    }
   } else if (marker === 0xe1) addOther(r, 'editing details (XMP)');
   else if (marker === 0xed) addOther(r, 'caption and copyright details (IPTC)');
   else if (marker === 0xfe) addOther(r, 'a comment');
@@ -172,7 +176,9 @@ const WEBP_KEEP = new Set(['VP8 ', 'VP8L', 'VP8X', 'ALPH', 'ANIM', 'ANMF', 'ICCP
 function stripWebp(b: Uint8Array, fileIndex: number): Stripped {
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const report: Report = { orientation: 1, other: [] };
-  const end = Math.min(b.length, 8 + dv.getUint32(4, true));
+  const end = 8 + dv.getUint32(4, true);
+  // Cut short: the file says it is longer than it is.
+  if (end > b.length) throw new ToolError('damaged', fileIndex);
   const chunks: Uint8Array[] = [];
   let at = 12;
   let vp8x = -1;

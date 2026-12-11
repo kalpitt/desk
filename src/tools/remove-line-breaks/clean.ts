@@ -33,17 +33,23 @@ export function cleanText(text: string, o: CleanOptions): CleanResult {
   const joined = paragraphs
     .filter((p) => p.length > 0)
     .map((p) => {
-      let out = '';
+      // Pieces are kept in a list and joined once: cutting the end off a growing string copies it every time.
+      const parts: string[] = [];
+      let tail = ''; // the last few characters of the text so far
       for (const [i, raw] of p.entries()) {
         const line = o.collapseSpaces ? raw.trim() : raw;
-        if (i === 0) {
-          out = line;
-          continue;
+        if (i > 0 && o.joinHyphens && /\p{L}-$/u.test(tail) && /^\p{Ll}/u.test(line)) {
+          while (parts.at(-1) === '') parts.pop();
+          parts[parts.length - 1] = (parts.at(-1) ?? '').slice(0, -1);
+          tail = tail.slice(0, -1);
+        } else if (i > 0 && tail !== '' && line !== '') {
+          parts.push(join);
+          tail += join;
         }
-        if (o.joinHyphens && /\p{L}-$/u.test(out) && /^\p{Ll}/u.test(line)) out = out.slice(0, -1) + line;
-        else if (out === '' || line === '') out += line;
-        else out += join + line;
+        parts.push(line);
+        tail = (tail + line).slice(-4);
       }
+      const out = parts.join('');
       return o.collapseSpaces ? out.replace(/[^\S\r\n]+/gu, ' ').trim() : out;
     });
   const result = joined.join(o.keepParagraphs ? '\n\n' : join);
