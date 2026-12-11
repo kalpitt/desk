@@ -147,6 +147,12 @@ export function mountCamera(
     stream = got;
     try {
       worker = new Worker(workerScriptUrl(workerUrl), { type: 'module', name: 'desk-camera' });
+      // A worker that fails to load would otherwise answer nothing and the camera would look forever.
+      worker.onerror = () => {
+        if (mine !== session) return;
+        stop();
+        onError('failed');
+      };
     } catch {
       stop();
       onError('failed');

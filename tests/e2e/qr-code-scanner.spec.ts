@@ -83,6 +83,21 @@ const cameraOff = (page: import('@playwright/test').Page) =>
     return tracks.length > 0 && tracks.every((t) => t.readyState === 'ended');
   });
 
+/** The scan result once there is one; until then, what the camera panel and video are doing. */
+const cameraState = (page: import('@playwright/test').Page) =>
+  page.evaluate(() => {
+    const result = document.querySelector<HTMLTextAreaElement>('[data-text-output]')?.value ?? '';
+    if (result) return result;
+    const video = document.querySelector<HTMLVideoElement>('[data-camera-video]');
+    return JSON.stringify({
+      status: document.querySelector('[data-camera-status]')?.textContent,
+      panelHidden: document.querySelector<HTMLElement>('[data-camera]')?.hidden,
+      playButtonHidden: document.querySelector<HTMLElement>('[data-camera-play]')?.hidden,
+      error: document.querySelector('[data-error]')?.textContent,
+      video: video && { readyState: video.readyState, paused: video.paused, width: video.videoWidth, time: video.currentTime },
+    });
+  });
+
 test('the camera reads a code as soon as it shows, then turns off; the frame becomes the chosen picture', async ({ page, context }) => {
   const w = await watch(page);
   await fakeCamera(page, 'upi://pay?pa=asha@example&pn=Asha Rao&am=500');
@@ -91,7 +106,8 @@ test('the camera reads a code as soon as it shows, then turns off; the frame bec
   await page.getByRole('button', { name: 'Use the camera' }).click();
   await expect(page.locator('[data-camera]')).toBeVisible();
   const out = page.locator('[data-text-output]');
-  await expect(out).toHaveValue(/camera\.png: 1 QR code/, { timeout: 30_000 });
+  // The result, or where the camera got stuck, so a failure says which step never happened.
+  await expect.poll(() => cameraState(page), { timeout: 25_000 }).toMatch(/camera\.png: 1 QR code/);
   await expect(out).toHaveValue(/pa=asha@example/);
   await expect(page.locator('.stamp')).toHaveText('SCANNED');
   await expect(page.locator('[data-camera]')).toBeHidden();
