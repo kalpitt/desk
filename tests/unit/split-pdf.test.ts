@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
 import { parsePages } from '../../src/tools/rotate-pdf/pages.ts';
 import { MAX_PARTS, MAX_TOTAL_PAGES, partsFor, splitPdf } from '../../src/tools/split-pdf/split.ts';
+import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
 import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
 
 async function makeDoc(pages: number): Promise<Uint8Array> {
@@ -98,7 +99,7 @@ describe('Split PDF: files', () => {
     expect(await errorOf(splitPdf({ name: 'locked.pdf', bytes: makeLockedPdf() }, 0, { mode: 'every', size: 1 }))).toBe('locked@0');
     for (const f of hostileFiles()) {
       const code = await errorOf(splitPdf({ name: f.name, bytes: f.bytes }, 0, { mode: 'every', size: 1 }));
-      expect(code, f.name).toMatch(/^(ok|damaged@0|locked@0)$/);
+      expect(code, f.name).toBe(pdfToolOutcome(f.name));
     }
   });
 });

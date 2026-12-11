@@ -92,8 +92,8 @@ describe('refusing', () => {
   });
 
   it('broken files are damaged or refused, never a crash', async () => {
-    // Every PDF in the hostile set has a fixed, expected outcome. A truncated PDF without a password still opens.
-    const expected: Record<string, string> = { 'empty.pdf': 'damaged', 'truncated.pdf': 'ok', 'locked.pdf': 'wrong-password', 'notes.pdf': 'damaged' };
+    // Every PDF in the hostile set has a fixed, expected outcome. A cut-off PDF is damaged even without a password.
+    const expected: Record<string, string> = { 'empty.pdf': 'damaged', 'truncated.pdf': 'damaged', 'locked.pdf': 'wrong-password', 'notes.pdf': 'damaged' };
     const pdfs = hostileFiles().filter((f) => f.name.endsWith('.pdf'));
     expect(pdfs.map((f) => f.name).sort()).toEqual(Object.keys(expected).sort());
     for (const f of pdfs) {

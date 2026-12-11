@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
 import { cleanFields, formValue } from '../../src/shell/formfields.ts';
 import { fillForm, listFields, parseValues } from '../../src/tools/fill-pdf-form/form.ts';
+import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
 import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
 
 async function makeForm(): Promise<Uint8Array> {
@@ -126,7 +127,8 @@ describe('Fill PDF form', () => {
     expect(await errorOf(fillForm({ name: 'plain.pdf', bytes: await plain.save() }, '', false))).toBe('no-fields@0');
     expect(await errorOf(fillForm({ name: 'locked.pdf', bytes: makeLockedPdf() }, '', false))).toBe('locked@0');
     for (const f of hostileFiles()) {
-      expect(await errorOf(fillForm({ name: f.name, bytes: f.bytes }, '', false)), f.name).toMatch(/^(ok|damaged@0|locked@0|no-fields@0)$/);
+      // photo.png is a real PDF, but one with no form fields.
+      expect(await errorOf(fillForm({ name: f.name, bytes: f.bytes }, '', false)), f.name).toBe(pdfToolOutcome(f.name, 0, 'no-fields@0'));
     }
   });
 });

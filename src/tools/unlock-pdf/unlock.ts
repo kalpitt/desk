@@ -21,7 +21,11 @@ export async function unlockPdf(file: MergeInput, fileIndex: number, password: s
   } catch {
     throw new ToolError('damaged', fileIndex);
   }
-  if (!probe.isEncrypted) return { bytes, wasLocked: false };
+  if (!probe.isEncrypted) {
+    // Handed back as it is, but only if it is a whole PDF: a cut-off file is reported, like in every PDF tool.
+    await openPdf({ name: file.name, bytes }, fileIndex);
+    return { bytes, wasLocked: false };
+  }
 
   for (const pw of candidates(password)) {
     let doc: PDFDocument;

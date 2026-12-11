@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
 import { deletePicked, moveBefore, moveStep, moveToEdge, orderValue, parseOrder } from '../../src/shell/pagegrid.ts';
 import { organizePdf } from '../../src/tools/organize-pdf/organize.ts';
+import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
 import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
 
 /** A PDF whose page n says "Page n SECRETn", page 1 links to the last page, and a bookmark points at each page. */
@@ -148,7 +149,7 @@ describe('Organize PDF pages', () => {
   it('handles every hostile file with a code, never a crash', async () => {
     for (const f of hostileFiles()) {
       const code = await errorOf(organizePdf({ name: f.name, bytes: f.bytes }, '1'));
-      expect(code, f.name).toMatch(/^(ok|damaged@0|locked@0|bad-pages@0)$/);
+      expect(code, f.name).toBe(pdfToolOutcome(f.name));
     }
   });
 });

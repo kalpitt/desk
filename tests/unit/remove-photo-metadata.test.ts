@@ -134,7 +134,8 @@ describe('Remove photo metadata: files', () => {
     for (const cut of [1, 3, 20, 200]) expect(await errorOf(Promise.resolve().then(() => stripMetadata(buf(plain.subarray(0, cut)), 2)))).toMatch(/^(damaged|wrong-type)@2$/);
     for (const f of hostileFiles()) {
       const code = await errorOf(Promise.resolve().then(() => stripMetadata(buf(f.bytes), 1)));
-      expect(code, f.name).toMatch(/^(ok|damaged@1|wrong-type@1)$/);
+      // Only huge.png is a picture: its data is copied, never decoded, so its size does not matter here.
+      expect(code, f.name).toBe(f.name === 'huge.png' ? 'ok' : 'wrong-type@1');
     }
   });
 });

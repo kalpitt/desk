@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
 import { regionValue } from '../../src/shell/region.ts';
 import { fitInside, pngSize, signPdf } from '../../src/tools/sign-pdf/sign.ts';
+import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
 import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
 import { photo, storedPng } from '../support/images.ts';
 
@@ -122,7 +123,7 @@ describe('Sign PDF', () => {
 
   it('handles every hostile file with a code, never a crash', async () => {
     for (const f of hostileFiles()) {
-      expect(await errorOf(signPdf({ name: f.name, bytes: f.bytes }, sig(), 1, '')), f.name).toMatch(/^(ok|damaged@0|locked@0)$/);
+      expect(await errorOf(signPdf({ name: f.name, bytes: f.bytes }, sig(), 1, '')), f.name).toBe(pdfToolOutcome(f.name));
     }
   });
 });
