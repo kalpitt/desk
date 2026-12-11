@@ -142,3 +142,23 @@ describe('hideImage', () => {
     expect(await errorOf(hideImage({ bytes: buf(new TextEncoder().encode('not a picture at all')) }, 0, '', 'blur', deps))).toBe('damaged@0');
   });
 });
+
+/** A still WebP whose extended header says it is animated, as a moving WebP's would. */
+async function flaggedWebp(w: number, h: number): Promise<ArrayBuffer> {
+  const still = await codecs.encodeWebp(photo(w, h), 80);
+  const vp8x = [0x56, 0x50, 0x38, 0x58, 10, 0, 0, 0, 0x02, 0, 0, 0, (w - 1) & 255, (w - 1) >> 8, 0, (h - 1) & 255, (h - 1) >> 8, 0];
+  const out = new Uint8Array([...still.subarray(0, 12), ...vp8x, ...still.subarray(12)]);
+  new DataView(out.buffer).setUint32(4, out.byteLength - 8, true);
+  return buf(out);
+}
+const firstFrame = (w: number, h: number) => ({ decode: async () => photo(w, h) });
+
+describe('hideImage: moving pictures', () => {
+  it('says when an animated picture keeps only its first frame, and not for a still one', async () => {
+    const area = regionValue({ x: 10, y: 10, w: 30, h: 30 }, 80, 60);
+    const moving = await hideImage({ bytes: await flaggedWebp(80, 60) }, 0, area, 'black', { codecs, decoder: firstFrame(80, 60) });
+    expect(moving.firstFrameOnly).toBe(true);
+    const still = await hideImage({ bytes: storedPng(photo(80, 60)) }, 0, area, 'black', deps);
+    expect(still.firstFrameOnly).toBe(false);
+  });
+});

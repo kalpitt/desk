@@ -118,3 +118,26 @@ describe('JPG to PDF: files', () => {
     }
   });
 });
+
+describe('JPG to PDF: orientation tag, unusual files', () => {
+  it('reads past padding bytes and stand-alone markers before the EXIF block', async () => {
+    const jpg = new Uint8Array(withOrientation(await codecs.encodeJpeg(photo(40, 20), 80), 6));
+    const padded = new Uint8Array([0xff, 0xd8, 0xff, 0xff, ...jpg.subarray(2)]);
+    expect(jpegOrientation(padded)).toBe(6);
+    const tem = new Uint8Array([0xff, 0xd8, 0xff, 0x01, 0xff, 0xd0, ...jpg.subarray(2)]);
+    expect(jpegOrientation(tem)).toBe(6);
+  });
+
+  it('ignores an orientation tag of the wrong type or count', async () => {
+    const jpg = new Uint8Array(withOrientation(await codecs.encodeJpeg(photo(40, 20), 80), 6));
+    // The big-endian entry: tag 01 12, type 00 03, count 00 00 00 01.
+    const at = jpg.findIndex((_, i) => jpg[i] === 0x01 && jpg[i + 1] === 0x12 && jpg[i + 2] === 0 && jpg[i + 3] === 3);
+    expect(at).toBeGreaterThan(0);
+    const long = jpg.slice();
+    long[at + 3] = 4;
+    expect(jpegOrientation(long)).toBe(1);
+    const two = jpg.slice();
+    two[at + 7] = 2;
+    expect(jpegOrientation(two)).toBe(1);
+  });
+});

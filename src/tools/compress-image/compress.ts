@@ -108,7 +108,14 @@ export async function compressImage(
 
   // A PNG staying PNG: oxipng works on the file itself, losslessly, keeping every pixel exactly.
   if (outKind === 'png' && header.kind === 'png') {
-    const optimised = await deps.codecs.optimisePng(new Uint8Array(file.bytes));
+    let optimised: Uint8Array;
+    try {
+      optimised = await deps.codecs.optimisePng(new Uint8Array(file.bytes));
+    } catch (e) {
+      // The header looked right, but the PNG optimiser could not read the rest of the file.
+      if (e instanceof ToolError) throw e;
+      throw new ToolError('damaged', fileIndex);
+    }
     if (opts.mode === 'quality' || optimised.byteLength <= opts.targetBytes || !opts.allowShrink) {
       return done(optimised, opts.mode === 'size' && optimised.byteLength > opts.targetBytes);
     }

@@ -8,5 +8,5 @@ defineWorker(async (input, options, ctx) => {
   const style: HideStyle = options.style === 'blur' ? 'blur' : options.style === 'black' ? 'black' : 'pixelate';
   const r = await hideImage(input.files[0]!, 0, String(options.area ?? ''), style, { codecs, decoder }, (s) => ctx.progress(s, { file: 0 }));
   ctx.progress(1, { file: 0 });
-  return { files: [r.file] };
+  return r.firstFrameOnly ? { files: [r.file], notice: 'first-frame' } : { files: [r.file] };
 }, preview);

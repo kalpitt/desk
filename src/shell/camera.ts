@@ -17,6 +17,8 @@ const FRAME_PX = 1280;
 const PAUSE_MS = 200;
 const FRAME_TIMEOUT_MS = 10_000;
 const MAX_MS = 120_000;
+/** Frames in a row the worker could not look at before the camera stops with an error, instead of looking forever. */
+const MAX_FAILED_FRAMES = 5;
 
 export interface Camera {
   start(): Promise<void>;
@@ -45,6 +47,7 @@ export function mountCamera(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let session = 0;
   let startedAt = 0;
+  let failedFrames = 0;
 
   const show = (t: string) => {
     status.textContent = t;
@@ -64,7 +67,7 @@ export function mountCamera(
   };
 
   /** Asks the worker about one frame. True when it found what it looks for. */
-  const check = (frame: ImageData): Promise<boolean> =>
+  const check = (frame: ImageData): Promise<boolean | 'failed'> =>
     new Promise((resolve) => {
       const w = worker;
       if (!w) return resolve(false);
@@ -72,7 +75,7 @@ export function mountCamera(
       w.onmessage = (e: MessageEvent<ToMain>) => {
         if (e.data?.type !== 'frame-done') return;
         clearTimeout(t);
-        resolve(e.data.found === true);
+        resolve(e.data.failed === true ? 'failed' : e.data.found === true);
       };
       const msg: ToWorker = { type: 'frame', frame };
       w.postMessage(msg, [frame.data.buffer]);
@@ -92,7 +95,13 @@ export function mountCamera(
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         const found = await check(ctx.getImageData(0, 0, canvas.width, canvas.height));
         if (mine !== session) return;
-        if (found) {
+        failedFrames = found === 'failed' ? failedFrames + 1 : 0;
+        if (failedFrames >= MAX_FAILED_FRAMES) {
+          stop();
+          onError('failed');
+          return;
+        }
+        if (found === true) {
           show(text.found);
           // The frame on the canvas is the one that was read: it becomes the chosen picture.
           const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/png'));
@@ -119,6 +128,7 @@ export function mountCamera(
     playBtn.hidden = true;
     show(text.looking);
     startedAt = Date.now();
+    failedFrames = 0;
     void tick(mine);
   };
 
@@ -147,6 +157,12 @@ export function mountCamera(
     stream = got;
     try {
       worker = new Worker(workerScriptUrl(workerUrl), { type: 'module', name: 'desk-camera' });
+      // A worker that fails to load would otherwise answer nothing and the camera would look forever.
+      worker.onerror = () => {
+        if (mine !== session) return;
+        stop();
+        onError('failed');
+      };
     } catch {
       stop();
       onError('failed');

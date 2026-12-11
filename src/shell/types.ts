@@ -371,7 +371,7 @@ export type ToMain =
   | { type: 'thumb'; page: number; pages: number; image?: PreviewResult['image'] }
   | { type: 'thumbs-done' }
   | { type: 'fields-done'; fields: FormField[] }
-  | { type: 'frame-done'; found: boolean };
+  | { type: 'frame-done'; found: boolean; /** The tool could not look at the frame at all, not just found nothing. */ failed?: boolean };
 
 export type ToWorker =
   | { type: 'run'; input: JobInput; options: OptionValues }
