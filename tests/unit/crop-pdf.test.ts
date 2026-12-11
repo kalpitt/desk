@@ -8,6 +8,7 @@ import { ToolError } from '../../src/shell/errors.ts';
 import { regionFractions, regionValue } from '../../src/shell/region.ts';
 import { areaToBox, cropPdf, toBox, visibleBox } from '../../src/tools/crop-pdf/crop.ts';
 import { parsePages } from '../../src/tools/rotate-pdf/pages.ts';
+import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
 import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
 
 interface PageSpec {
@@ -145,7 +146,7 @@ describe('Crop PDF', () => {
   it('handles every hostile file with a code, never a crash', async () => {
     for (const f of hostileFiles()) {
       const code = await errorOf(cropPdf({ name: f.name, bytes: f.bytes }, 0, area(0, 0, 5, 5, 10, 10), parsePages('')));
-      expect(code, f.name).toMatch(/^(ok|damaged@0|locked@0)$/);
+      expect(code, f.name).toBe(pdfToolOutcome(f.name));
     }
   });
 });
