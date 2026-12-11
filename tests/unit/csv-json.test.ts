@@ -84,3 +84,21 @@ describe('JSON to CSV', () => {
     expect(r.ok && [r.rows, r.columns]).toEqual([300_000, 3]);
   });
 });
+
+describe('large and tricky input', () => {
+  it('converts a CSV of 300,000 rows without running out of stack', () => {
+    const csv = 'id,name\n' + Array.from({ length: 300_000 }, (_, i) => `${i},Asha ₹${i}`).join('\n');
+    const r = csvToJson(csv, ',', true, true);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect([r.rows, r.columns]).toEqual([300_000, 2]);
+  });
+
+  it('a key some objects lack stays empty, even one named like JavaScript\'s own (constructor, toString)', () => {
+    const r = jsonToCsv('[{"name":"Asha"},{"constructor":"x","toString":"y","__proto__":"z"}]', ',');
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.text).not.toMatch(/function|native code|\[object/);
+      expect(r.text.split(/\r?\n/)[1]).toBe('Asha,,,');
+    }
+  });
+});

@@ -56,3 +56,10 @@ describe('case converter', () => {
     expect(performance.now() - start).toBeLessThan(5_000);
   });
 });
+
+describe('large input', () => {
+  it('a 600,000-character line that splits into 300,000 words converts without running out of stack', () => {
+    const line = 'aB'.repeat(300_000);
+    for (const to of ['camel', 'snake', 'kebab'] as const) expect(convertCase(line, to).length).toBeGreaterThan(500_000);
+  });
+});

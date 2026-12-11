@@ -21,7 +21,9 @@ export function csvToJson(text: string, d: Delimiter, header: boolean, types: bo
   if (!r.ok) return r;
   const rows = r.rows.filter((row) => !(row.length === 1 && row[0] === ''));
   const value = (v: string) => (types ? typed(v) : v);
-  const columns = Math.max(0, ...rows.map((row) => row.length));
+  // A loop, not Math.max(...rows): spreading a million rows into one call overflows the stack.
+  let columns = 0;
+  for (const row of rows) if (row.length > columns) columns = row.length;
   if (!header) return { ok: true, text: JSON.stringify(rows.map((row) => row.map(value)), null, 2), rows: rows.length, columns };
   const [head = [], ...body] = rows;
   // Empty or repeated column names get a number, so no value is lost.
@@ -63,7 +65,8 @@ export function jsonToCsv(text: string, d: Delimiter): Converted {
       keys.push(k);
     }
   }
-  const rows = [keys, ...objects.map((o) => keys.map((k) => cell(o[k])))];
+  // Only the object's own keys: o.constructor or o.toString on an object without that key would be JavaScript's own.
+  const rows = [keys, ...objects.map((o) => keys.map((k) => cell(Object.hasOwn(o, k) ? o[k] : undefined)))];
   return { ok: true, text: writeCsv(rows, d), rows: list.length, columns: keys.length };
 }
 

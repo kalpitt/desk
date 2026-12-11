@@ -52,9 +52,22 @@ export async function splitPdf(
   onPart: (done: number, total: number) => void = () => {},
   limits: { maxOutputBytes: number } = { maxOutputBytes: MAX_OUTPUT_BYTES },
 ): Promise<{ bytes: Uint8Array; label: string }[]> {
+  const out: { bytes: Uint8Array; label: string }[] = [];
+  await splitPdfEach(file, fileIndex, plan, (bytes, label) => out.push({ bytes, label }), onPart, limits);
+  return out;
+}
+
+/** Like splitPdf, but hands each part to `take` as soon as it is saved, so the caller need not hold them all as bytes. */
+export async function splitPdfEach(
+  file: MergeInput,
+  fileIndex: number,
+  plan: SplitPlan,
+  take: (bytes: Uint8Array, label: string) => void,
+  onPart: (done: number, total: number) => void = () => {},
+  limits: { maxOutputBytes: number } = { maxOutputBytes: MAX_OUTPUT_BYTES },
+): Promise<void> {
   const doc = await openPdf(file, fileIndex);
   const parts = partsFor(plan, doc.getPageCount(), fileIndex);
-  const out: { bytes: Uint8Array; label: string }[] = [];
   let held = 0;
   for (const [n, part] of parts.entries()) {
     const piece = await PDFDocument.create({ updateMetadata: false });
@@ -70,8 +83,7 @@ export async function splitPdf(
     const bytes = await piece.save({ useObjectStreams: true });
     held += bytes.byteLength;
     if (held > limits.maxOutputBytes) throw new ToolError('too-complex', fileIndex);
-    out.push({ bytes, label: part.label });
+    take(bytes, part.label);
     onPart(n + 1, parts.length);
   }
-  return out;
 }

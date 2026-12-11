@@ -6,6 +6,7 @@ import { defineWorker } from '../../shell/worker-host.ts';
 import { codecs } from '../compress-image/browser.ts';
 import { openPdfJs, previewPdf } from '../merge-pdf/preview.ts';
 import { parsePages } from '../rotate-pdf/pages.ts';
+import { asBlob } from '../../shell/output-blob.ts';
 import { addOutput, checkPage, pagesToDraw } from './plan.ts';
 
 const DPI: Record<string, number> = { '72': 72, '150': 150, '300': 300, '600': 600 };
@@ -61,7 +62,8 @@ defineWorker(async (input, options, ctx) => {
       canvas.width = canvas.height = 0;
       held = addOutput(held, bytes.byteLength);
       page.cleanup();
-      files.push({ ext: png ? 'png' : 'jpg', from: 0, part: `page-${index + 1}`, type: png ? 'image/png' : 'image/jpeg', bytes });
+      // Into a Blob at once, so 500 page pictures never sit in this worker's memory together.
+      files.push(asBlob({ ext: png ? 'png' : 'jpg', from: 0, part: `page-${index + 1}`, type: png ? 'image/png' : 'image/jpeg', bytes }));
     }
     return { files };
   } finally {

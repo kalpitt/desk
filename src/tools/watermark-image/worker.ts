@@ -5,6 +5,7 @@ import { defineWorker } from '../../shell/worker-host.ts';
 import { codecs, decoder, preview } from '../compress-image/browser.ts';
 import { readHeader } from '../../shell/image-header.ts';
 import { LIMITS, outputBudget } from '../compress-image/pixels.ts';
+import { asBlob } from '../../shell/output-blob.ts';
 import { EXT, MIME, saveLike } from '../compress-image/save.ts';
 import { parseColour } from '../compress-image/convert.ts';
 import type { Place } from './layout.ts';
@@ -70,7 +71,8 @@ defineWorker(async (input, options, ctx) => {
       ctx.progress((i + 0.6) / n, { file: i });
       const bytes = await saveLike(header.kind, new Uint8Array(f.bytes), marked, codecs);
       spend(bytes.byteLength, i);
-      files.push({ ext: EXT[header.kind], from: i, type: MIME[header.kind], bytes: bytes.slice().buffer, before: f.bytes.byteLength });
+      // Into a Blob at once, so a batch of big photos never sits in this worker's memory together.
+      files.push(asBlob({ ext: EXT[header.kind], from: i, type: MIME[header.kind], bytes: bytes.slice().buffer, before: f.bytes.byteLength }));
       firstFrame ||= header.animated;
       ctx.progress((i + 1) / n, { file: i });
     }
