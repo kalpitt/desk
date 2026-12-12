@@ -72,7 +72,7 @@ defineWorker(async (input, options, ctx) => {
       const bytes = await saveLike(header.kind, new Uint8Array(f.bytes), marked, codecs);
       spend(bytes.byteLength, i);
       // Into a Blob at once, so a batch of big photos never sits in this worker's memory together.
-      files.push(asBlob({ ext: EXT[header.kind], from: i, type: MIME[header.kind], bytes: bytes.slice().buffer, before: f.bytes.byteLength }));
+      files.push(asBlob({ ext: EXT[header.kind], from: i, type: MIME[header.kind], bytes: bytes.slice().buffer }));
       firstFrame ||= header.animated;
       ctx.progress((i + 1) / n, { file: i });
     }

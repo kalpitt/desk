@@ -157,6 +157,8 @@ export const copy = {
 
   notice: {
     'not-smaller': 'This file could not be made smaller, so you get the original back, unchanged.',
+    'barely-smaller': 'This PDF was already stored tightly, so there was almost nothing left to save.',
+    'photos-skipped': 'Some photos are stored in a way Desk cannot shrink, such as CMYK colour or JPEG 2000, so they were left as they are. The rest of the file was still packed tighter.',
     identical: 'The two texts are the same.',
     'invalid-input': 'This is not valid. The first problem is at the line and column shown below, marked with ^.',
     'target-missed': 'At least one file could not get down to the size you asked for, so you get the smallest version Desk could make of it.',

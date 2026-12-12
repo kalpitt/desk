@@ -2,7 +2,8 @@
 // Pages are never turned into pictures, and page contents (the text and drawings) are never rewritten, so text stays
 // selectable and sharp. What changes:
 // 1. Photos stored as JPEG are made smaller: fewer pixels when they are far bigger than needed, and a lower quality.
-//    A new photo is used only if it is clearly smaller.
+//    A new photo is used only if it is clearly smaller. A JPEG behind extra layers (written out as ASCII85 or hex text,
+//    or packed with Flate) is unwrapped first; when it cannot be made smaller, it is still stored without the layers.
 // 2. Every other compressed part is packed again at the highest setting, and unpacked parts are packed.
 // 3. Parts nothing points to any more (left behind by earlier edits) are dropped, and small objects are grouped.
 import { Unzlib, zlibSync } from 'fflate';
@@ -11,6 +12,7 @@ import {
   PDFDict,
   PDFDocument,
   PDFName,
+  PDFNull,
   PDFNumber,
   PDFRawStream,
   PDFRef,
@@ -22,6 +24,7 @@ import { openPdf } from '../merge-pdf/merge.ts';
 // A PDF ignores the JPEG orientation tag, so a turned photo is left alone (the tag would be lost when re-encoded).
 import { jpegOrientation } from '../jpg-to-pdf/orientation.ts';
 import { readHeader } from '../../shell/image-header.ts';
+import { ascii85, asciiHex, runLength } from './unwrap.ts';
 
 export type Level = 'lossless' | 'balanced' | 'strong';
 
@@ -57,6 +60,8 @@ export interface ShrinkResult {
   bytes: Uint8Array;
   /** Photos made smaller. */
   photos: number;
+  /** Photos big enough to shrink but stored in a way Desk cannot change (CMYK, JPEG 2000, unknown layers...). */
+  skipped: number;
 }
 
 const N = PDFName.of;
@@ -168,41 +173,117 @@ function maskRefs(doc: PDFDocument): Set<PDFRef> {
   return out;
 }
 
+/** Layers that can sit in front of a JPEG, by their full and short names. */
+const LAYERS: Record<string, (data: Uint8Array) => Uint8Array | null> = {
+  ASCII85Decode: ascii85,
+  A85: ascii85,
+  ASCIIHexDecode: asciiHex,
+  AHx: asciiHex,
+  FlateDecode: inflateCapped,
+  Fl: inflateCapped,
+  RunLengthDecode: (data) => runLength(data, LIMITS.maxUnpackedBytes),
+  RL: (data) => runLength(data, LIMITS.maxUnpackedBytes),
+};
+
+/** A JPEG photo found inside an image stream, and whether layers had to be taken off to reach it. */
+interface Jpeg {
+  bytes: Uint8Array;
+  wrapped: boolean;
+}
+
+/**
+ * The JPEG inside an image stream. Null when the stream is not a photo Desk shrinks at all (not an image, or a
+ * black-and-white scan format). 'cannot' when it is a photo, but stored in a way Desk cannot unwrap (JPEG 2000, LZW,
+ * a predictor in front of the JPEG, damaged layers).
+ */
+function jpegInside(stream: PDFRawStream): Jpeg | 'cannot' | null {
+  const d = stream.dict;
+  if (nameOf(d.lookup(N('Subtype'))) !== 'Image') return null;
+  const f = filters(d);
+  if (!f || f.length === 0) return null;
+  const last = f[f.length - 1];
+  if (last === 'JPXDecode') return 'cannot';
+  if (last !== 'DCTDecode' && last !== 'DCT') return null;
+  if (f.length === 1) return { bytes: stream.contents, wrapped: false };
+  // DecodeParms for a layer (such as a Flate predictor) would change its bytes: those are not taken off.
+  const parms = d.lookup(N('DecodeParms'));
+  if (parms instanceof PDFDict) return 'cannot';
+  if (parms instanceof PDFArray) {
+    for (let i = 0; i < f.length - 1; i++) {
+      const p = parms.lookup(i);
+      if (p !== undefined && p !== PDFNull) return 'cannot';
+    }
+  } else if (parms !== undefined && parms !== PDFNull) return 'cannot';
+  let bytes: Uint8Array | null = stream.contents;
+  for (const name of f.slice(0, -1)) {
+    const layer = LAYERS[name];
+    if (!layer) return 'cannot';
+    bytes = layer(bytes);
+    if (!bytes) return 'cannot';
+  }
+  return { bytes, wrapped: true };
+}
+
+/** DecodeParms that belonged to the JPEG layer, kept for a stream that now has only that layer. */
+function jpegParms(d: PDFDict): PDFObject | undefined {
+  const parms = d.lookup(N('DecodeParms'));
+  if (parms instanceof PDFArray) {
+    const p = parms.lookup(parms.size() - 1);
+    return p instanceof PDFDict ? p : undefined;
+  }
+  return parms instanceof PDFDict ? parms : undefined;
+}
+
+/** The same photo, stored as the plain JPEG without the layers around it: lossless, and always smaller. */
+function unwrapped(stream: PDFRawStream, jpeg: Uint8Array): PDFRawStream | null {
+  if (jpeg.length >= stream.contents.length) return null;
+  const d = stream.dict;
+  const dict = d.clone(d.context);
+  const parms = jpegParms(d);
+  dict.set(N('Filter'), N('DCTDecode'));
+  if (parms) dict.set(N('DecodeParms'), parms);
+  else dict.delete(N('DecodeParms'));
+  dict.set(N('Length'), PDFNumber.of(jpeg.length));
+  return PDFRawStream.of(dict, jpeg);
+}
+
+/**
+ * A smaller copy of a JPEG photo. Null when it is not worth it (small already, or the new photo is not clearly
+ * smaller); 'cannot' when the photo is stored in a way Desk does not change (CMYK, turned, damaged, too many pixels).
+ */
 async function shrinkPhoto(
   stream: PDFRawStream,
+  jpeg: Uint8Array,
   ref: PDFRef,
   masks: Set<PDFRef>,
   setting: { maxSide: number; quality: number },
   codec: Codec,
-): Promise<PDFRawStream | null> {
+): Promise<PDFRawStream | 'cannot' | null> {
   const d = stream.dict;
-  if (nameOf(d.lookup(N('Subtype'))) !== 'Image') return null;
-  const f = filters(d);
-  if (!f || f.length !== 1 || f[0] !== 'DCTDecode') return null;
-  if (stream.contents.length < MIN_PHOTO_BYTES) return null;
-  if (d.lookup(N('ImageMask')) !== undefined || d.lookup(N('Decode')) !== undefined) return null;
-  if (num(d, 'BitsPerComponent') !== 8) return null;
+  if (jpeg.length < MIN_PHOTO_BYTES) return null;
+  if (d.lookup(N('ImageMask')) !== undefined || d.lookup(N('Decode')) !== undefined) return 'cannot';
+  if (num(d, 'BitsPerComponent') !== 8) return 'cannot';
   const comps = components(d);
   const width = num(d, 'Width');
   const height = num(d, 'Height');
-  if (!comps || !width || !height || width * height > LIMITS.maxPixels) return null;
-  if (jpegOrientation(stream.contents) !== 1) return null;
+  if (!comps || !width || !height || width * height > LIMITS.maxPixels) return 'cannot';
+  if (jpegOrientation(jpeg) !== 1) return 'cannot';
   // The PDF's Width and Height could lie: the JPEG's own header must agree before a byte is decoded.
   try {
-    const own = readHeader(stream.contents, 0);
-    if (own.kind !== 'jpeg' || own.width !== width || own.height !== height) return null;
+    const own = readHeader(jpeg, 0);
+    if (own.kind !== 'jpeg' || own.width !== width || own.height !== height) return 'cannot';
   } catch {
-    return null;
+    return 'cannot';
   }
 
   let px: Pixels;
   try {
-    px = await codec.decodeJpeg(stream.contents);
+    px = await codec.decodeJpeg(jpeg);
   } catch {
-    return null;
+    return 'cannot';
   }
   // The JPEG must match what the PDF says about it; otherwise it is left exactly as it is.
-  if (px.width !== width || px.height !== height) return null;
+  if (px.width !== width || px.height !== height) return 'cannot';
   // A photo with a mask, or one used as a mask, keeps its size so the two still line up.
   const fixedSize = masks.has(ref) || d.get(N('SMask')) !== undefined || d.get(N('Mask')) !== undefined;
   const scale = fixedSize ? 1 : Math.min(1, setting.maxSide / Math.max(width, height));
@@ -210,8 +291,10 @@ async function shrinkPhoto(
     px = await codec.resize(px, Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
   }
   const out = await codec.encodeJpeg(px, setting.quality, comps === 1);
-  if (out.length >= stream.contents.length * MIN_SAVING) return null;
+  if (out.length >= jpeg.length * MIN_SAVING) return null;
   const dict = d.clone(d.context);
+  // Any layers the old JPEG sat behind are gone: the new one is stored plain.
+  dict.set(N('Filter'), N('DCTDecode'));
   dict.set(N('Width'), PDFNumber.of(px.width));
   dict.set(N('Height'), PDFNumber.of(px.height));
   // ColorTransform and the like described the old JPEG.
@@ -266,16 +349,28 @@ export async function compressPdf(
   const masks = maskRefs(doc);
   const streams = doc.context.enumerateIndirectObjects().filter(([, o]) => o instanceof PDFRawStream) as [PDFRef, PDFRawStream][];
   let photos = 0;
+  let skipped = 0;
   for (const [i, [ref, stream]] of streams.entries()) {
-    let next = setting ? await shrinkPhoto(stream, ref, masks, setting, codec) : null;
-    if (next) photos++;
-    else next = repack(stream);
+    let next: PDFRawStream | null = null;
+    const jpeg = jpegInside(stream);
+    if (jpeg === 'cannot') {
+      if (setting && stream.contents.length >= MIN_PHOTO_BYTES) skipped++;
+    } else if (jpeg) {
+      const smaller = setting ? await shrinkPhoto(stream, jpeg.bytes, ref, masks, setting, codec) : null;
+      if (smaller === 'cannot') skipped++;
+      else if (smaller) {
+        next = smaller;
+        photos++;
+      }
+      if (!next && jpeg.wrapped) next = unwrapped(stream, jpeg.bytes);
+    }
+    next ??= repack(stream);
     if (next) doc.context.assign(ref, next);
     onProgress(((i + 1) / streams.length) * 0.9);
   }
 
   const out = await doc.save({ useObjectStreams: true, addDefaultPage: false, updateFieldAppearances: false });
   onProgress(1);
-  if (out.length >= file.bytes.byteLength) return { bytes: new Uint8Array(file.bytes), photos: 0 };
-  return { bytes: out, photos };
+  if (out.length >= file.bytes.byteLength) return { bytes: new Uint8Array(file.bytes), photos: 0, skipped };
+  return { bytes: out, photos, skipped };
 }
