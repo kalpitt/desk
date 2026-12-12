@@ -32,6 +32,8 @@ export interface MergeOptions {
   onProgress?: (value: number, file?: number) => void;
   /** The Creator written into the file. Default "Desk Merge PDF". */
   creator?: string;
+  /** Told the number of pages in the merged file, once it is saved. */
+  onPages?: (pages: number) => void;
 }
 
 /** Limits that keep a hostile file from using up the browser. */
@@ -309,7 +311,7 @@ function remap(items: readonly Bookmark[], newIndex: (sourcePage: number) => num
   return out;
 }
 
-export async function mergePdfs(files: readonly MergeInput[], { fileBookmarks, onProgress, creator = 'Desk Merge PDF' }: MergeOptions): Promise<Uint8Array> {
+export async function mergePdfs(files: readonly MergeInput[], { fileBookmarks, onProgress, onPages, creator = 'Desk Merge PDF' }: MergeOptions): Promise<Uint8Array> {
   const out = await PDFDocument.create({ updateMetadata: false });
   const pageRefs: PDFRef[] = [];
   const outline: Bookmark[] = [];
@@ -376,5 +378,6 @@ export async function mergePdfs(files: readonly MergeInput[], { fileBookmarks, o
   out.setCreator(creator);
   const bytes = await out.save({ useObjectStreams: true });
   onProgress?.(1);
+  onPages?.(totalPages);
   return bytes;
 }

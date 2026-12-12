@@ -15,10 +15,10 @@ defineWorker(async (input, options, ctx) => {
     ctx.progress((i + (done ? 1 : 0)) / n, { file: i }),
   );
   const bytes = r.bytes.slice().buffer;
-  const before = input.files.reduce((s, f) => s + f.bytes.byteLength, 0);
+  // One page per picture. Not a compression tool, so no "before and after" sizes: the download shows the PDF's size.
   return {
     files: [{ ext: 'pdf', from: 0, type: 'application/pdf', bytes }],
-    sizes: { before, after: bytes.byteLength },
+    metrics: [{ label: 'Pages', value: n }],
     ...(r.firstFrameOnly ? { notice: 'first-frame' as const } : {}),
   };
 }, preview);
