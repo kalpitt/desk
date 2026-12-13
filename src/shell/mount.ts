@@ -605,8 +605,12 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     }
   };
 
+  // Tells the page the tool has been used, so it can offer to install it (src/app/app.ts).
+  const markUsed = () => document.dispatchEvent(new Event('desk:used'));
+
   const showResult = (r: ToolResult, sources: readonly string[]) => {
     renderResult(r, sources);
+    markUsed();
     show('result');
     say(copy.done);
     resultHeading.focus();
@@ -710,7 +714,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   // and its worker is terminated, so only the latest text is ever shown.
   let liveTimer: ReturnType<typeof setTimeout> | undefined;
   let liveJob: AbortController | null = null;
-  const runLive = async () => {
+  const runLive = async (auto = false) => {
     liveJob?.abort();
     liveJob = null;
     const text = textInput?.value ?? '';
@@ -761,6 +765,8 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       if (liveJob !== job) return;
       renderResult(result);
       stages.result.hidden = false;
+      // A generator's first result comes on its own when the page opens; that is not a use.
+      if (!auto) markUsed();
     } catch (err) {
       if (liveJob !== job) return;
       const code = err instanceof ToolError ? err.code : 'failed';
@@ -937,14 +943,14 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
 
   show('input');
   // A live tool whose text box was filled before the script loaded (or kept by the browser) shows its result at once.
-  if (live && textInput && textInput.value.length > 0) void runLive();
+  if (live && textInput && textInput.value.length > 0) void runLive(true);
   // A generator shows a first result straight away, and makes a new one on its button.
   if (generator) {
     root.querySelector<HTMLButtonElement>('[data-again]')?.addEventListener('click', () => {
       say(copy.generated);
       void runLive();
     });
-    void runLive();
+    void runLive(true);
   }
   // Files chosen on the home page (src/shell/handoff.ts): taken once, then the address loses its mark, so a reload or
   // a visit from history does not look again. They go through the same paths as files chosen here.

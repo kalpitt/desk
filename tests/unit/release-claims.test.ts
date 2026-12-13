@@ -23,13 +23,23 @@ describe('pdf.js cannot run code from a PDF', () => {
 });
 
 describe('page text', () => {
-  // docs/PLAN.md: no "works offline" claims, since there is no service worker at launch.
+  // Only installed apps work without internet (src/app/sw.ts), and tests/e2e/apps.spec.ts proves it. A tool page
+  // seen in a browser tab saves nothing, so no tool's own text may claim it.
   it('no tool claims to work offline', () => {
     const tools = readdirSync(new URL('../../src/tools', import.meta.url));
     for (const t of tools) {
       if (t.startsWith('_')) continue;
       expect(read(`src/tools/${t}/tool.ts`), t).not.toMatch(/offline/i);
     }
+  });
+
+  it('only the install offer and the offline page talk about working without internet', () => {
+    const lines = read('src/site/copy.ts')
+      .split('\n')
+      .filter((l) => /offline|without (an )?internet|no internet/i.test(l));
+    for (const l of lines) expect(l.trim()).toMatch(/^(\/\/|install\w*:|offline\w*:)/);
+    // The e2e test that backs the claim must exist and run real tools with the network off.
+    expect(read('tests/e2e/apps.spec.ts')).toMatch(/setOffline\(true\)/);
   });
 });
 

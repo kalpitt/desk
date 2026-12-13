@@ -36,6 +36,15 @@ export const copy = {
   handoffNotText: 'The file you chose on the home page is not plain text, so it was not put in the box. Paste the text or choose another file.',
   handoffText: (name: string) => `The text of ${name} is in the box.`,
 
+  // Installable apps (src/app/app.ts). Shown on a tool page only after the tool has been used once.
+  installButton: (tool: string) => `Install ${tool} as an app`,
+  installNote: 'It opens in its own window, straight to this tool, and works without internet.',
+  installIos: (tool: string) => `To keep ${tool} on your Home Screen: tap Share, then Add to Home Screen. It works without internet.`,
+  installMacSafari: (tool: string) => `To keep ${tool} in your Dock: choose File, then Add to Dock. It works without internet.`,
+  offlineHeading: 'This page is not saved on this device',
+  offlineLead: 'There is no internet connection, and this page has not been opened in the app before.',
+  offlineHow: 'A tool installed as an app works without internet. In the Desk app, each tool works without internet once you have opened it there.',
+
   chooseFiles: (input: FileInput) => (input.multiple ? 'Choose files' : 'Choose a file'),
   dropHint: (input: FileInput) =>
     `${input.multiple ? 'or drop them here' : 'or drop it here'}. ${input.accepts.includes('any') ? (input.folders ? 'Any type of file, and whole folders.' : 'Any type of file.') : `${listKinds(input.accepts)} only.`}`,
