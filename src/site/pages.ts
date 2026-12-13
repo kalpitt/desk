@@ -18,8 +18,11 @@ export interface LicenceEntry {
 }
 
 function card(t: ToolDefinition): Safe {
-  const accepts = t.input.kind === 'files' ? t.input.accepts.join(' ') : t.input.kind;
-  return html`<li class="card" data-accepts="${accepts}"><a href="/${t.slug}"><span class="card-name">${t.name}</span><span class="card-lead">${t.lead}</span></a></li>`;
+  // What the home page needs to filter the cards and hand a chosen file to the tool (src/site/home.ts).
+  // A text tool that also takes a file takes any file; one without a file option takes text files into its box.
+  const accepts = t.input.kind === 'files' ? t.input.accepts.join(' ') : t.input.kind === 'text' && t.input.file ? 'text any' : t.input.kind;
+  const multiple = t.input.kind === 'files' && t.input.multiple;
+  return html`<li class="card" data-accepts="${accepts}"${multiple ? html` data-multiple` : ''}><a href="/${t.slug}"><span class="card-name">${t.name}</span><span class="card-lead">${t.lead}</span></a></li>`;
 }
 
 export function grouped(tools: readonly ToolDefinition[]): [Category, ToolDefinition[]][] {
@@ -36,7 +39,7 @@ export function homeBody(tools: readonly ToolDefinition[]): Safe {
 ${
   tools.length > 0
     ? html`<div class="dropzone home-drop" data-home-drop>
-<input type="file" id="home-file" class="visually-hidden" data-home-input>
+<input type="file" id="home-file" class="visually-hidden" multiple data-home-input>
 <label for="home-file" class="button button-primary">Choose a file</label>
 <p class="dropzone-hint">${copy.homeLine} You will see the tools that can open it.</p>
 <p class="runs-here">${copy.runsHere}</p>
@@ -90,7 +93,7 @@ export function privacyBody(): Safe {
 <h2>Your files and text</h2>
 <p>Every tool on Desk runs inside your browser, on your own device. Files and text you open here stay on that device. When you close the tab, they are gone.</p>
 <h2>Cookies and tracking</h2>
-<p>Desk doesn't set cookies, show adverts or use trackers. It doesn't keep your files in browser storage either.</p>
+<p>Desk doesn't set cookies, show adverts or use trackers. It doesn't keep your files in browser storage either, with one short exception. When you drop a file on the home page and then pick a tool, your browser holds the file in its storage on this device for the moment it takes to open that tool. The tool page deletes it as soon as it opens it. If the tab is closed before the tool opens, the file is never used again and is deleted the next time you open the Desk home page or pick a tool.</p>
 <h2>Scripts and fonts</h2>
 <p>Every script, font and library loads from desk.kalpit.me itself. No script from anyone else runs on these pages, not even an analytics counter. The site's security policy tells your browser to refuse requests to any other server.</p>
 <h2>Check it yourself</h2>

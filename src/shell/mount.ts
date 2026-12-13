@@ -15,6 +15,8 @@ import { mountFormFields } from './formfields.ts';
 import { mountSignature, type SignaturePad } from './signature.ts';
 import { SIGNATURE_FONT } from './signature-fonts.ts';
 import { fileName, plainName, topFolder } from './names.ts';
+import { HANDOFF_HASH, takeFiles } from './handoff.ts';
+import { sniff, SNIFF_BYTES } from './sniff.ts';
 import { mountWait } from './wait.ts';
 import type { ErrorCode, JobInput, OptionValues, ToolDefinition, ToolResult } from './types.ts';
 import { validateFiles, validateText } from './validate.ts';
@@ -944,5 +946,57 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     });
     void runLive();
   }
-  root.dataset.ready = 'true';
+  // Files chosen on the home page (src/shell/handoff.ts): taken once, then the address loses its mark, so a reload or
+  // a visit from history does not look again. They go through the same paths as files chosen here.
+  if (location.hash === HANDOFF_HASH) {
+    history.replaceState(history.state, '', location.pathname + location.search);
+    void takeFiles(def.slug)
+      .then(useHandedFiles)
+      .finally(() => {
+        root.dataset.ready = 'true';
+      });
+  } else {
+    root.dataset.ready = 'true';
+  }
+
+  async function useHandedFiles(handed: File[]): Promise<void> {
+    if (handed.length === 0) {
+      say('');
+      error.textContent = copy.handoffMissing;
+      return;
+    }
+    if (def.input.kind === 'files') {
+      addFiles(handed);
+      // Say at once if a file will not do (wrong type, too big), instead of after the button is pressed.
+      // Too few is not a problem yet: the user can add more.
+      try {
+        await validateFiles(def.input, files);
+      } catch (err) {
+        const code = err instanceof ToolError ? err.code : 'failed';
+        if (code !== 'too-few') fail(code, err instanceof ToolError ? err.fileIndex : undefined);
+      }
+      return;
+    }
+    if (def.input.kind !== 'text' || !textInput) return;
+    const f = handed[0]!;
+    if (def.input.file) {
+      setTextFile(f);
+      void runLive();
+      return;
+    }
+    // A text tool without a file option gets the file's text in its box, if it is text.
+    // A character takes at most 4 bytes in UTF-8, so a bigger file is too long before it is read.
+    if (f.size > def.input.maxChars * 4) {
+      fail('too-long');
+      return;
+    }
+    if (sniff(new Uint8Array(await f.slice(0, SNIFF_BYTES).arrayBuffer())) !== 'text') {
+      say('');
+      error.textContent = copy.handoffNotText;
+      return;
+    }
+    textInput.value = await f.text();
+    say(copy.handoffText(f.name));
+    if (live) void runLive();
+  }
 }
