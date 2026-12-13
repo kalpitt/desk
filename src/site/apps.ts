@@ -98,22 +98,34 @@ export function toolIconSvg(words: readonly string[], opts: { maskable: boolean;
   const lineH = size * 1.02;
   // Every stamp has the same shape, so a row of tool icons looks like one set.
   const boxH = Math.round(boxW * 0.5);
+  // The stamp sits a little above the middle, leaving the bottom right corner for Desk's D mark.
+  const cy = S / 2 - (opts.maskable ? 30 : 24);
   const x = (S - boxW) / 2;
-  const y = (S - boxH) / 2;
+  const y = cy - boxH / 2;
+  // The D mark: maskable icons keep it inside the safe circle (its far corner at most 0.4 * S from the middle).
+  const markSize = opts.maskable ? 72 : 88;
+  const markEnd = opts.maskable ? S / 2 + 144 : S - 28;
+  const markAt = markEnd - markSize;
   const grid: string[] = [];
   for (let i = 32; i < S; i += 32) grid.push(`M${i} 0V${S}M0 ${i}H${S}`);
-  const firstBaseline = S / 2 - (lineH * (words.length - 1)) / 2 + size * 0.36;
+  const firstBaseline = cy - (lineH * (words.length - 1)) / 2 + size * 0.36;
   const text = words
     .map((w, i) => `<text x="${S / 2}" y="${(firstBaseline + i * lineH).toFixed(1)}">${escapeXml(w)}</text>`)
     .join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 ${S} ${S}">
 <rect width="${S}" height="${S}" fill="${PAPER}"/>
 <path d="${grid.join('')}" stroke="${RULE}" stroke-width="2"/>
-<g transform="rotate(-6 ${S / 2} ${S / 2})">
+<g transform="rotate(-6 ${S / 2} ${cy})">
 <rect x="${x}" y="${y}" width="${boxW}" height="${boxH}" rx="14" fill="${PAPER}" stroke="${STAMP}" stroke-width="14"/>
 <g fill="${STAMP}" font-family="${escapeXml(opts.font)}" font-weight="800" font-size="${size.toFixed(1)}" text-anchor="middle" letter-spacing="1">${text}</g>
 </g>
+${deskMark(markAt, markAt, markSize)}
 </svg>`;
+}
+
+/** The D mark from favicon.svg (drawn on 48 x 48), at x, y and size pixels wide. */
+function deskMark(x: number, y: number, size: number): string {
+  return `<g transform="translate(${x} ${y}) scale(${size / 48})"><rect width="48" height="48" rx="8" fill="${INK}"/><path d="M14 12h10c8 0 13 5 13 12s-5 12-13 12H14z" fill="${PAPER}"/><path d="M20 18h4c4 0 7 2 7 6s-3 6-7 6h-4z" fill="${INK}"/></g>`;
 }
 
 /** Desk's own icon: the D mark from favicon.svg on paper. */
@@ -158,8 +170,9 @@ export function toolManifest(def: ToolDefinition): WebManifest {
   if (!label) throw new Error(`src/site/apps.ts: APP_LABELS has no entry for ${def.slug}`);
   return {
     id: `/${def.slug}`,
-    name: `${def.name} - Desk`,
-    short_name: label.short,
+    // Kalpit asked for "Tool @Desk" (13 Dec). Phones may cut a long name under the icon.
+    name: `${def.name} @Desk`,
+    short_name: `${label.short} @Desk`,
     description: def.description,
     start_url: `/${def.slug}`,
     // A tool's app covers its own page only. Links to other pages (Privacy, other tools) open in the browser.
