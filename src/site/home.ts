@@ -1,84 +1,238 @@
-// Home page: "Drop a file on the desk." Shows which tools can open the dropped files, and hands the files to the tool
-// the user picks, so they never choose them twice (src/shell/handoff.ts). Files are only sniffed here (first bytes
-// read locally) and, on a tool click, kept in this browser's storage until that tool page takes them.
+// Home page: "Drop a file on the desk." The chosen files appear on a file card: a short reading moment (the pencil
+// line round the card, as on the wait screen), then what Desk found (name, type, size) and the tools that can open
+// them, the most likely one first. Picking a tool hands the files over, so they are never chosen twice
+// (src/shell/handoff.ts). Files are only sniffed here (first bytes read locally) and, on a tool click, kept in this
+// browser's storage until that tool page takes them.
+// CSP and Trusted Types: the card is built with createElement and textContent only.
 import { HANDOFF_HASH, leaveFiles, sweepFiles } from '../shell/handoff.ts';
+import { formatBytes } from '../shell/format.ts';
+import { readHeader } from '../shell/image-header.ts';
 import { sniff, SNIFF_BYTES } from '../shell/sniff.ts';
-import { copy } from './copy.ts';
+import { copy, KIND_LABEL } from './copy.ts';
+import { kindCounts, offer, pdfVersion, takesFiles, type Kind, type ToolCard } from './home-match.ts';
 
-const zone = document.querySelector<HTMLElement>('[data-home-drop]');
-const input = document.querySelector<HTMLInputElement>('[data-home-input]');
-const status = document.querySelector<HTMLElement>('[data-home-status]');
+/** The reading moment lasts at least this long, so the change is seen. Skipped with reduced motion. */
+const READ_MS = 700;
+/** Suggestions shown before "Show all". */
+const SHOWN = 4;
+/** Files listed by name on a card for several files. */
+const LISTED = 5;
+/** Enough of an image to find its size in the header. */
+const IMAGE_HEAD = 512 * 1024;
+
+const $ = <T extends Element>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel);
+
+const zone = $<HTMLElement>('[data-home-drop]');
+const input = $<HTMLInputElement>('[data-home-input]');
+const status = $<HTMLElement>('[data-home-status]');
+const card = $<HTMLElement>('[data-home-card]');
 const cards = Array.from(document.querySelectorAll<HTMLElement>('.card[data-accepts]'));
+
+interface Tool extends ToolCard {
+  name: string;
+  lead: string;
+  href: string;
+}
+
+const tools: Tool[] = cards.map((c) => {
+  const a = c.querySelector('a');
+  return {
+    slug: new URL(a?.href ?? location.href).pathname.slice(1),
+    accepts: (c.dataset.accepts ?? '').split(' '),
+    multiple: c.dataset.multiple !== undefined,
+    name: c.querySelector('.card-name')?.textContent ?? '',
+    lead: c.querySelector('.card-lead')?.textContent ?? '',
+    href: a?.getAttribute('href') ?? '/',
+  };
+});
 
 /** The files the user chose on this page, waiting for a tool. */
 let chosen: File[] = [];
-/** Kinds of the chosen files, as sniffed. */
-let kinds: Set<string> = new Set();
+/** Kinds of the chosen files, as sniffed, in the same order. */
+let chosenKinds: Kind[] = [];
 let opening = false;
+/** Each pick gets a number, so a slow earlier pick cannot overwrite a later one. */
+let generation = 0;
 
-function acceptsOf(card: HTMLElement): string[] {
-  return (card.dataset.accepts ?? '').split(' ');
+const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
 }
 
-/** The tool on this card can open every chosen file at once. */
-function canOpen(card: HTMLElement): boolean {
-  const accepts = acceptsOf(card);
-  if (chosen.length > 1 && card.dataset.multiple === undefined) return false;
-  return [...kinds].every((k) => k !== 'unknown' && accepts.includes(k));
+/** "PDF 1.7 · 2.4 MB", "JPG · 4032 × 3024 px · 2.1 MB", "Unknown type · 12 KB". */
+async function describe(file: File, kind: Kind, head: Uint8Array): Promise<string> {
+  const parts: string[] = [];
+  if (kind === 'unknown') parts.push(copy.homeKindUnknown);
+  else if (kind === 'pdf') parts.push(['PDF', pdfVersion(head)].filter(Boolean).join(' '));
+  else parts.push(kind === 'text' ? 'Text' : KIND_LABEL[kind]);
+  if (kind === 'jpeg' || kind === 'png' || kind === 'webp') {
+    try {
+      const h = readHeader(await file.slice(0, IMAGE_HEAD).arrayBuffer(), 0);
+      parts.push(`${h.width} × ${h.height} px`);
+    } catch {
+      // A size not found in the first part of the file is left out, not guessed.
+    }
+  }
+  parts.push(formatBytes(file.size));
+  return parts.join(' · ');
 }
 
-/** The tool on this card takes files at all, so it is worth handing them over (generators take none). */
-function takesFiles(card: HTMLElement): boolean {
-  const accepts = acceptsOf(card);
-  if (accepts.includes('none')) return false;
-  // A text tool without a file option only takes one text file, into its box.
-  if (accepts.length === 1 && accepts[0] === 'text') return chosen.length === 1 && kinds.has('text');
-  return true;
+function show(...nodes: (HTMLElement | null)[]) {
+  for (const n of nodes) if (n) n.hidden = false;
 }
 
-async function pick(list: FileList | readonly File[] | null | undefined) {
-  if (!list || list.length === 0 || !status) return;
+function row(t: Tool, main: boolean): HTMLLIElement {
+  const li = el('li', main ? 'open-item open-item-main' : 'open-item');
+  const a = el('a', 'open-row');
+  a.href = t.href;
+  a.append(el('span', 'open-name', t.name), el('span', 'open-lead', t.lead));
+  const arrow = el('span', 'open-arrow', '→');
+  arrow.setAttribute('aria-hidden', 'true');
+  a.append(arrow);
+  a.addEventListener('click', (e) => openWith(e, t));
+  li.append(a);
+  return li;
+}
+
+async function pick(list: FileList | readonly File[] | null | undefined, instant = false) {
+  if (!list || list.length === 0 || !card || !zone) return;
   const files = Array.from(list);
-  const sniffed = await Promise.all(files.map(async (f) => sniff(new Uint8Array(await f.slice(0, SNIFF_BYTES).arrayBuffer()))));
+  const mine = ++generation;
+  opening = false;
+
+  const name = $<HTMLElement>('[data-card-name]', card);
+  const tag = $<HTMLElement>('[data-card-tag]', card);
+  const meta = $<HTMLElement>('[data-card-meta]', card);
+  const fileList = $<HTMLUListElement>('[data-card-files]', card);
+  const note = $<HTMLElement>('[data-card-note]', card);
+  const label = $<HTMLElement>('[data-card-label]', card);
+  const list2 = $<HTMLUListElement>('[data-card-tools]', card);
+  const all = $<HTMLButtonElement>('[data-card-all]', card);
+  const another = $<HTMLButtonElement>('[data-card-another]', card);
+
+  // The reading moment: the card replaces the drop area at once, with the name, while the files are checked.
+  const many = files.length > 1;
+  if (name) name.textContent = many ? copy.homeManyTitle(files.length) : files[0]!.name;
+  if (tag) tag.textContent = '';
+  if (meta) meta.textContent = '';
+  if (fileList) fileList.replaceChildren();
+  if (another) another.textContent = many ? copy.homeChangeMany : copy.homeChange;
+  card.dataset.state = instant || reduced() ? 'ready' : 'reading';
+  zone.hidden = true;
+  card.hidden = false;
+  name?.focus({ preventScroll: true });
+  card.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
+
+  const started = performance.now();
+  const heads = await Promise.all(files.map(async (f) => new Uint8Array(await f.slice(0, SNIFF_BYTES).arrayBuffer())));
+  const kinds = heads.map((h) => sniff(h));
+  const metas = await Promise.all(files.map((f, i) => describe(f, kinds[i]!, heads[i]!)));
+  if (!instant && !reduced()) await wait(Math.max(0, READ_MS - (performance.now() - started)));
+  if (mine !== generation) return;
+
   chosen = files;
-  kinds = new Set(sniffed);
-  let shown = 0;
-  for (const c of cards) {
-    // A tool that takes any file (Create ZIP) is always shown, but alone it does not count as "a tool can open this".
-    const match = canOpen(c);
-    const any = acceptsOf(c).includes('any') && (chosen.length === 1 || c.dataset.multiple !== undefined);
-    c.hidden = !match && !any;
-    if (match) shown++;
+  chosenKinds = kinds;
+  const kindSet = new Set(kinds);
+  const counts = kindCounts(kinds);
+  const single = counts.length === 1 ? counts[0]![0] : null;
+
+  // What was found.
+  if (tag) {
+    if (!many) tag.textContent = single && single !== 'unknown' ? copy.homeTag(single) : copy.homeTagUnknown;
+    else if (single && single !== 'unknown') tag.textContent = copy.homeTagMany(files.length, single);
+    else tag.textContent = copy.homeMixed(counts.map(([k, n]) => `${n} ${k === 'unknown' ? copy.homeKindUnknown.toLowerCase() : k === 'text' ? 'text' : KIND_LABEL[k]}`).join(', '));
   }
-  const single = files.length === 1 ? sniffed[0] : undefined;
-  if (shown === 0) {
-    for (const c of cards) c.hidden = false;
-    status.textContent = files.length === 1 ? copy.homeNoMatch : copy.homeNoMatchMany;
-  } else {
-    status.textContent = single && single !== 'unknown' ? copy.homeMatch(single) : copy.homeMatchMany(files.length);
+  if (meta) meta.textContent = many ? copy.homeSizeAll(files.reduce((s, f) => s + f.size, 0)) : metas[0]!;
+  if (fileList) {
+    fileList.hidden = !many;
+    if (many) {
+      files.slice(0, LISTED).forEach((f, i) => {
+        const li = el('li', 'file-card-file');
+        li.append(el('span', 'file-card-file-name', f.name), el('span', 'file-card-file-meta', metas[i]!));
+        fileList.append(li);
+      });
+      if (files.length > LISTED) fileList.append(el('li', 'file-card-file file-card-file-more', copy.homeMore(files.length - LISTED)));
+    }
   }
+
+  // The tools that can open them, the most likely first.
+  const found = offer(tools, kindSet, files.length);
+  const bySlug = new Map(tools.map((t) => [t.slug, t]));
+  const matches = found.match.map((s) => bySlug.get(s)!);
+  const anyTools = found.any.map((s) => bySlug.get(s)!);
+  const noMatch = matches.length === 0;
+  if (note) {
+    note.hidden = !noMatch;
+    note.textContent = noMatch ? (many ? copy.homeNoToolMany : copy.homeNoTool) : '';
+  }
+  if (label) label.textContent = noMatch ? copy.homeAlsoAny : copy.homeOpenWith;
+  // Files no tool opens get a red tag, like a rejected form.
+  if (tag) tag.dataset.unknown = String(noMatch);
+  const ordered = noMatch ? anyTools : matches;
+  const shownCount = noMatch ? ordered.length : Math.min(SHOWN, matches.length);
+  list2?.replaceChildren(...ordered.map((t, i) => {
+    const li = row(t, i === 0 && !noMatch);
+    li.hidden = i >= shownCount;
+    return li;
+  }));
+  if (all) {
+    all.hidden = ordered.length <= shownCount;
+    all.setAttribute('aria-expanded', 'false');
+    all.textContent = copy.homeShowAll(ordered.length, single && single !== 'unknown' ? single : null, many);
+    all.onclick = () => {
+      const open = all.getAttribute('aria-expanded') !== 'true';
+      list2?.querySelectorAll<HTMLElement>('li').forEach((li, i) => (li.hidden = !open && i >= shownCount));
+      all.setAttribute('aria-expanded', String(open));
+      all.textContent = open ? copy.homeShowFewer : copy.homeShowAll(ordered.length, single && single !== 'unknown' ? single : null, many);
+    };
+  }
+  show(label, list2);
+  card.dataset.state = 'ready';
+  if (status) status.textContent = copy.homeReady(many ? copy.homeManyTitle(files.length) : files[0]!.name, many, matches.length);
 }
 
-// A plain click on a tool card with files chosen opens the tool with them. A click with a modifier key or the middle
-// button opens a new tab as usual, without the files: only one page should take them.
-for (const card of cards) {
-  const link = card.querySelector<HTMLAnchorElement>('a');
-  link?.addEventListener('click', (e) => {
-    if (chosen.length === 0 || !takesFiles(card)) return;
-    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    if (opening) return;
-    opening = true;
-    const name = card.querySelector('.card-name')?.textContent ?? '';
-    if (status) status.textContent = copy.homeOpening(name);
-    const slug = new URL(link.href).pathname.slice(1);
-    // Whether or not the browser stored them, the tool page is told to look: if they are missing it says so.
-    void leaveFiles(slug, chosen).finally(() => location.assign(`${link.pathname}${HANDOFF_HASH}`));
-  });
+function reset() {
+  generation++;
+  chosen = [];
+  chosenKinds = [];
+  if (card) card.hidden = true;
+  if (zone) zone.hidden = false;
+  if (status) status.textContent = '';
 }
+
+/** Opens a tool with the chosen files. A click with a modifier key or the middle button opens a new tab as usual,
+ *  without the files: only one page should take them. */
+function openWith(e: MouseEvent, t: Tool) {
+  const kinds = new Set(chosenKinds);
+  // Any tool that takes files gets them, even one that cannot open them: it says why as soon as it opens.
+  if (chosen.length === 0 || !takesFiles(t, kinds, chosen.length)) return;
+  if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  if (opening) return;
+  opening = true;
+  if (status) status.textContent = copy.homeOpening(t.name);
+  // Whether or not the browser stored them, the tool page is told to look: if they are missing it says so.
+  void leaveFiles(t.slug, chosen).finally(() => location.assign(`${t.href}${HANDOFF_HASH}`));
+}
+
+// A tool card in the directory, clicked with files chosen, also opens the tool with them.
+cards.forEach((c, i) => c.querySelector('a')?.addEventListener('click', (e) => openWith(e, tools[i]!)));
 
 if (zone && input) {
-  input.addEventListener('change', () => void pick(input.files));
+  input.addEventListener('change', () => {
+    void pick(input.files);
+  });
+  $<HTMLButtonElement>('[data-card-another]', card ?? document)?.addEventListener('click', () => {
+    reset();
+    input.value = '';
+    input.click();
+    zone.querySelector<HTMLElement>('label')?.focus();
+  });
   // A file dropped anywhere on the page counts, instead of making the browser open it in place of Desk.
   window.addEventListener('dragover', (e) => e.preventDefault());
   window.addEventListener('drop', (e) => {
@@ -91,7 +245,7 @@ if (zone && input) {
 window.addEventListener('pageshow', (e) => {
   if (!e.persisted) return;
   opening = false;
-  if (chosen.length > 0) void pick(chosen);
+  if (chosen.length > 0) void pick(chosen, true);
 });
 
 void sweepFiles();

@@ -15,7 +15,7 @@ const pdf = (name: string, text: string): Upload => ({ name, mimeType: 'applicat
 async function home(page: Page, files: Upload[]) {
   await page.goto('/');
   await page.locator('[data-home-input]').setInputFiles(files);
-  await expect(page.locator('[data-home-status]')).toHaveText(/shown below/);
+  await expect(page.locator('[data-home-card]')).toHaveAttribute('data-state', 'ready');
 }
 
 async function openTool(page: Page, name: string, path: string) {
@@ -71,10 +71,12 @@ test('a picture dropped on the home page is already chosen in Compress image, an
 test('several PDFs go to Merge PDF together, in order, and merge', async ({ page }) => {
   const w = await watch(page);
   await home(page, [pdf('first.pdf', 'One'), pdf('दूसरा.pdf', 'Two')]);
-  await expect(page.locator('[data-home-status]')).toHaveText('Tools that can open these 2 files together are shown below.');
-  // Tools that take one file at a time are hidden for two files.
-  await expect(page.locator('.card', { hasText: 'Split PDF' })).toBeHidden();
-  await openTool(page, 'Merge PDF', '/merge-pdf');
+  await expect(page.locator('[data-home-status]')).toHaveText(/^2 files are ready\. \d+ tools can open them\.$/);
+  // Tools that take one file at a time are not offered for two files. Merge PDF is the main action, on the file card.
+  await expect(page.locator('[data-card-tools]')).not.toContainText('Split PDF');
+  await page.locator('.open-item-main').getByRole('link', { name: /Merge PDF/ }).click();
+  await page.waitForURL((u) => u.pathname === '/merge-pdf');
+  await expect(page.locator('[data-tool-shell]')).toHaveAttribute('data-ready', 'true');
   await expect(page.locator('[data-file-list] li')).toHaveText([/first\.pdf/, /दूसरा\.pdf/]);
   await page.getByRole('button', { name: 'Merge PDFs' }).click();
   await expect(page.locator('.stamp')).toHaveText('MERGED', { timeout: 60_000 });
@@ -94,7 +96,7 @@ test('one PDF in Merge PDF waits for a second file without an error', async ({ p
 
 test('a file the tool cannot open is reported as soon as the tool opens', async ({ page }) => {
   const w = await watch(page);
-  // No tool opens GIF files, so every tool is shown; picking one still carries the file and says why it will not do.
+  // No tool opens GIF files; picking one from the directory still carries the file and says why it will not do.
   await home(page, [{ name: 'anim.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a\x01\x00\x01\x00', 'latin1') }]);
   await openTool(page, 'Compress image', '/compress-image');
   await expect(page.locator('[data-error]')).toContainText('anim.gif');
@@ -126,7 +128,7 @@ test('generators and plain links are left alone', async ({ page }) => {
   await page.goto('/');
   await page.locator('.card', { hasText: 'Compress image' }).getByRole('link').click();
   await page.waitForURL((u) => u.pathname === '/compress-image' && u.hash === '');
-  // A generator takes no files, so nothing is stored for it. (No tool opens GIF files, so every card is shown.)
+  // A generator takes no files, so nothing is stored for it.
   await home(page, [{ name: 'anim.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a\x01\x00\x01\x00', 'latin1') }]);
   await page.locator('.card', { hasText: 'UUID generator' }).getByRole('link').click();
   await page.waitForURL((u) => u.pathname === '/uuid-generator' && u.hash === '');

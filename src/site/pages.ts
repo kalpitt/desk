@@ -44,7 +44,25 @@ ${
 <p class="dropzone-hint">${copy.homeLine} You will see the tools that can open it.</p>
 <p class="runs-here">${copy.runsHere}</p>
 </div>
-<p class="status" role="status" data-home-status></p>`
+<section class="file-card" data-home-card hidden aria-labelledby="file-card-name">
+<svg class="wait-frame file-card-edge" aria-hidden="true" focusable="false"><rect class="wait-line" width="100%" height="100%" rx="4" pathLength="1000"></rect></svg>
+<div class="file-card-head">
+<p class="file-card-tag" data-card-tag></p>
+<button type="button" class="button button-quiet file-card-another" data-card-another>${copy.homeChange}</button>
+</div>
+<h2 class="file-card-name" id="file-card-name" tabindex="-1" data-card-name></h2>
+<p class="file-card-meta" data-card-meta></p>
+<ul class="file-card-files" data-card-files hidden></ul>
+<p class="file-card-reading" data-card-reading>${copy.homeReading}</p>
+<p class="file-card-local" data-card-local>${copy.homeLocal}</p>
+<div class="file-card-open" data-card-open>
+<p class="file-card-note" data-card-note hidden></p>
+<h3 class="file-card-label" data-card-label>${copy.homeOpenWith}</h3>
+<ul class="open-list" data-card-tools></ul>
+<button type="button" class="button button-quiet" data-card-all hidden aria-expanded="false"></button>
+</div>
+</section>
+<p class="visually-hidden" role="status" data-home-status></p>`
     : ''
 }
 </div>

@@ -902,6 +902,264 @@ textarea {
   margin-top: 1.25rem;
 }
 
+.home-drop[hidden],
+.file-card[hidden] {
+  display: none;
+}
+
+/* The file card (src/site/home.ts): what Desk found in the chosen files, and the tools that open them.
+   A plain sheet; while the files are read, the wait screen's ink line traces its edge once. */
+.file-card {
+  position: relative;
+  max-width: 42rem;
+  margin-top: 1.25rem;
+  padding: 1.25rem clamp(1rem, 4vw, 1.5rem) 1rem;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.file-card-edge .wait-line {
+  stroke-width: 2;
+}
+
+.file-card[data-state='reading'] .file-card-edge .wait-line {
+  animation: file-card-trace 0.7s ease-in-out forwards;
+}
+
+.file-card[data-state='ready'] .file-card-edge .wait-line {
+  stroke-dashoffset: 0;
+}
+
+@keyframes file-card-trace {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.file-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.file-card-tag {
+  margin: 0;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.file-card[data-state='reading'] .file-card-tag {
+  visibility: hidden;
+}
+
+.file-card-tag[data-unknown='true'] {
+  border-color: var(--stamp);
+  color: var(--stamp);
+}
+
+.file-card-another {
+  margin-right: -0.6rem;
+}
+
+.file-card-name {
+  margin: 0.6rem 0 0.15rem;
+  font-size: clamp(1.3rem, 4vw, 1.6rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* Focus moves to the name when the card appears, so a screen reader starts there. It is not a control: no ring. */
+.file-card-name:focus {
+  outline: none;
+}
+
+.file-card-meta,
+.file-card-reading {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+}
+
+.file-card-files {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.file-card-files[hidden] {
+  display: none;
+}
+
+.file-card-file {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.95rem;
+}
+
+.file-card-file-name {
+  overflow-wrap: anywhere;
+}
+
+.file-card-file-meta {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.file-card-file-more {
+  color: var(--ink-soft);
+  border-bottom: none;
+}
+
+.file-card-local {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.95rem;
+}
+
+.file-card-local::before {
+  content: '';
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--ok);
+}
+
+.file-card-open {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+/* Reading: only the name and "Reading on this device" show. Ready: what was found, then the tools. */
+.file-card[data-state='reading'] .file-card-local,
+.file-card[data-state='reading'] .file-card-open,
+.file-card[data-state='reading'] .file-card-another,
+.file-card[data-state='ready'] .file-card-reading {
+  display: none;
+}
+
+.file-card[data-state='ready'] .file-card-open,
+.file-card[data-state='ready'] .file-card-local {
+  animation: file-card-in 0.2s ease-out;
+}
+
+@keyframes file-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.file-card-note {
+  margin: 0 0 0.75rem;
+}
+
+.file-card-label {
+  margin: 0 0 0.5rem;
+  font-family: var(--body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.open-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.open-item[hidden] {
+  display: none;
+}
+
+.open-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 1rem;
+  min-height: 2.75rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.open-row:hover {
+  border-color: var(--ink-soft);
+}
+
+.open-name {
+  font-family: var(--heading);
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.open-lead {
+  grid-row: 2;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.open-arrow {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  font-size: 1.2rem;
+}
+
+.open-item-main .open-row {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--sheet);
+}
+
+.open-item-main .open-row:hover {
+  background: #3a3631;
+}
+
+.open-item-main .open-lead {
+  color: #e4ded3;
+}
+
+.file-card-open [data-card-all][hidden] {
+  display: none;
+}
+
+.file-card-open [data-card-all] {
+  margin-top: 0.5rem;
+  margin-left: -0.6rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .file-card[data-state] .file-card-edge .wait-line,
+  .file-card[data-state] .file-card-open,
+  .file-card[data-state] .file-card-local {
+    animation: none;
+  }
+}
+
 .empty {
   color: var(--ink-soft);
 }
