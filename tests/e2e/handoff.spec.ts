@@ -154,7 +154,27 @@ test('when the browser blocks storage, the tool says to choose the file again', 
   await expectClean(page, w);
 });
 
-/** Put a record in the hand-off store directly, as the home page would, `ageMs` old. */
+test('when the browser refuses files in storage, their bytes are passed instead', async ({ page }) => {
+  const w = await watch(page);
+  // What WebKit does in private windows: storing a File fails, storing bytes works.
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value: unknown, key?: IDBValidKey) {
+      const files = (value as { files?: unknown[] } | null)?.files;
+      if (files?.some((f) => f instanceof File)) throw new DOMException('Files are not stored here', 'DataCloneError');
+      return put.call(this, value, key);
+    };
+  });
+  await home(page, [pdf('first.pdf', 'One'), pdf('दूसरा.pdf', 'Two')]);
+  await openTool(page, 'Merge PDF', '/merge-pdf');
+  await expect(page.locator('[data-file-list] li')).toHaveText([/first\.pdf/, /दूसरा\.pdf/]);
+  await page.getByRole('button', { name: 'Merge PDFs' }).click();
+  await expect(page.locator('.stamp')).toHaveText('MERGED', { timeout: 60_000 });
+  expect(await stored(page)).toBeNull();
+  await expectClean(page, w);
+});
+
+/** Put a record in the hand-off store directly, `ageMs` old, as bytes (which every browser stores, private or not). */
 function seed(page: Page, slug: string, ageMs: number): Promise<void> {
   return page.evaluate(
     ({ slug, ageMs }) =>
@@ -164,7 +184,7 @@ function seed(page: Page, slug: string, ageMs: number): Promise<void> {
         r.onerror = () => reject(r.error);
         r.onsuccess = () => {
           const tx = r.result.transaction('pending', 'readwrite');
-          tx.objectStore('pending').put({ slug, at: Date.now() - ageMs, files: [new File(['x'], 'x.png')] }, 'files');
+          tx.objectStore('pending').put({ slug, at: Date.now() - ageMs, files: [{ name: 'x.png', type: 'image/png', lastModified: 0, bytes: new ArrayBuffer(1) }] }, 'files');
           tx.oncomplete = () => {
             r.result.close();
             resolve();

@@ -18,11 +18,24 @@ const STORE = 'pending';
 /** One hand-off at a time: a new one replaces the last. */
 const KEY = 'files';
 
+/**
+ * Files are stored as they are where the browser allows it, which costs no memory on the page. WebKit refuses files
+ * in IndexedDB in private windows, so there they are stored as their bytes, up to BYTES_MAX in all.
+ */
+export interface StoredBytes {
+  name: string;
+  type: string;
+  lastModified: number;
+  bytes: ArrayBuffer;
+}
+/** Most bytes read into memory to store files the browser will not store as files. */
+export const BYTES_MAX = 256 * 1024 * 1024;
+
 export interface HandoffRecord {
   slug: string;
   /** When it was stored (Date.now()). */
   at: number;
-  files: File[];
+  files: (File | StoredBytes)[];
 }
 
 /**
@@ -39,7 +52,30 @@ export function decide(record: unknown, slug: string | null, now: number): 'take
 function isRecord(r: unknown): r is HandoffRecord {
   if (typeof r !== 'object' || r === null) return false;
   const v = r as Partial<HandoffRecord>;
-  return typeof v.slug === 'string' && typeof v.at === 'number' && Array.isArray(v.files) && v.files.every((f) => f instanceof File);
+  return typeof v.slug === 'string' && typeof v.at === 'number' && Array.isArray(v.files) && v.files.length > 0 && v.files.every(isEntry);
+}
+
+function isEntry(f: unknown): f is File | StoredBytes {
+  if (f instanceof File) return true;
+  if (typeof f !== 'object' || f === null) return false;
+  const b = f as Partial<StoredBytes>;
+  return typeof b.name === 'string' && typeof b.type === 'string' && typeof b.lastModified === 'number' && b.bytes instanceof ArrayBuffer;
+}
+
+/** A stored entry as a File again. */
+export function toFile(f: File | StoredBytes): File {
+  return f instanceof File ? f : new File([f.bytes], f.name, { type: f.type, lastModified: f.lastModified });
+}
+
+async function put(record: HandoffRecord): Promise<void> {
+  const db = await open();
+  try {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put(record, KEY);
+    await done(tx);
+  } finally {
+    db.close();
+  }
 }
 
 function req<T>(r: IDBRequest<T>): Promise<T> {
@@ -84,20 +120,24 @@ function open(): Promise<IDBDatabase> {
   });
 }
 
-/** Store the files for the tool `slug`. False when this browser would not store them (private mode, full disk). */
+/** Store the files for the tool `slug`. False when this browser would not store them (no storage, full disk). */
 export async function leaveFiles(slug: string, files: readonly File[]): Promise<boolean> {
-  let db: IDBDatabase | null = null;
+  const at = Date.now();
   try {
-    db = await open();
-    const tx = db.transaction(STORE, 'readwrite');
-    const record: HandoffRecord = { slug, at: Date.now(), files: [...files] };
-    tx.objectStore(STORE).put(record, KEY);
-    await done(tx);
+    await put({ slug, at, files: [...files] });
+    return true;
+  } catch {
+    // Files refused (WebKit private windows): store their bytes instead, if that fits in memory.
+  }
+  try {
+    if (files.reduce((sum, f) => sum + f.size, 0) > BYTES_MAX) return false;
+    const entries = await Promise.all(
+      files.map(async (f): Promise<StoredBytes> => ({ name: f.name, type: f.type, lastModified: f.lastModified, bytes: await f.arrayBuffer() })),
+    );
+    await put({ slug, at, files: entries });
     return true;
   } catch {
     return false;
-  } finally {
-    db?.close();
   }
 }
 
@@ -115,7 +155,7 @@ export async function takeFiles(slug: string | null): Promise<File[]> {
     const action = decide(record, slug, Date.now());
     if (action !== 'keep') store.delete(KEY);
     await done(tx);
-    return action === 'take' ? [...(record as HandoffRecord).files] : [];
+    return action === 'take' ? (record as HandoffRecord).files.map(toFile) : [];
   } catch {
     return [];
   } finally {
