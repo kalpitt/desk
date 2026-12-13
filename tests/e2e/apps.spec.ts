@@ -54,8 +54,15 @@ async function ready(page: Page) {
   await expect(page.locator('[data-tool-shell]')).toHaveAttribute('data-ready', 'true');
 }
 
-async function offline(context: BrowserContext, page: Page, path: string) {
-  await context.setOffline(true);
+async function offline(context: BrowserContext, page: Page, path: string, browserName: string) {
+  if (browserName === 'firefox') {
+    // Playwright's setOffline puts Firefox in "Work Offline" mode, which fails page loads before a service worker
+    // can answer them, unlike a device with no network. So there the server is cut off instead: every request
+    // that reaches the network fails, as with no connection, and only the service worker's saved copies answer.
+    await context.route('**/*', (route) => route.abort('internetdisconnected'));
+  } else {
+    await context.setOffline(true);
+  }
   // A fresh load, even when only the #mark differs from the page already open.
   await page.goto('about:blank');
   return page.goto(path);
@@ -132,12 +139,12 @@ test.describe('on an iPhone', () => {
 });
 
 test.describe('installed apps without internet', () => {
-  test('Merge PDF merges real files offline, and the saved page keeps its security headers', async ({ page, context }) => {
+  test('Merge PDF merges real files offline, and the saved page keeps its security headers', async ({ page, context, browserName }) => {
     const w = await watch(page);
     await page.goto('/merge-pdf');
     await ready(page);
     await install(page, 'merge-pdf');
-    const res = await offline(context, page, '/merge-pdf');
+    const res = await offline(context, page, '/merge-pdf', browserName);
     expect(res?.headers()['content-security-policy']).toContain("default-src 'none'");
     await ready(page);
     await page.locator('[data-file-input]').setInputFiles([
@@ -152,12 +159,12 @@ test.describe('installed apps without internet', () => {
     await expectClean(page, w);
   });
 
-  test('Compress image runs its WebAssembly codecs offline', async ({ page, context }) => {
+  test('Compress image runs its WebAssembly codecs offline', async ({ page, context, browserName }) => {
     const w = await watch(page);
     await page.goto('/compress-image');
     await ready(page);
     await install(page, 'compress-image');
-    await offline(context, page, '/compress-image');
+    await offline(context, page, '/compress-image', browserName);
     await ready(page);
     // An uncompressed PNG: the PNG optimiser (WebAssembly) must make it smaller.
     const png = Buffer.from(storedPng(photo(300, 200)));
@@ -172,12 +179,12 @@ test.describe('installed apps without internet', () => {
     await expectClean(page, w);
   });
 
-  test('PDF to text reads Hindi and ₹ offline', async ({ page, context }) => {
+  test('PDF to text reads Hindi and ₹ offline', async ({ page, context, browserName }) => {
     const w = await watch(page);
     await page.goto('/pdf-to-text');
     await ready(page);
     await install(page, 'pdf-to-text');
-    await offline(context, page, '/pdf-to-text');
+    await offline(context, page, '/pdf-to-text', browserName);
     await ready(page);
     await page
       .locator('[data-file-input]')
@@ -187,36 +194,36 @@ test.describe('installed apps without internet', () => {
     await expectClean(page, w);
   });
 
-  test('Word counter counts offline', async ({ page, context }) => {
+  test('Word counter counts offline', async ({ page, context, browserName }) => {
     const w = await watch(page);
     await page.goto('/word-counter');
     await ready(page);
     await install(page, 'word-counter');
-    await offline(context, page, '/word-counter#from-somewhere');
+    await offline(context, page, '/word-counter#from-somewhere', browserName);
     await ready(page);
     await page.getByLabel('Your text').fill('one two three');
     await expect(page.locator('[data-metrics] dd').first()).toHaveText('3');
     await expectClean(page, w);
   });
 
-  test('the Desk app saves its home page, and a tool it never opened says it is not saved', async ({ page, context }) => {
+  test('the Desk app saves its home page, and a tool it never opened says it is not saved', async ({ page, context, browserName }) => {
     const w = await watch(page);
     await page.goto('/');
     await install(page, 'desk');
-    await offline(context, page, '/');
+    await offline(context, page, '/', browserName);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.locator('a[href="/merge-pdf"]').first()).toBeVisible();
-    await offline(context, page, '/split-pdf');
+    await offline(context, page, '/split-pdf', browserName);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('This page is not saved on this device');
     await expectClean(page, w);
   });
 
-  test('saves only Desk files listed for the app, never a chosen file', async ({ page, context }) => {
+  test('saves only Desk files listed for the app, never a chosen file', async ({ page, context, browserName }) => {
     const w = await watch(page);
     await page.goto('/merge-pdf');
     await ready(page);
     await install(page, 'merge-pdf');
-    await offline(context, page, '/merge-pdf');
+    await offline(context, page, '/merge-pdf', browserName);
     await ready(page);
     await page.locator('[data-file-input]').setInputFiles([
       { name: 'secret-one.pdf', mimeType: 'application/pdf', buffer: Buffer.from(makePdf('one')) },

@@ -14,11 +14,14 @@ import { DESK_SHORTCUTS, deskManifest, manifestPath, toolManifest } from '../src
 export const DESK_APP = 'desk';
 export const OFFLINE_PAGE = '/offline';
 
-/** Files a page may load, found by name, so nothing the build makes is missed: hashed code, WASM and fonts. */
-const FOLDERS = ['assets', 'fonts', 'vendor'] as const;
+/**
+ * Files a page may load, found by name, so nothing the build makes is missed: hashed code, WASM and fonts, and the
+ * app's own manifest and icons (browsers load those too, also with no internet).
+ */
+const FOLDERS = ['assets', 'fonts', 'vendor', 'apps', 'icons'] as const;
 /** Files in the site's top folder that styles point at. */
 const TOP_FILES = ['favicon.svg', 'grid.svg'] as const;
-const TEXT = /\.(html|js|mjs|css)$/;
+const TEXT = /\.(html|js|mjs|css|webmanifest)$/;
 
 /** Path on the site ("/merge-pdf") to the file in dist/. */
 export function distFile(path: string): string {
