@@ -1,6 +1,6 @@
 // Installable apps: each tool is its own app, and Desk is one app with every tool (docs/ARCHITECTURE.md, "Apps").
 // This module builds the web app manifests and draws the icons. Nothing here runs in the browser.
-import type { ToolDefinition } from '../shell/types.ts';
+import type { FileKind, ToolDefinition } from '../shell/types.ts';
 import { copy } from './copy.ts';
 import { html, type Safe } from './html.ts';
 
@@ -153,11 +153,33 @@ export interface WebManifest {
   background_color: string;
   theme_color: string;
   icons: { src: string; sizes: string; type: 'image/png'; purpose: string }[];
+  file_handlers?: { action: string; accept: Record<string, string[]>; launch_type: 'single-client' }[];
+  launch_handler?: { client_mode: 'focus-existing' };
   shortcuts?: { name: string; url: string; icons: { src: string; sizes: string; type: 'image/png' }[] }[];
 }
 
 function icons(app: string): WebManifest['icons'] {
   return ICON_SIZES.map((i) => ({ src: iconPath(app, i.suffix), sizes: `${i.size}x${i.size}`, type: 'image/png', purpose: i.purpose }));
+}
+
+/** File types a tool app opens from the computer's "Open with" menu (manifest file_handlers, src/shell/launch.ts). */
+const OPEN_WITH: Partial<Record<FileKind, Record<string, string[]>>> = {
+  pdf: { 'application/pdf': ['.pdf'] },
+  png: { 'image/png': ['.png'] },
+  jpeg: { 'image/jpeg': ['.jpg', '.jpeg'] },
+  webp: { 'image/webp': ['.webp'] },
+  zip: { 'application/zip': ['.zip'] },
+};
+
+/**
+ * The file types a tool opens, or null. Only tools that take files of named types: a tool that takes any file
+ * (Create ZIP) would put itself in the menu of every file on the computer.
+ */
+export function openWith(def: ToolDefinition): Record<string, string[]> | null {
+  if (def.input.kind !== 'files' || def.input.accepts.includes('any')) return null;
+  const accept: Record<string, string[]> = {};
+  for (const k of def.input.accepts) Object.assign(accept, OPEN_WITH[k] ?? {});
+  return Object.keys(accept).length > 0 ? accept : null;
 }
 
 /** Where a tool's manifest is served. */
@@ -168,6 +190,7 @@ export function manifestPath(app: string): string {
 export function toolManifest(def: ToolDefinition): WebManifest {
   const label = APP_LABELS[def.slug];
   if (!label) throw new Error(`src/site/apps.ts: APP_LABELS has no entry for ${def.slug}`);
+  const accept = openWith(def);
   return {
     id: `/${def.slug}`,
     // Kalpit asked for "Tool @Desk" (13 Dec). Phones may cut a long name under the icon.
@@ -181,6 +204,13 @@ export function toolManifest(def: ToolDefinition): WebManifest {
     background_color: PAPER,
     theme_color: PAPER,
     icons: icons(def.slug),
+    ...(accept
+      ? {
+          // Several files chosen together open in one window, and a window already open takes them in.
+          file_handlers: [{ action: `/${def.slug}`, accept, launch_type: 'single-client' as const }],
+          launch_handler: { client_mode: 'focus-existing' as const },
+        }
+      : {}),
   };
 }
 

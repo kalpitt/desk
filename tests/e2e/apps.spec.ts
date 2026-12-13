@@ -289,3 +289,58 @@ test('every tool opens offline once installed, with every file it needs', async 
   }
   await expectClean(page, w);
 });
+
+test.describe('Open with', () => {
+  // The browser hands files opened from the computer's menus to window.launchQueue (Chrome and Edge on computers).
+  // This stands in for it with the same shape: a consumer that gets file handles.
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __launch: (files: { name: string; type: string; text: string }[]) => void };
+      let consumer: ((p: { files: unknown[] }) => void) | null = null;
+      // Chromium has its own launchQueue, which only the browser can fill: replace it.
+      Object.defineProperty(window, 'launchQueue', {
+        configurable: true,
+        value: { setConsumer: (c: (p: { files: unknown[] }) => void) => (consumer = c) },
+      });
+      w.__launch = (files) =>
+        consumer?.({
+          files: files.map((f) => ({ kind: 'file', getFile: async () => new File([f.text], f.name, { type: f.type }) })),
+        });
+    });
+  });
+
+  test('PDFs opened with the Merge PDF app arrive in its file list, and merge', async ({ page }) => {
+    const w = await watch(page);
+    await page.goto('/merge-pdf');
+    await ready(page);
+    const one = new TextDecoder('latin1').decode(makePdf('Opened one'));
+    const two = new TextDecoder('latin1').decode(makePdf('Opened two'));
+    await page.evaluate(
+      ([a, b]) => {
+        // The PDFs are plain ASCII, so a string carries their bytes exactly.
+        (window as unknown as { __launch: (f: { name: string; type: string; text: string }[]) => void }).__launch([
+          { name: 'one.pdf', type: 'application/pdf', text: a! },
+          { name: 'two.pdf', type: 'application/pdf', text: b! },
+        ]);
+      },
+      [one, two],
+    );
+    await expect(page.locator('[data-file-list] .file-name')).toHaveText(['one.pdf', 'two.pdf']);
+    await page.getByRole('button', { name: 'Merge PDFs' }).click();
+    await expect(page.locator('[data-metrics]')).toContainText('Pages2');
+    await expectClean(page, w);
+  });
+
+  test('a file the tool cannot open gets the usual plain error', async ({ page }) => {
+    const w = await watch(page);
+    await page.goto('/pdf-to-text');
+    await ready(page);
+    await page.evaluate(() =>
+      (window as unknown as { __launch: (f: { name: string; type: string; text: string }[]) => void }).__launch([
+        { name: 'notes.pdf', type: 'application/pdf', text: 'not really a PDF' },
+      ]),
+    );
+    await expect(page.locator('[data-error]')).not.toBeEmpty();
+    await expectClean(page, w);
+  });
+});
