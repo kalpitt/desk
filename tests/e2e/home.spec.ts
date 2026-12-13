@@ -27,7 +27,7 @@ test('a PDF shows a reading moment, then a card with its name, type, size and th
   await expect(page.locator('[data-card-tag]')).toHaveText('PDF file');
   const version = /%PDF-(\d\.\d)/.exec(file.buffer.toString('latin1'))![1];
   await expect(page.locator('[data-card-meta]')).toHaveText(`PDF ${version} · ${file.buffer.length} bytes`);
-  await expect(page.locator('[data-card-local]')).toHaveText('Read in this browser only. It stays on this device.');
+  await expect(page.locator('[data-card-local]')).toHaveText('Read in this browser only. Your files stay on this device.');
   // Nothing is uploaded, so the card never says so (tool descriptions below may mention uploading elsewhere).
   for (const part of ['[data-card-tag]', '[data-card-meta]', '[data-card-local]', '[data-home-status]']) await expect(page.locator(part)).not.toContainText(/upload/i);
   await expect(page.locator('[data-home-status]')).toHaveText(/^इनवॉइस ₹ Q3\.pdf is ready\. \d+ tools can open it\.$/);

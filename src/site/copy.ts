@@ -29,7 +29,7 @@ export const copy = {
   footerLine: 'Built by Kalpit at his desk in Bengaluru',
   // The file card on the home page (src/site/home.ts). Nothing is uploaded, so never say "uploaded".
   homeReading: 'Reading on this device',
-  homeLocal: 'Read in this browser only. It stays on this device.',
+  homeLocal: 'Read in this browser only. Your files stay on this device.',
   homeTag: (kind: FileKind) => `${kind === 'text' ? 'Text' : KIND_LABEL[kind]} file`,
   homeTagUnknown: 'Unknown type',
   homeTagMany: (count: number, kind: FileKind | null) => `${formatNumber(count)} ${kind ? `${kind === 'text' ? 'text' : KIND_LABEL[kind]} ` : ''}files`,
