@@ -29,6 +29,12 @@ export const copy = {
   footerLine: 'Built by Kalpit at his desk in Bengaluru',
   homeMatch: (kind: FileKind) => `Tools that can open this ${KIND_LABEL[kind]} file are shown below.`,
   homeNoMatch: 'No tool here can open that file yet. All tools are shown below.',
+  homeMatchMany: (count: number) => `Tools that can open these ${formatNumber(count)} files together are shown below.`,
+  homeNoMatchMany: 'No tool here can open all of those files together. All tools are shown below.',
+  homeOpening: (tool: string) => `Opening ${tool} with your file.`,
+  handoffMissing: 'The file you chose on the home page did not reach this page. Some browsers block site storage, such as in some private windows. Choose the file again here.',
+  handoffNotText: 'The file you chose on the home page is not plain text, so it was not put in the box. Paste the text or choose another file.',
+  handoffText: (name: string) => `The text of ${name} is in the box.`,
 
   chooseFiles: (input: FileInput) => (input.multiple ? 'Choose files' : 'Choose a file'),
   dropHint: (input: FileInput) =>

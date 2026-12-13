@@ -1,0 +1,203 @@
+import { expect, test, type Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
+import { makePdf } from '../fixtures/hostile.ts';
+import { photo, storedPng } from '../support/images.ts';
+import { expectClean, watch } from './helpers.ts';
+
+// Files chosen on the home page reach the tool the user picks, so nobody chooses the same file twice
+// (src/shell/handoff.ts). They pass through IndexedDB on the device and are deleted once the tool takes them.
+// All files are made up (AGENTS.md rule 3).
+
+type Upload = { name: string; mimeType: string; buffer: Buffer };
+const png: Upload = { name: 'फोटो ₹.png', mimeType: 'image/png', buffer: Buffer.from(storedPng(photo(64, 48))) };
+const pdf = (name: string, text: string): Upload => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(makePdf(text)) });
+
+async function home(page: Page, files: Upload[]) {
+  await page.goto('/');
+  await page.locator('[data-home-input]').setInputFiles(files);
+  await expect(page.locator('[data-home-status]')).toHaveText(/shown below/);
+}
+
+async function openTool(page: Page, name: string, path: string) {
+  await page.locator('.card', { hasText: name }).getByRole('link').click();
+  await page.waitForURL((u) => u.pathname === path);
+  await expect(page.locator('[data-tool-shell]')).toHaveAttribute('data-ready', 'true');
+  // The mark in the address is gone, so a reload or a visit from history does not look for files again.
+  expect(new URL(page.url()).hash).toBe('');
+}
+
+/** What is left in the hand-off store: null when the database or the record is gone. */
+function stored(page: Page): Promise<string | null> {
+  return page.evaluate(async () => {
+    const names = await indexedDB.databases();
+    if (!names.some((d) => d.name === 'desk-handoff')) return null;
+    return new Promise<string | null>((resolve, reject) => {
+      const r = indexedDB.open('desk-handoff', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('pending');
+      r.onerror = () => reject(r.error);
+      r.onsuccess = () => {
+        const get = r.result.transaction('pending').objectStore('pending').get('files');
+        get.onsuccess = () => {
+          r.result.close();
+          const v = get.result as { slug: string } | undefined;
+          resolve(v ? v.slug : null);
+        };
+        get.onerror = () => reject(get.error);
+      };
+    });
+  });
+}
+
+test('a picture dropped on the home page is already chosen in Compress image, and compresses', async ({ page }) => {
+  const w = await watch(page);
+  await home(page, [png]);
+  await openTool(page, 'Compress image', '/compress-image');
+  await expect(page.locator('[data-file-list] li')).toHaveCount(1);
+  await expect(page.locator('[data-file-list]')).toContainText('फोटो ₹.png');
+  await expect(page.locator('[data-error]')).toHaveText('');
+  expect(await stored(page)).toBeNull();
+  await page.getByRole('button', { name: 'Compress images' }).click();
+  await expect(page.locator('.stamp')).toHaveText('COMPRESSED', { timeout: 60_000 });
+  await expect(page.getByRole('link', { name: /^Download फोटो ₹-compressed-by-desk\./ })).toBeVisible();
+
+  // A reload starts empty, without a message: the files were taken once and deleted.
+  await page.reload();
+  await expect(page.locator('[data-tool-shell]')).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('[data-file-list] li')).toHaveCount(0);
+  await expect(page.locator('[data-error]')).toHaveText('');
+  await expectClean(page, w);
+});
+
+test('several PDFs go to Merge PDF together, in order, and merge', async ({ page }) => {
+  const w = await watch(page);
+  await home(page, [pdf('first.pdf', 'One'), pdf('दूसरा.pdf', 'Two')]);
+  await expect(page.locator('[data-home-status]')).toHaveText('Tools that can open these 2 files together are shown below.');
+  // Tools that take one file at a time are hidden for two files.
+  await expect(page.locator('.card', { hasText: 'Split PDF' })).toBeHidden();
+  await openTool(page, 'Merge PDF', '/merge-pdf');
+  await expect(page.locator('[data-file-list] li')).toHaveText([/first\.pdf/, /दूसरा\.pdf/]);
+  await page.getByRole('button', { name: 'Merge PDFs' }).click();
+  await expect(page.locator('.stamp')).toHaveText('MERGED', { timeout: 60_000 });
+  await expectClean(page, w);
+});
+
+test('one PDF in Merge PDF waits for a second file without an error', async ({ page }) => {
+  const w = await watch(page);
+  await home(page, [pdf('only.pdf', 'One')]);
+  await openTool(page, 'Merge PDF', '/merge-pdf');
+  await expect(page.locator('[data-file-list] li')).toHaveCount(1);
+  await expect(page.locator('[data-error]')).toHaveText('');
+  await page.locator('[data-file-input]').setInputFiles([pdf('two.pdf', 'Two')]);
+  await expect(page.locator('[data-file-list] li')).toHaveCount(2);
+  await expectClean(page, w);
+});
+
+test('a file the tool cannot open is reported as soon as the tool opens', async ({ page }) => {
+  const w = await watch(page);
+  // No tool opens GIF files, so every tool is shown; picking one still carries the file and says why it will not do.
+  await home(page, [{ name: 'anim.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a\x01\x00\x01\x00', 'latin1') }]);
+  await openTool(page, 'Compress image', '/compress-image');
+  await expect(page.locator('[data-error]')).toContainText('anim.gif');
+  await expectClean(page, w);
+});
+
+test('a text file goes into the Word counter box and is counted', async ({ page }) => {
+  const w = await watch(page);
+  await home(page, [{ name: 'नोट्स.txt', mimeType: 'text/plain', buffer: Buffer.from('Five words cost ₹500 here.') }]);
+  await openTool(page, 'Word counter', '/word-counter');
+  await expect(page.getByLabel('Your text')).toHaveValue('Five words cost ₹500 here.');
+  await expect(page.locator('[data-status]')).toHaveText('The text of नोट्स.txt is in the box.');
+  await expect(page.locator('[data-metrics] dd').first()).toHaveText('5');
+  await expectClean(page, w);
+});
+
+test('any file goes to Hash generator as its file, hashed exactly like Node', async ({ page }) => {
+  const w = await watch(page);
+  const bytes = Buffer.from(Array.from({ length: 50_000 }, (_, i) => (i * 7) % 256));
+  await home(page, [{ name: 'setup.bin', mimeType: 'application/octet-stream', buffer: bytes }]);
+  await openTool(page, 'Hash generator', '/hash-generator');
+  await expect(page.locator('[data-text-output]')).toHaveValue(new RegExp(`SHA-256: ${createHash('sha256').update(bytes).digest('hex')}`));
+  await expectClean(page, w);
+});
+
+test('generators and plain links are left alone', async ({ page }) => {
+  const w = await watch(page);
+  // Without a chosen file, a card is an ordinary link.
+  await page.goto('/');
+  await page.locator('.card', { hasText: 'Compress image' }).getByRole('link').click();
+  await page.waitForURL((u) => u.pathname === '/compress-image' && u.hash === '');
+  // A generator takes no files, so nothing is stored for it. (No tool opens GIF files, so every card is shown.)
+  await home(page, [{ name: 'anim.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a\x01\x00\x01\x00', 'latin1') }]);
+  await page.locator('.card', { hasText: 'UUID generator' }).getByRole('link').click();
+  await page.waitForURL((u) => u.pathname === '/uuid-generator' && u.hash === '');
+  await expect(page.locator('[data-error]')).toHaveText('');
+  expect(await stored(page)).toBeNull();
+  await expectClean(page, w);
+});
+
+test('opening a tool with the mark but no files says to choose them again', async ({ page }) => {
+  const w = await watch(page);
+  await page.goto('/compress-image#from-home');
+  await expect(page.locator('[data-tool-shell]')).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('[data-error]')).toHaveText(/did not reach this page.*Choose the file again here\./);
+  expect(new URL(page.url()).hash).toBe('');
+  await expectClean(page, w);
+});
+
+test('when the browser blocks storage, the tool says to choose the file again', async ({ page }) => {
+  const w = await watch(page);
+  await page.addInitScript(() => Object.defineProperty(window, 'indexedDB', { value: undefined }));
+  await home(page, [png]);
+  await openTool(page, 'Compress image', '/compress-image');
+  await expect(page.locator('[data-file-list] li')).toHaveCount(0);
+  await expect(page.locator('[data-error]')).toHaveText(/did not reach this page/);
+  await expectClean(page, w);
+});
+
+/** Put a record in the hand-off store directly, as the home page would, `ageMs` old. */
+function seed(page: Page, slug: string, ageMs: number): Promise<void> {
+  return page.evaluate(
+    ({ slug, ageMs }) =>
+      new Promise<void>((resolve, reject) => {
+        const r = indexedDB.open('desk-handoff', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('pending');
+        r.onerror = () => reject(r.error);
+        r.onsuccess = () => {
+          const tx = r.result.transaction('pending', 'readwrite');
+          tx.objectStore('pending').put({ slug, at: Date.now() - ageMs, files: [new File(['x'], 'x.png')] }, 'files');
+          tx.oncomplete = () => {
+            r.result.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+    { slug, ageMs },
+  );
+}
+
+test('files left for another tool stay while fresh, and old ones are cleared by the next page', async ({ page }) => {
+  const w = await watch(page);
+  await page.goto('/');
+  // Left for Compress image, whose page has not loaded yet (another tab, a slow connection).
+  await seed(page, 'compress-image', 1000);
+  // Another tool opened with the mark does not take or delete them.
+  await page.goto('/resize-image#from-home');
+  await expect(page.locator('[data-tool-shell]')).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('[data-file-list] li')).toHaveCount(0);
+  expect(await stored(page)).toBe('compress-image');
+
+  // Older than two minutes: the home page deletes them when it loads.
+  await seed(page, 'compress-image', 3 * 60_000);
+  await page.goto('/');
+  await expect.poll(() => stored(page)).toBeNull();
+
+  // And the right tool does not take old files either.
+  await seed(page, 'compress-image', 3 * 60_000);
+  await page.goto('/compress-image#from-home');
+  await expect(page.locator('[data-tool-shell]')).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('[data-file-list] li')).toHaveCount(0);
+  await expect(page.locator('[data-error]')).toHaveText(/did not reach this page/);
+  expect(await stored(page)).toBeNull();
+  await expectClean(page, w);
+});

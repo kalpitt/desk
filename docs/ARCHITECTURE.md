@@ -28,6 +28,10 @@ Plain static pages, built by our own small script. No framework, few dependencie
 4. ToolShell starts a fresh Web Worker for the job. Cancel and the time limit both terminate the worker at once.
 5. The worker returns files, text or numbers. ToolShell shows the stamp, sizes and download links. Errors come back as codes; ToolShell words them (`src/site/copy.ts`).
 
+## From the home page to a tool
+
+A file dropped on the home page filters the tool cards (`src/site/home.ts`). A plain click on a card then hands the files to that tool, so nobody chooses them twice (`src/shell/handoff.ts`): opening a tool is a full page load, which drops every file in memory, so the home page puts the files in IndexedDB on the device and opens `/<tool>#from-home`. The tool page sees the mark, removes it from the address, takes the files and deletes them in one transaction, then adds them like any chosen file (and checks them at once). A text tool without a file option gets a text file's text in its box. Files are stored only on that click; a record not taken within two minutes is deleted by the next home page load or hand-off, and pages without the mark never open the database. If storage fails (some private windows), the tool page says to choose the file again. Clicks with a modifier key open a new tab without the files.
+
 ## Adding a tool
 
 1. Make `src/tools/<slug>/tool.ts` exporting a `ToolDefinition` (see `src/shell/types.ts`). The folder name must equal the slug.
