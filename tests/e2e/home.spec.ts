@@ -110,3 +110,31 @@ test('with reduced motion the card appears ready at once', async ({ page }) => {
   // No reading state is ever set: the first state seen is ready.
   await expect(page.locator('[data-home-card]')).toHaveAttribute('data-state', 'ready', { timeout: 500 });
 });
+
+test('the popular tools sit under the headline, in the first screen, and lead to their pages', async ({ page }) => {
+  const w = await watch(page);
+  await page.goto('/');
+  const popular = page.getByRole('navigation', { name: 'Popular' });
+  await expect(popular.getByRole('link')).toHaveText(['Compress image', 'Merge PDF', 'Remove photo metadata', 'Compress PDF']);
+  // Seen without scrolling, on a phone too.
+  const height = page.viewportSize()!.height;
+  for (const box of await popular.getByRole('link').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom))) expect(box).toBeLessThanOrEqual(height);
+  await popular.getByRole('link', { name: 'Merge PDF' }).click();
+  await expect(page).toHaveURL(/\/merge-pdf$/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Merge PDF');
+  await expectClean(page, w);
+});
+
+test('touch screens are not told to drop a file; mouse users are', async ({ page }) => {
+  await page.goto('/');
+  const touch = await page.evaluate(() => matchMedia('(hover: none) and (pointer: coarse)').matches);
+  const hint = page.locator('[data-home-drop] .dropzone-hint');
+  if (touch) {
+    expect(await hint.innerText()).toBe('You will see the tools that can open it.');
+  } else {
+    expect(await hint.innerText()).toBe('Drop a file on the desk. You will see the tools that can open it.');
+  }
+  await page.goto('/compress-image');
+  const toolHint = page.locator('[data-dropzone] .dropzone-hint');
+  expect(await toolHint.innerText()).toBe(touch ? 'JPG, PNG or WebP only.' : 'or drop them here. JPG, PNG or WebP only.');
+});

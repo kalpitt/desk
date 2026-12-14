@@ -26,6 +26,9 @@ export const copy = {
   promise: 'Your files never leave your device.',
   runsHere: 'Runs on this device. Your files stay here.',
   homeLine: 'Drop a file on the desk.',
+  homeFind: 'You will see the tools that can open it.',
+  popular: 'Popular',
+  ogImageAlt: 'Desk: everyday tools that run in your browser. Your files never leave your device.',
   footerLine: 'Built by Kalpit at his desk in Bengaluru',
   // The file card on the home page (src/site/home.ts). Nothing is uploaded, so never say "uploaded".
   homeReading: 'Reading on this device',
@@ -64,8 +67,11 @@ export const copy = {
   offlineHow: 'A tool installed as an app works without internet. In the Desk app, each tool works without internet once you have opened it there.',
 
   chooseFiles: (input: FileInput) => (input.multiple ? 'Choose files' : 'Choose a file'),
-  dropHint: (input: FileInput) =>
-    `${input.multiple ? 'or drop them here' : 'or drop it here'}. ${input.accepts.includes('any') ? (input.folders ? 'Any type of file, and whole folders.' : 'Any type of file.') : `${listKinds(input.accepts)} only.`}`,
+  /** "or drop it here." Not shown on touch screens, which cannot drop files. */
+  dropOnly: (input: FileInput) => (input.multiple ? 'or drop them here.' : 'or drop it here.'),
+  kindsHint: (input: FileInput) =>
+    input.accepts.includes('any') ? (input.folders ? 'Any type of file, and whole folders.' : 'Any type of file.') : `${listKinds(input.accepts)} only.`,
+  dropHint: (input: FileInput) => `${copy.dropOnly(input)} ${copy.kindsHint(input)}`,
   fileLimits: (input: FileInput) =>
     input.multiple
       ? `Limits on this tool: ${(input.minFiles ?? 1) > 1 ? `${formatNumber(input.minFiles ?? 1)} to ${formatNumber(input.maxFiles)} files` : `${formatNumber(input.maxFiles)} files at most`}, each up to ${formatBytes(input.maxFileBytes)} and ${formatBytes(input.maxTotalBytes)} together.`

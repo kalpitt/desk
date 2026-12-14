@@ -189,7 +189,7 @@ ${t.input.file ? html`<div class="text-file">
 <input type="file" id="folder-input" class="visually-hidden" webkitdirectory multiple data-folder-input>
 <label for="folder-input" class="button">${copy.chooseFolder}</label>` : ''}${input.camera ? html`
 <button type="button" class="button" data-camera-start hidden>${copy.cameraStart}</button>` : ''}
-<p class="dropzone-hint">${copy.dropHint(input)}</p>
+<p class="dropzone-hint"><span class="hint-drop">${copy.dropOnly(input)} </span>${copy.kindsHint(input)}</p>
 <p class="runs-here">${copy.runsHere}</p>
 </div>${input.camera ? html`
 <div class="camera" data-camera hidden>

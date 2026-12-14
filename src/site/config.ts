@@ -12,4 +12,7 @@ export const CATEGORIES: Record<Category, { name: string; blurb: string }> = {
   converters: { name: 'Converters and files', blurb: 'Units, ZIP files and more.' },
 };
 
+/** Shown first on the home page, so a phone visitor reaches them without scrolling: the most searched-for tasks. */
+export const POPULAR: readonly string[] = ['compress-image', 'merge-pdf', 'remove-photo-metadata', 'compress-pdf'];
+
 export const CATEGORY_ORDER: readonly Category[] = ['pdf', 'images', 'text', 'developer', 'security', 'converters'];
