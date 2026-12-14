@@ -55,7 +55,11 @@ for (const path of ['/', '/privacy', '/licenses', '/sitemap.xml', '/robots.txt']
 {
   const res = await get(`/no-such-page-${Date.now()}`);
   const text = await res.text();
-  if (res.status !== 404) problems.push(`missing page: status ${res.status}, expected 404`);
+  if (res.status !== 404) {
+    // Enough to trace the answer in Cloudflare: which data centre and cache answered, and what it said.
+    const trace = `cf-ray ${res.headers.get('cf-ray') ?? '-'}, cache ${res.headers.get('cf-cache-status') ?? '-'}`;
+    problems.push(`missing page: status ${res.status}, expected 404 (${trace}; body starts: ${JSON.stringify(text.slice(0, 200))})`);
+  }
   checkHeaders('missing page', res);
   if (!text.includes('This page is not on the desk')) problems.push('missing page: the desk 404 page was not served');
 }
