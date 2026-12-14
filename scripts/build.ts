@@ -211,11 +211,16 @@ async function main() {
   const pages = await build({ ...common, entryPoints: pageEntries, splitting: true });
   // Workers are self-contained bundles, so a tool's heavy code never lands in the page's first load.
   const workers = tools.length > 0 ? await build({ ...common, entryPoints: workerEntries, splitting: false }) : null;
+  // The one plain (not module) script: it runs before a tool page is drawn, so a file on its way from the home page
+  // never shows the empty drop zone first (src/shell/handoff-mark.ts). A few bytes, cached for good like every asset.
+  const markEntry = join(ROOT, 'src/shell/handoff-mark.ts');
+  const early = await build({ ...common, format: 'iife', entryPoints: { 'handoff-mark': markEntry }, splitting: false });
+  const markScript = outputFor(early.metafile, markEntry);
 
   // Every file from node_modules that ends up in dist/ (bundled code or a shipped .wasm/font), and every file
   // esbuild wrote, for scripts/checks/licenses.ts. Dev dependencies count too if esbuild bundled them.
   const shipped: ShippedRecord = { bundledFiles: [], outputs: [] };
-  for (const meta of [pages.metafile, workers?.metafile]) {
+  for (const meta of [pages.metafile, workers?.metafile, early.metafile]) {
     for (const input of Object.keys(meta?.inputs ?? {})) if (packageOf(input)) shipped.bundledFiles.push(input);
     for (const out of Object.keys(meta?.outputs ?? {})) shipped.outputs.push(relative(DIST, join(ROOT, out)).split('\\').join('/'));
   }
@@ -272,7 +277,7 @@ async function main() {
         path: `/${def.slug}`,
         title: def.title,
         description: def.description,
-        body: toolPageBody(def, outputFor(workers!.metafile, workerEntries[`worker-${def.slug}`]!), related),
+        body: toolPageBody(def, outputFor(workers!.metafile, workerEntries[`worker-${def.slug}`]!), related, markScript),
         scripts: [outputFor(pages.metafile, pageEntries[`tool-${def.slug}`]!), appScript],
         // Test-only tools are never installable.
         app: def.testOnly ? undefined : def.slug,
