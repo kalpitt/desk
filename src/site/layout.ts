@@ -1,4 +1,4 @@
-import { REPO_URL, SITE_ORIGIN } from './config.ts';
+import { BUILDER_URL, MORE_URL, REPO_URL, reportLink, SITE_ORIGIN } from './config.ts';
 import { copy } from './copy.ts';
 import { html, jsonForScript, type Safe } from './html.ts';
 
@@ -47,6 +47,11 @@ ${d.noindex ? html`<meta name="robots" content="noindex">` : html`<link rel="can
 <meta property="og:title" content="${ogTitle}">
 <meta property="og:description" content="${d.description}">
 <meta property="og:url" content="${url}">
+<meta property="og:image" content="${SITE_ORIGIN}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${copy.ogImageAlt}">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f5efcf">
 ${d.buildId ? html`<meta name="desk-build" content="${d.buildId}">` : ''}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -68,8 +73,9 @@ ${(d.jsonLd ?? []).map((j) => html`<script type="application/ld+json">${jsonForS
 ${d.body}
 </main>
 <footer class="site-footer">
-<p>${copy.footerLine}</p>
+<p><a href="${BUILDER_URL}">${copy.footerBuilt}</a>${copy.footerRest}. <a href="${MORE_URL}">${copy.footerMore}</a></p>
 <nav aria-label="Footer">
+<a href="${reportLink()}">${copy.reportProblem}</a>
 <a href="/privacy">Privacy</a>
 <a href="/licenses">Licences</a>
 <a href="${REPO_URL}">Source code</a>

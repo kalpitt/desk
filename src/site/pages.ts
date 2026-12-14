@@ -1,5 +1,5 @@
 import type { Category, ToolDefinition } from '../shell/types.ts';
-import { CATEGORIES, CATEGORY_ORDER, REPO_URL } from './config.ts';
+import { CATEGORIES, CATEGORY_ORDER, POPULAR, REPO_URL } from './config.ts';
 import { canonical } from './layout.ts';
 import { copy } from './copy.ts';
 import { html, type Safe } from './html.ts';
@@ -33,15 +33,24 @@ export function grouped(tools: readonly ToolDefinition[]): [Category, ToolDefini
 
 export function homeBody(tools: readonly ToolDefinition[]): Safe {
   const groups = grouped(tools);
+  const popular = POPULAR.flatMap((slug) => tools.filter((t) => t.slug === slug));
   return html`<div class="home-hero">
 <h1>Everyday tools that run in your browser</h1>
 <p class="lead">${copy.promise} Free to use, and you don't need an account.</p>
 ${
+  popular.length > 0
+    ? html`<nav class="popular" aria-labelledby="popular-h">
+<h2 id="popular-h" class="popular-label">${copy.popular}</h2>
+<ul class="popular-list">${popular.map((t) => html`<li><a class="button" href="/${t.slug}">${t.name}</a></li>`)}</ul>
+</nav>
+`
+    : ''
+}${
   tools.length > 0
     ? html`<div class="dropzone home-drop" data-home-drop>
 <input type="file" id="home-file" class="visually-hidden" multiple data-home-input>
 <label for="home-file" class="button button-primary">Choose a file</label>
-<p class="dropzone-hint">${copy.homeLine} You will see the tools that can open it.</p>
+<p class="dropzone-hint"><span class="hint-drop">${copy.homeLine} </span>${copy.homeFind}</p>
 <p class="runs-here">${copy.runsHere}</p>
 </div>
 <section class="file-card" data-home-card hidden aria-labelledby="file-card-name">
@@ -116,6 +125,10 @@ export function privacyBody(): Safe {
 <p>Desk and each of its tools can be installed as an app. Only then does your browser keep a copy of Desk's own pages, code and fonts on your device. That copy lets the app open without internet. Your files are never part of it. Removing the app, or clearing this site's data in your browser, deletes the copy.</p>
 <h2>Scripts and fonts</h2>
 <p>Every script, font and library loads from desk.kalpit.me itself. No script from anyone else runs on these pages, not even an analytics counter. The site's security policy tells your browser to refuse requests to any other server.</p>
+<h2>Hosting</h2>
+<p>Desk is hosted on Cloudflare. Like any web host, Cloudflare receives what every browser sends to load a page, such as your IP address and which page you opened. Cloudflare handles these under <a href="https://www.cloudflare.com/privacypolicy/">its own privacy policy</a>. To keep out bots, Cloudflare can also set a short-lived cookie of its own. Desk never reads it. Desk's owner sees only totals, such as how many pages were loaded in a day. Your files and text are never sent, so they are never in these records.</p>
+<h2>If you write to report a problem</h2>
+<p>The "Report a problem" links open your own email app with a message to Kalpit, with the tool's name and any message Desk showed filled in. The email goes only if you send it, and Desk never attaches your files.</p>
 <h2>Check it yourself</h2>
 <p>The code is public on <a href="${REPO_URL}">GitHub</a>. To watch it work, open your browser's developer tools and look at the Network tab while you use a tool.</p>
 </section>`;
