@@ -1,4 +1,4 @@
-import { BUILDER_URL, REPO_URL, reportLink, SITE_ORIGIN } from './config.ts';
+import { BUILDER_URL, MORE_URL, REPO_URL, reportLink, SITE_ORIGIN } from './config.ts';
 import { copy } from './copy.ts';
 import { html, jsonForScript, type Safe } from './html.ts';
 
@@ -73,7 +73,7 @@ ${(d.jsonLd ?? []).map((j) => html`<script type="application/ld+json">${jsonForS
 ${d.body}
 </main>
 <footer class="site-footer">
-<p><a href="${BUILDER_URL}">${copy.footerBuilt}</a>${copy.footerRest}</p>
+<p><a href="${BUILDER_URL}">${copy.footerBuilt}</a>${copy.footerRest}. <a href="${MORE_URL}">${copy.footerMore}</a></p>
 <nav aria-label="Footer">
 <a href="${reportLink()}">${copy.reportProblem}</a>
 <a href="/privacy">Privacy</a>

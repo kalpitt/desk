@@ -32,6 +32,7 @@ export const copy = {
   footerBuilt: 'Built by Kalpit',
   footerRest: ' at his desk in Bengaluru',
   reportProblem: 'Report a problem',
+  footerMore: 'More things Kalpit built with AI',
   // The file card on the home page (src/site/home.ts). Nothing is uploaded, so never say "uploaded".
   homeReading: 'Reading on this device',
   homeLocal: 'Read in this browser only. Your files stay on this device.',

@@ -6,6 +6,8 @@ export const REPO_URL = 'https://github.com/kalpitt/desk';
 export const FEEDBACK_EMAIL = 'tiwari.kalpit@gmail.com';
 /** "Built by Kalpit": how Desk and Kalpit's other products are built with AI agents. */
 export const BUILDER_URL = 'https://kalpit.me/systems/';
+/** Kalpit's other products, also built with AI. */
+export const MORE_URL = 'https://kalpit.me/#apps';
 
 /** A mailto: link for "Report a problem", with the tool and the message shown filled in when there is one. */
 export function reportLink(tool?: string, shown?: string): string {
