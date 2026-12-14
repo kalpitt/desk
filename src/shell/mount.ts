@@ -195,7 +195,9 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     const name = fileIndex === undefined ? undefined : list[fileIndex]?.name;
     if (name !== undefined) ctx.fileName = name;
     say('');
-    error.textContent = copy.error(code, ctx);
+    // With no connection, an unexplained failure is almost always the tool's code that could not be fetched:
+    // it loads when the button is pressed, and only a tool saved on the device has a copy.
+    error.textContent = code === 'failed' && !navigator.onLine ? copy.offlineFailed : copy.error(code, ctx);
     // An email link with the tool and the message filled in. Nothing is sent unless the visitor sends it.
     reportLinkEl.href = reportLink(def.name, error.textContent);
     report.hidden = false;
