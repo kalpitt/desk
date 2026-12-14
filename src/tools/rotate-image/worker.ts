@@ -5,6 +5,7 @@ import { codecs, decoder, preview } from '../compress-image/browser.ts';
 import { outputBudget } from '../compress-image/pixels.ts';
 import type { Turn } from './orient.ts';
 import { rotateImage } from './rotate.ts';
+import { asBlob } from '../../shell/output-blob.ts';
 
 const TURNS: readonly (Turn | 'upright')[] = ['cw', 'ccw', 'half', 'mirror', 'flip', 'upright'];
 
@@ -21,7 +22,7 @@ defineWorker(async (input, options, ctx) => {
     ctx.progress(i / n, { file: i });
     const r = await rotateImage(f, i, { turn, keepQuality }, { codecs, decoder }, (s) => ctx.progress((i + s) / n, { file: i }));
     spend(r.file.bytes.byteLength, i);
-    files.push(r.file);
+    files.push(asBlob(r.file));
     bySetting ||= r.bySetting;
     firstFrame ||= r.firstFrameOnly;
     ctx.progress((i + 1) / n, { file: i });

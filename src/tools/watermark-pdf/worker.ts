@@ -7,6 +7,7 @@ import { parsePages } from '../rotate-pdf/pages.ts';
 import type { Place } from '../watermark-image/layout.ts';
 import { logoMark, textMark } from './mark-image.ts';
 import { watermarkPdf } from './stamp.ts';
+import { asBlob } from '../../shell/output-blob.ts';
 
 const PLACES: readonly Place[] = ['center', 'tiled', 'bottom-right', 'bottom-left', 'top-right', 'top-left'];
 
@@ -30,7 +31,7 @@ defineWorker(async (input, options, ctx) => {
   for (const [i, f] of input.files.entries()) {
     ctx.progress(i / n, { file: i });
     const res = await watermarkPdf(f, i, mark, opts, (done, total) => ctx.progress((i + done / total) / n, { file: i }));
-    files.push({ ext: 'pdf', from: i, type: 'application/pdf', bytes: res.bytes.slice().buffer });
+    files.push(asBlob({ ext: 'pdf', from: i, type: 'application/pdf', bytes: res.bytes.slice().buffer }));
     ctx.progress((i + 1) / n, { file: i });
   }
   return { files };

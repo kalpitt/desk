@@ -111,7 +111,7 @@ How agents work, merge and get reviewed is in [AGENTS.md](../AGENTS.md) (one sou
   - Headers: CSP plus `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `frame-ancestors 'none'`, `Permissions-Policy` (camera only on the QR scanner).
   - Supply chain: actions pinned to full commit SHAs, `npm ci --ignore-scripts`, audit gate on high/critical CVEs, `/licenses` checked against the lockfile plus a manifest for WASM codecs and fonts.
   - Tests: Chromium, WebKit and Firefox; keyboard-only flows and `aria-live` messages; broken and hostile files (truncated, locked, 0 bytes, renamed, huge images, zip bombs, ReDoS strings); memory-capped runs; golden PDF files (CMYK, soft masks, JBIG2, श्री, ₹).
-  - No "works offline" claims (no Service Worker at launch).
+  - No "works offline" claims on tool pages. (Launch had no Service Worker. Since 2026-12-14 (PR 114) a Service Worker in `src/app/` keeps installed tool apps and opened tools working without internet; only the install offer and the offline page say so, checked by `tests/unit/release-claims.test.ts`.)
 - Three example tools, built one at a time: **Merge PDF**, **Compress image**, **Word counter**.
 
 ### Later

@@ -2,11 +2,17 @@
 // or packed again with Flate. Compress PDF takes those layers off to reach the JPEG inside. Each decoder here gives up
 // (null) on damaged data or past a size limit, so a hostile file cannot use up memory.
 
-/** ASCII85 (PDF 1.7, 7.4.3): groups of five characters "!".."u" give four bytes, "z" gives four zero bytes, "~>" ends. */
-export function ascii85(data: Uint8Array): Uint8Array | null {
+/**
+ * ASCII85 (PDF 1.7, 7.4.3): groups of five characters "!".."u" give four bytes, "z" gives four zero bytes, "~>" ends.
+ * Gives up before allocating when the result could be larger than max bytes: each "z" alone gives four bytes, so a
+ * small stream of them could otherwise ask for a very large buffer.
+ */
+export function ascii85(data: Uint8Array, max: number): Uint8Array | null {
   let zeros = 0;
   for (let i = 0; i < data.length; i++) if (data[i] === 0x7a) zeros++;
-  const out = new Uint8Array(Math.ceil((data.length * 4) / 5) + 4 * zeros);
+  const size = Math.ceil(((data.length - zeros) * 4) / 5) + 4 * zeros;
+  if (size > max) return null;
+  const out = new Uint8Array(size);
   let n = 0;
   let group = 0;
   let count = 0;

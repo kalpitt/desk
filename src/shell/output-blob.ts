@@ -8,3 +8,8 @@ import type { OutputFile } from './types.ts';
 export function asBlob(file: OutputFile): OutputFile {
   return { ...file, bytes: new ArrayBuffer(0), blob: new Blob([file.bytes], { type: file.type }) };
 }
+
+/** The size of a result, whether its bytes are still an ArrayBuffer or were moved into a Blob by asBlob. */
+export function outputSize(file: OutputFile): number {
+  return file.blob?.size ?? file.bytes.byteLength;
+}
