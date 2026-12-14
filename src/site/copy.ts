@@ -26,13 +26,82 @@ export const copy = {
   promise: 'Your files never leave your device.',
   runsHere: 'Runs on this device. Your files stay here.',
   homeLine: 'Drop a file on the desk.',
-  footerLine: 'Built by Kalpit at his desk in Bengaluru',
-  homeMatch: (kind: FileKind) => `Tools that can open this ${KIND_LABEL[kind]} file are shown below.`,
-  homeNoMatch: 'No tool here can open that file yet. All tools are shown below.',
+  homeFind: 'You will see the tools that can open it.',
+  popular: 'Popular',
+  ogImageAlt: 'Desk: everyday tools that run in your browser. Your files never leave your device.',
+  footerBuilt: 'Built by Kalpit',
+  footerRest: ' at his desk in Bengaluru',
+  reportProblem: 'Report a problem',
+  footerMore: 'More things Kalpit built with AI',
+  // The file card on the home page (src/site/home.ts). Nothing is uploaded, so never say "uploaded".
+  homeReading: 'Reading on this device',
+  homeLocal: 'Read in this browser only. Your files stay on this device.',
+  homeTag: (kind: FileKind) => `${kind === 'text' ? 'Text' : KIND_LABEL[kind]} file`,
+  homeTagUnknown: 'Unknown type',
+  homeTagMany: (count: number, kind: FileKind | null) => `${formatNumber(count)} ${kind ? `${kind === 'text' ? 'text' : KIND_LABEL[kind]} ` : ''}files`,
+  homeManyTitle: (count: number) => `${formatNumber(count)} files`,
+  homeKindUnknown: 'Unknown type',
+  homeSizeAll: (bytes: number) => `${formatBytes(bytes)} in all`,
+  homeMixed: (parts: string) => `Mixed: ${parts}`,
+  homeMore: (count: number) => `and ${formatNumber(count)} more`,
+  homeOpenWith: 'Open with',
+  homeAlsoAny: 'Tools that take any file',
+  homeShowAll: (count: number, kind: FileKind | null, many: boolean) =>
+    `Show all ${formatNumber(count)} tools for ${kind ? `${kind === 'text' ? 'text' : KIND_LABEL[kind]} files` : many ? 'these files' : 'this file'}`,
+  homeShowFewer: 'Show fewer',
+  homeChange: 'Change file',
+  homeChangeMany: 'Change files',
+  homeNoTool: 'No tool here opens this type of file yet.',
+  homeNoToolMany: 'No single tool opens all of these files together. Choose files of one type, or put them all in a ZIP.',
+  homeReady: (what: string, many: boolean, count: number) =>
+    `${what} ${many ? 'are' : 'is'} ready. ${count === 0 ? `No tool here opens ${many ? 'them all together' : 'it'} yet.` : `${formatNumber(count)} ${count === 1 ? 'tool' : 'tools'} can open ${many ? 'them' : 'it'}.`}`,
+  homeOpening: (tool: string) => `Opening ${tool} with your file.`,
+  handoffMissing: 'The file you chose on the home page did not reach this page. Some browsers block site storage, such as in some private windows. Choose the file again here.',
+  handoffNotText: 'The file you chose on the home page is not plain text, so it was not put in the box. Paste the text or choose another file.',
+  handoffText: (name: string) => `The text of ${name} is in the box.`,
+
+  // The file card at the top of a tool once it has files (docs/design/file-loaded.md).
+  replaceFile: 'Replace file',
+  addFiles: 'Add more files',
+  addFolder: 'Add a folder',
+  fileCount: (n: number) => (n === 1 ? '1 file' : `${formatNumber(n)} files`),
+  needMore: (n: number) => `Add at least ${formatNumber(n)} more ${n === 1 ? 'file' : 'files'}.`,
+
+  // Installable apps (src/app/app.ts). The offer is a sheet shown on a tool page only after the tool has worked once.
+  installLabel: 'Install as an app',
+  installTitle: (tool: string) => `Use ${tool} often?`,
+  installLead: 'Install it as an app on this device.',
+  installPoints: (tool: string): readonly string[] => [`Opens straight to ${tool}, in its own window`, 'Works without internet once installed', 'Your files still never leave this device'],
+  installButton: 'Install app',
+  installLater: 'Not now',
+  installClose: 'Close',
+  installIosLead: 'Add it to your Home Screen.',
+  installIosShare: 'Share',
+  installIosAdd: 'Add to Home Screen',
+  installStepTap: 'Tap',
+  installStepIosShare: "in Safari's toolbar",
+  installStepChoose: 'Choose',
+  installMacLead: 'Add it to your Dock.',
+  installMacFile: 'File',
+  installMacFileWhere: 'in the menu bar',
+  installMacAdd: 'Add to Dock',
+  installManualNote: (tool: string) => `Then open ${tool} once from there while you are online. After that it works without internet.`,
+  installInAppLead: (app: string | null, browser: string) =>
+    `${app ? `You are in ${app}'s browser.` : 'You are in an app\'s own browser.'} To install it, tap ⋯ and open this page in ${browser}.`,
+  offlineReady: (tool: string) => `Saved on this device. ${tool} now works without internet.`,
+  offlineReadyDesk: 'Saved on this device. Desk opens without internet, and each tool is saved the first time you open it here.',
+  offlineSaveFailed: 'This app could not be saved for use without internet. Open it again while you are online.',
+  offlineFailed: 'You are offline, and this tool is not saved on this device yet. Connect to the internet, reload this page and try again. After that it works without internet.',
+  offlineHeading: 'This page is not saved on this device',
+  offlineLead: 'There is no internet connection, and this page has not been opened in the app before.',
+  offlineHow: 'A tool opened once with internet, in this browser or as an installed app, works without internet. In the Desk app, each tool works without internet once you have opened it there.',
 
   chooseFiles: (input: FileInput) => (input.multiple ? 'Choose files' : 'Choose a file'),
-  dropHint: (input: FileInput) =>
-    `${input.multiple ? 'or drop them here' : 'or drop it here'}. ${input.accepts.includes('any') ? (input.folders ? 'Any type of file, and whole folders.' : 'Any type of file.') : `${listKinds(input.accepts)} only.`}`,
+  /** "or drop it here." Not shown on touch screens, which cannot drop files. */
+  dropOnly: (input: FileInput) => (input.multiple ? 'or drop them here.' : 'or drop it here.'),
+  kindsHint: (input: FileInput) =>
+    input.accepts.includes('any') ? (input.folders ? 'Any type of file, and whole folders.' : 'Any type of file.') : `${listKinds(input.accepts)} only.`,
+  dropHint: (input: FileInput) => `${copy.dropOnly(input)} ${copy.kindsHint(input)}`,
   fileLimits: (input: FileInput) =>
     input.multiple
       ? `Limits on this tool: ${(input.minFiles ?? 1) > 1 ? `${formatNumber(input.minFiles ?? 1)} to ${formatNumber(input.maxFiles)} files` : `${formatNumber(input.maxFiles)} files at most`}, each up to ${formatBytes(input.maxFileBytes)} and ${formatBytes(input.maxTotalBytes)} together.`
@@ -157,6 +226,8 @@ export const copy = {
 
   notice: {
     'not-smaller': 'This file could not be made smaller, so you get the original back, unchanged.',
+    'barely-smaller': 'This PDF was already stored tightly, so there was almost nothing left to save.',
+    'photos-skipped': 'Some photos are stored in a way Desk cannot shrink, such as CMYK colour or JPEG 2000, so they were left as they are. The rest of the file was still packed tighter.',
     identical: 'The two texts are the same.',
     'invalid-input': 'This is not valid. The first problem is at the line and column shown below, marked with ^.',
     'target-missed': 'At least one file could not get down to the size you asked for, so you get the smallest version Desk could make of it.',

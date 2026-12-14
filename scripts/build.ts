@@ -21,6 +21,8 @@ import {
 import { toolBreadcrumbLd, toolPageBody } from '../src/site/tool-page.ts';
 import { LICENCE_FILE, NODE_BUILTINS, packageOf, type ShippedRecord } from './checks/licence-rules.ts';
 import { findTools } from './tools.ts';
+import { DESK_APP, OFFLINE_PAGE, writeApps } from './apps.ts';
+import { offlineBody } from '../src/site/apps.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -174,7 +176,8 @@ async function main() {
   }
 
   // One small entry per tool page: the tool's data plus ToolShell.
-  const pageEntries: Record<string, string> = { home: join(ROOT, 'src/site/home.ts'), site: join(ROOT, 'src/styles/site.css') };
+  // `app` runs on every page: installing tools and Desk as apps, and saving them for use without internet (src/app/).
+  const pageEntries: Record<string, string> = { home: join(ROOT, 'src/site/home.ts'), site: join(ROOT, 'src/styles/site.css'), app: join(ROOT, 'src/app/app.ts') };
   const workerEntries: Record<string, string> = {};
   for (const { dir, def } of tools) {
     const entry = join(GEN, 'entries', `${def.slug}.ts`);
@@ -208,11 +211,16 @@ async function main() {
   const pages = await build({ ...common, entryPoints: pageEntries, splitting: true });
   // Workers are self-contained bundles, so a tool's heavy code never lands in the page's first load.
   const workers = tools.length > 0 ? await build({ ...common, entryPoints: workerEntries, splitting: false }) : null;
+  // The one plain (not module) script: it runs before a tool page is drawn, so a file on its way from the home page
+  // never shows the empty drop zone first (src/shell/handoff-mark.ts). A few bytes, cached for good like every asset.
+  const markEntry = join(ROOT, 'src/shell/handoff-mark.ts');
+  const early = await build({ ...common, format: 'iife', entryPoints: { 'handoff-mark': markEntry }, splitting: false });
+  const markScript = outputFor(early.metafile, markEntry);
 
   // Every file from node_modules that ends up in dist/ (bundled code or a shipped .wasm/font), and every file
   // esbuild wrote, for scripts/checks/licenses.ts. Dev dependencies count too if esbuild bundled them.
   const shipped: ShippedRecord = { bundledFiles: [], outputs: [] };
-  for (const meta of [pages.metafile, workers?.metafile]) {
+  for (const meta of [pages.metafile, workers?.metafile, early.metafile]) {
     for (const input of Object.keys(meta?.inputs ?? {})) if (packageOf(input)) shipped.bundledFiles.push(input);
     for (const out of Object.keys(meta?.outputs ?? {})) shipped.outputs.push(relative(DIST, join(ROOT, out)).split('\\').join('/'));
   }
@@ -221,6 +229,7 @@ async function main() {
   await writeFile(join(GEN, 'shipped.json'), JSON.stringify(shipped, null, 2));
 
   const assets: Assets = { css: outputFor(pages.metafile, pageEntries.site!), fonts: PRELOAD_FONTS };
+  const appScript = outputFor(pages.metafile, pageEntries.app!);
   const visible = tools.map((t) => t.def);
   const bySlug = new Map(visible.map((t) => [t.slug, t]));
   const sitemap: string[] = ['/'];
@@ -232,8 +241,9 @@ async function main() {
       title: 'Desk: free everyday tools that run in your browser',
       description: 'Free PDF, image, text and developer tools that run in your browser. Your files never leave your device, and you don\'t need an account.',
       body: homeBody(visible),
-      scripts: visible.length > 0 ? [outputFor(pages.metafile, pageEntries.home!)] : [],
+      scripts: visible.length > 0 ? [outputFor(pages.metafile, pageEntries.home!), appScript] : [appScript],
       jsonLd: [homeLd()],
+      app: DESK_APP,
       assets,
       buildId,
     }),
@@ -250,6 +260,8 @@ async function main() {
         body: categoryBody(c, list),
         jsonLd: [categoryLd(c)],
         noindex: testOnly,
+        scripts: [appScript],
+        app: DESK_APP,
         assets,
         buildId,
       }),
@@ -265,8 +277,10 @@ async function main() {
         path: `/${def.slug}`,
         title: def.title,
         description: def.description,
-        body: toolPageBody(def, outputFor(workers!.metafile, workerEntries[`worker-${def.slug}`]!), related),
-        scripts: [outputFor(pages.metafile, pageEntries[`tool-${def.slug}`]!)],
+        body: toolPageBody(def, outputFor(workers!.metafile, workerEntries[`worker-${def.slug}`]!), related, markScript),
+        scripts: [outputFor(pages.metafile, pageEntries[`tool-${def.slug}`]!), appScript],
+        // Test-only tools are never installable.
+        app: def.testOnly ? undefined : def.slug,
         jsonLd: [toolBreadcrumbLd(def)],
         noindex: Boolean(def.testOnly),
         assets,
@@ -283,6 +297,8 @@ async function main() {
       title: 'Privacy: your files never leave your device | Desk',
       description: 'How Desk handles your files: they are processed in your browser and stay on your device. Desk doesn\'t set cookies or use trackers.',
       body: privacyBody(),
+      scripts: [appScript],
+      app: DESK_APP,
       assets,
       buildId,
     }),
@@ -311,6 +327,21 @@ async function main() {
       buildId,
     }),
   );
+
+  await writePage(
+    'offline.html',
+    renderDocument({
+      path: OFFLINE_PAGE,
+      title: 'Not saved on this device | Desk',
+      description: 'This page is not saved on this device, and there is no internet connection.',
+      body: offlineBody(),
+      noindex: true,
+      assets,
+      buildId,
+    }),
+  );
+  // Manifests for every app, and the service worker with the files each app needs without internet (scripts/apps.ts).
+  await writeApps({ dist: DIST, root: ROOT, tools: tools.map((t) => t.def), categoryPages: grouped(visible).map(([c]) => `/${c}`) });
 
   await writePage(
     'sitemap.xml',

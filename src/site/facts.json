@@ -18,7 +18,7 @@
     "tests": 32
   },
   "compress-pdf": {
-    "tests": 13
+    "tests": 18
   },
   "convert-to-webp": {
     "tests": 5

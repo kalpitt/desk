@@ -1,6 +1,7 @@
 // The live half of ToolShell. It owns every button, message and state change on a tool page.
 // Tools never touch the DOM: they give a definition and a worker.
 import { copy, type ErrorContext } from '../site/copy.ts';
+import { reportLink } from '../site/config.ts';
 import { ToolError } from './errors.ts';
 import { formatBytes, formatNumber, formatSaving } from './format.ts';
 import { bigPreview, pageThumbs, PreviewQueue, readFields } from './previews.ts';
@@ -15,6 +16,9 @@ import { mountFormFields } from './formfields.ts';
 import { mountSignature, type SignaturePad } from './signature.ts';
 import { SIGNATURE_FONT } from './signature-fonts.ts';
 import { fileName, plainName, topFolder } from './names.ts';
+import { HANDOFF_HASH, takeFiles } from './handoff.ts';
+import { onLaunchFiles } from './launch.ts';
+import { sniff, SNIFF_BYTES } from './sniff.ts';
 import { mountWait } from './wait.ts';
 import type { ErrorCode, JobInput, OptionValues, ToolDefinition, ToolResult } from './types.ts';
 import { validateFiles, validateText } from './validate.ts';
@@ -65,6 +69,8 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   const progress = q<HTMLProgressElement>(root, '[data-progress]');
   const status = q<HTMLElement>(root, '[data-status]');
   const error = q<HTMLElement>(root, '[data-error]');
+  const report = q<HTMLElement>(root, '[data-report]');
+  const reportLinkEl = q<HTMLAnchorElement>(root, '[data-report-link]');
   const resultHeading = q<HTMLElement>(root, '[data-result-heading]');
   const sizes = q<HTMLElement>(root, '[data-sizes]');
   const notice = q<HTMLElement>(root, '[data-notice]');
@@ -82,7 +88,8 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   const fileInput = opt<HTMLInputElement>(root, '[data-file-input]');
   const folderInput = opt<HTMLInputElement>(root, '[data-folder-input]');
   const fileList = opt<HTMLUListElement>(root, '[data-file-list]');
-  const dropzone = opt<HTMLElement>(root, '[data-dropzone]');
+  // The drop zone and the chosen files. With files it is a small card (docs/design/file-loaded.md).
+  const intake = opt<HTMLElement>(root, '[data-intake]');
   const textInput = opt<HTMLTextAreaElement>(root, '[data-text-input]');
   const textFileInput = opt<HTMLInputElement>(root, '[data-text-file]');
   const textFileName = opt<HTMLElement>(root, '[data-text-file-name]');
@@ -188,11 +195,17 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     const name = fileIndex === undefined ? undefined : list[fileIndex]?.name;
     if (name !== undefined) ctx.fileName = name;
     say('');
-    error.textContent = copy.error(code, ctx);
+    // With no connection, an unexplained failure is almost always the tool's code that could not be fetched:
+    // it loads when the button is pressed, and only a tool saved on the device has a copy.
+    error.textContent = code === 'failed' && !navigator.onLine ? copy.offlineFailed : copy.error(code, ctx);
+    // An email link with the tool and the message filled in. Nothing is sent unless the visitor sends it.
+    reportLinkEl.href = reportLink(def.name, error.textContent);
+    report.hidden = false;
   };
 
   const clearError = () => {
     error.textContent = '';
+    report.hidden = true;
   };
 
   const fileInputDef = def.input.kind === 'files' ? def.input : null;
@@ -211,6 +224,8 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       img.src = p.url;
       img.alt = '';
       img.decoding = 'async';
+      // Dragged on its own, a thumbnail would reach a drop target as a picture file.
+      img.draggable = false;
       thumb.replaceChildren(img);
     }
     const pages = li.querySelector<HTMLElement>('.file-pages');
@@ -272,7 +287,44 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     }
   };
 
+  /** Files are on their way from the home page (src/shell/handoff.ts). */
+  let arriving = false;
+  /** All the chosen files came from the home page, and none was added or removed since. */
+  let fromHome = false;
+
+  /** Fewer files than a run needs: how many are missing (Merge PDF with one file). */
+  const missingFiles = () => (files.length === 0 ? 0 : Math.max(0, (fileInputDef?.minFiles ?? 1) - files.length));
+  const sayChosen = () => say([copy.selected(files.length), missingFiles() > 0 ? copy.needMore(missingFiles()) : ''].filter(Boolean).join(' '));
+
+  /** No files: the big drop zone. Files: a small card, so the options and the button move up under it. */
+  const renderIntake = () => {
+    if (!intake || !fileInputDef) return;
+    const n = files.length;
+    const missing = missingFiles();
+    const small = n > 0;
+    intake.toggleAttribute('data-filled', small);
+    // Files on their way: an empty card of the same size, so the page asks for nothing and does not jump (site.css).
+    root.toggleAttribute('data-arriving', arriving && n === 0);
+    intake.setAttribute('aria-busy', String(arriving && n === 0));
+    intake.toggleAttribute('data-from-home', n > 0 && fromHome);
+    const tag = q<HTMLElement>(intake, '[data-intake-tag]');
+    tag.hidden = n === 0;
+    tag.textContent = n === 0 ? '' : copy.fileCount(n);
+    const choose = q<HTMLElement>(intake, '[data-choose]');
+    choose.textContent = n === 0 ? copy.chooseFiles(fileInputDef) : fileInputDef.multiple ? copy.addFiles : copy.replaceFile;
+    // The main button of the page while files are still needed, a quiet one after that.
+    choose.classList.toggle('button-primary', !small || missing > 0);
+    choose.classList.toggle('button-quiet', small && missing === 0);
+    const folder = opt<HTMLElement>(intake, '[data-choose-folder]');
+    if (folder) folder.textContent = n === 0 ? copy.chooseFolder : copy.addFolder;
+    for (const b of [folder, opt<HTMLElement>(intake, '[data-camera-start]')]) b?.classList.toggle('button-quiet', small);
+    const more = q<HTMLElement>(intake, '[data-intake-more]');
+    more.hidden = missing === 0;
+    more.textContent = missing === 0 ? '' : copy.needMore(missing);
+  };
+
   const renderFiles = () => {
+    renderIntake();
     const first = files[0] ?? null;
     if (first !== regionFile) {
       regionFile = first;
@@ -383,8 +435,11 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
           const at = files.indexOf(f);
           if (at >= 0) files.splice(at, 1);
           previews?.remove(f);
+          fromHome = false;
+          // A message about the removed file would be left under an empty drop zone.
+          clearError();
           renderFiles();
-          say(copy.selected(files.length));
+          sayChosen();
           fileInput?.focus();
         });
         actions.append(remove);
@@ -396,16 +451,17 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     );
   };
 
-  const addFiles = (incoming: FileList | readonly File[] | null) => {
+  const addFiles = (incoming: FileList | readonly File[] | null, home = false) => {
     if (!incoming || incoming.length === 0 || def.input.kind !== 'files') return;
     clearError();
     const list = Array.from(incoming);
     const kept = def.input.multiple ? list : list.slice(0, 1);
     if (!def.input.multiple) for (const f of files) previews?.remove(f);
+    fromHome = home && files.length === 0;
     files = def.input.multiple ? [...files, ...kept] : kept;
     previews?.add(kept);
     renderFiles();
-    say(copy.selected(files.length));
+    sayChosen();
   };
 
   const readOptions = async (): Promise<OptionValues> => {
@@ -552,8 +608,9 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         const size = document.createElement('span');
         size.className = 'file-size';
         const after = f.blob?.size ?? f.bytes.byteLength;
+        // With one file, the line above already says before, after and the saving: the file shows only its size.
         size.textContent =
-          f.before === undefined
+          f.before === undefined || (r.sizes && named.length === 1)
             ? formatBytes(after)
             : `${formatBytes(after)}, ${copy.fileSaving(f.before, after, formatSaving(f.before, after))}`;
         li.append(a, size);
@@ -564,9 +621,11 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
           img.className = 'result-preview';
           img.src = url;
           img.alt = copy.previewOf(f.name);
-          img.loading = 'lazy';
-          img.decoding = 'async';
+          // Shown only once the picture is drawn: a large photo takes a few seconds on a phone, and until then the
+          // preview was an empty box. If it cannot be drawn, it stays hidden; the download is still there.
+          img.hidden = true;
           li.append(img);
+          img.decode().then(() => { img.hidden = false; }, () => undefined);
         }
         downloads.append(li);
       }
@@ -603,8 +662,12 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     }
   };
 
+  // Tells the page the tool has been used, so it can offer to install it (src/app/app.ts).
+  const markUsed = () => document.dispatchEvent(new Event('desk:used'));
+
   const showResult = (r: ToolResult, sources: readonly string[]) => {
     renderResult(r, sources);
+    markUsed();
     show('result');
     say(copy.done);
     resultHeading.focus();
@@ -708,7 +771,7 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   // and its worker is terminated, so only the latest text is ever shown.
   let liveTimer: ReturnType<typeof setTimeout> | undefined;
   let liveJob: AbortController | null = null;
-  const runLive = async () => {
+  const runLive = async (auto = false) => {
     liveJob?.abort();
     liveJob = null;
     const text = textInput?.value ?? '';
@@ -759,6 +822,8 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       if (liveJob !== job) return;
       renderResult(result);
       stages.result.hidden = false;
+      // A generator's first result comes on its own when the page opens; that is not a use.
+      if (!auto) markUsed();
     } catch (err) {
       if (liveJob !== job) return;
       const code = err instanceof ToolError ? err.code : 'failed';
@@ -873,15 +938,26 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       folderInput.value = '';
     });
   }
-  if (dropzone) {
-    dropzone.addEventListener('dragover', (e) => {
+  if (intake) {
+    // Something dragged from this page itself (a file row, a page tile, a picture) is never a new file. Browsers hand
+    // over a dragged picture as a file, so without this its small copy could replace the real one.
+    let ownDrag = false;
+    window.addEventListener('dragstart', () => (ownDrag = true), true);
+    window.addEventListener('dragend', () => (ownDrag = false), true);
+    // A moved row is redrawn, so its dragend never gets here: the drop ends the drag too, after the handlers below.
+    window.addEventListener('drop', () => setTimeout(() => (ownDrag = false)), true);
+    intake.addEventListener('dragover', (e) => {
+      if (ownDrag) return;
       e.preventDefault();
-      dropzone.dataset.over = 'true';
+      intake.dataset.over = 'true';
     });
-    dropzone.addEventListener('dragleave', () => delete dropzone.dataset.over);
-    dropzone.addEventListener('drop', (e) => {
+    intake.addEventListener('dragleave', (e) => {
+      if (!(e.relatedTarget instanceof Node && intake.contains(e.relatedTarget))) delete intake.dataset.over;
+    });
+    intake.addEventListener('drop', (e) => {
+      if (ownDrag) return;
       e.preventDefault();
-      delete dropzone.dataset.over;
+      delete intake.dataset.over;
       const entries = fileInputDef?.folders ? droppedEntries(e.dataTransfer) : null;
       if (!entries) {
         addFiles(e.dataTransfer?.files ?? null);
@@ -935,14 +1011,78 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
 
   show('input');
   // A live tool whose text box was filled before the script loaded (or kept by the browser) shows its result at once.
-  if (live && textInput && textInput.value.length > 0) void runLive();
+  if (live && textInput && textInput.value.length > 0) void runLive(true);
   // A generator shows a first result straight away, and makes a new one on its button.
   if (generator) {
     root.querySelector<HTMLButtonElement>('[data-again]')?.addEventListener('click', () => {
       say(copy.generated);
       void runLive();
     });
-    void runLive();
+    void runLive(true);
   }
-  root.dataset.ready = 'true';
+  // Files chosen on the home page (src/shell/handoff.ts): taken once, then the address loses its mark, so a reload or
+  // a visit from history does not look again. They go through the same paths as files chosen here.
+  // From here on ToolShell says whether files are on their way (data-arriving), not the early mark that
+  // src/shell/handoff-mark.ts put on the page before it was drawn.
+  root.dataset.settled = '';
+  if (location.hash === HANDOFF_HASH) {
+    history.replaceState(history.state, '', location.pathname + location.search);
+    // The card waits for the files from the start, so the page never asks for a file that is already on its way.
+    arriving = true;
+    renderIntake();
+    void takeFiles(def.slug)
+      .then(useHandedFiles)
+      .finally(() => {
+        root.dataset.ready = 'true';
+      });
+  } else {
+    root.dataset.ready = 'true';
+  }
+  // Files opened with the installed app from the computer's menus (src/shell/launch.ts) go the same way.
+  onLaunchFiles((handed) => void useHandedFiles(handed));
+
+  async function useHandedFiles(handed: File[]): Promise<void> {
+    arriving = false;
+    renderIntake();
+    // A file chosen here while the others were on their way is the newer choice. Tools that take several keep both.
+    if (files.length > 0 && (handed.length === 0 || (def.input.kind === 'files' && !def.input.multiple))) return;
+    if (handed.length === 0) {
+      say('');
+      error.textContent = copy.handoffMissing;
+      return;
+    }
+    if (def.input.kind === 'files') {
+      addFiles(handed, true);
+      // Say at once if a file will not do (wrong type, too big), instead of after the button is pressed.
+      // Too few is not a problem yet: the user can add more.
+      try {
+        await validateFiles(def.input, files);
+      } catch (err) {
+        const code = err instanceof ToolError ? err.code : 'failed';
+        if (code !== 'too-few') fail(code, err instanceof ToolError ? err.fileIndex : undefined);
+      }
+      return;
+    }
+    if (def.input.kind !== 'text' || !textInput) return;
+    const f = handed[0]!;
+    if (def.input.file) {
+      setTextFile(f);
+      void runLive();
+      return;
+    }
+    // A text tool without a file option gets the file's text in its box, if it is text.
+    // A character takes at most 4 bytes in UTF-8, so a bigger file is too long before it is read.
+    if (f.size > def.input.maxChars * 4) {
+      fail('too-long');
+      return;
+    }
+    if (sniff(new Uint8Array(await f.slice(0, SNIFF_BYTES).arrayBuffer())) !== 'text') {
+      say('');
+      error.textContent = copy.handoffNotText;
+      return;
+    }
+    textInput.value = await f.text();
+    say(copy.handoffText(f.name));
+    if (live) void runLive();
+  }
 }

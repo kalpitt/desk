@@ -265,7 +265,7 @@ export interface OutputFile {
 }
 
 /** Notices ToolShell knows how to word. Tools pick a code, never write their own text. */
-export type NoticeCode = 'not-smaller' | 'target-missed' | 'identical' | 'invalid-input' | 'first-frame' | 'no-text' | 'left-out' | 'no-files' | 'cover-only' | 'not-locked' | 'turn-setting' | 'whole-picture' | 'whole-page' | 'weak-password' | 'no-changes' | 'viewer-font' | 'text-picture';
+export type NoticeCode = 'not-smaller' | 'barely-smaller' | 'photos-skipped' | 'target-missed' | 'identical' | 'invalid-input' | 'first-frame' | 'no-text' | 'left-out' | 'no-files' | 'cover-only' | 'not-locked' | 'turn-setting' | 'whole-picture' | 'whole-page' | 'weak-password' | 'no-changes' | 'viewer-font' | 'text-picture';
 
 /** One piece of a comparison of two texts: unchanged, only in the second text, or only in the first. */
 export interface DiffPart {

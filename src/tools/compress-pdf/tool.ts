@@ -49,7 +49,7 @@ const tool: ToolDefinition = {
   questions: [
     {
       q: 'Why did my PDF barely shrink?',
-      a: 'Most of a text-only PDF is fonts and text, which are already packed. Scanned pages in black and white use their own packing, which Desk leaves alone. PDFs full of photos shrink the most.',
+      a: 'Most of a text-only PDF is fonts and text, which are already packed. Scanned pages in black and white use their own packing, which Desk leaves alone, and so are photos in CMYK colour or JPEG 2000: the result tells you when that happens. PDFs full of photos shrink the most.',
     },
     {
       q: 'Does Desk turn pages into pictures?',

@@ -7,6 +7,7 @@ import { compressPdf, type Codec } from '../../src/tools/compress-pdf/shrink.ts'
 import { makeLockedPdf } from '../fixtures/hostile.ts';
 import { photo } from '../support/images.ts';
 import { pdfWithText } from '../support/pdf-text.ts';
+import { wrappedPhotoPdf } from '../support/pdf-filters.ts';
 import { expectClean, watch } from './helpers.ts';
 
 // Compress PDF in a real browser. The download is opened with pdf.js in Node: it is smaller, has the same pages and
@@ -85,5 +86,30 @@ test('a PDF that cannot shrink comes back unchanged, and a locked one gets a pla
   await page.locator('[data-file-input]').setInputFiles([upload('secret.pdf', makeLockedPdf())]);
   await run(page);
   await expect(page.locator('[data-error]')).toHaveText(/^secret\.pdf is password-protected/, { timeout: 30_000 });
+  await expectClean(page, w);
+});
+
+test('a scan whose photos are stored as ASCII85 text shrinks too, and a photo Desk cannot shrink is named in a notice', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  const { pdf } = await wrappedPhotoPdf(['ASCII85Decode']);
+  await page.locator('[data-file-input]').setInputFiles([upload('scan.pdf', pdf)]);
+  await run(page);
+  const link = page.getByRole('link', { name: 'Download scan-compressed-by-desk.pdf' });
+  await expect(link).toBeVisible({ timeout: 60_000 });
+  const [d] = await Promise.all([page.waitForEvent('download'), link.click()]);
+  const after = new Uint8Array(await readFile((await d.path())!));
+  expect(after.length).toBeLessThan(pdf.length / 3);
+  expect((await textAndPages(after)).text).toContain('स्कैन की गई रसीद ₹2,500');
+  await expect(page.locator('[data-metrics]')).toContainText('Photos made smaller1');
+  await expect(page.locator('[data-notice]')).toBeHidden();
+
+  // An LZW layer is one Desk does not take off: the page says so instead of a silent "less than 1% smaller".
+  await page.getByRole('button', { name: 'Start again' }).click();
+  const { pdf: lzw } = await wrappedPhotoPdf(['LZWDecode']);
+  await page.locator('[data-file-input]').setInputFiles([upload('old-scan.pdf', lzw)]);
+  await run(page);
+  await expect(page.locator('[data-notice]')).toHaveText(/^Some photos are stored in a way Desk cannot shrink/, { timeout: 60_000 });
+  await expect(page.locator('[data-metrics]')).toContainText('Photos made smaller0');
   await expectClean(page, w);
 });

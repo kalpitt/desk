@@ -1,5 +1,5 @@
 import type { Category, ToolDefinition } from '../shell/types.ts';
-import { CATEGORIES, CATEGORY_ORDER, REPO_URL } from './config.ts';
+import { CATEGORIES, CATEGORY_ORDER, POPULAR, REPO_URL } from './config.ts';
 import { canonical } from './layout.ts';
 import { copy } from './copy.ts';
 import { html, type Safe } from './html.ts';
@@ -18,8 +18,11 @@ export interface LicenceEntry {
 }
 
 function card(t: ToolDefinition): Safe {
-  const accepts = t.input.kind === 'files' ? t.input.accepts.join(' ') : t.input.kind;
-  return html`<li class="card" data-accepts="${accepts}"><a href="/${t.slug}"><span class="card-name">${t.name}</span><span class="card-lead">${t.lead}</span></a></li>`;
+  // What the home page needs to filter the cards and hand a chosen file to the tool (src/site/home.ts).
+  // A text tool that also takes a file takes any file; one without a file option takes text files into its box.
+  const accepts = t.input.kind === 'files' ? t.input.accepts.join(' ') : t.input.kind === 'text' && t.input.file ? 'text any' : t.input.kind;
+  const multiple = t.input.kind === 'files' && t.input.multiple;
+  return html`<li class="card" data-accepts="${accepts}"${multiple ? html` data-multiple` : ''}><a href="/${t.slug}"><span class="card-name">${t.name}</span><span class="card-lead">${t.lead}</span></a></li>`;
 }
 
 export function grouped(tools: readonly ToolDefinition[]): [Category, ToolDefinition[]][] {
@@ -30,18 +33,45 @@ export function grouped(tools: readonly ToolDefinition[]): [Category, ToolDefini
 
 export function homeBody(tools: readonly ToolDefinition[]): Safe {
   const groups = grouped(tools);
+  const popular = POPULAR.flatMap((slug) => tools.filter((t) => t.slug === slug));
   return html`<div class="home-hero">
 <h1>Everyday tools that run in your browser</h1>
 <p class="lead">${copy.promise} Free to use, and you don't need an account.</p>
 ${
+  popular.length > 0
+    ? html`<nav class="popular" aria-labelledby="popular-h">
+<h2 id="popular-h" class="popular-label">${copy.popular}</h2>
+<ul class="popular-list">${popular.map((t) => html`<li><a class="button" href="/${t.slug}">${t.name}</a></li>`)}</ul>
+</nav>
+`
+    : ''
+}${
   tools.length > 0
     ? html`<div class="dropzone home-drop" data-home-drop>
-<input type="file" id="home-file" class="visually-hidden" data-home-input>
+<input type="file" id="home-file" class="visually-hidden" multiple data-home-input>
 <label for="home-file" class="button button-primary">Choose a file</label>
-<p class="dropzone-hint">${copy.homeLine} You will see the tools that can open it.</p>
+<p class="dropzone-hint"><span class="hint-drop">${copy.homeLine} </span>${copy.homeFind}</p>
 <p class="runs-here">${copy.runsHere}</p>
 </div>
-<p class="status" role="status" data-home-status></p>`
+<section class="file-card" data-home-card hidden aria-labelledby="file-card-name">
+<svg class="wait-frame file-card-edge" aria-hidden="true" focusable="false"><rect class="wait-line" width="100%" height="100%" rx="4" pathLength="1000"></rect></svg>
+<div class="file-card-head">
+<p class="file-card-tag" data-card-tag></p>
+<button type="button" class="button button-quiet file-card-another" data-card-another>${copy.homeChange}</button>
+</div>
+<h2 class="file-card-name" id="file-card-name" tabindex="-1" data-card-name></h2>
+<p class="file-card-meta" data-card-meta></p>
+<ul class="file-card-files" data-card-files hidden></ul>
+<p class="file-card-reading" data-card-reading>${copy.homeReading}</p>
+<p class="file-card-local" data-card-local>${copy.homeLocal}</p>
+<div class="file-card-open" data-card-open>
+<p class="file-card-note" data-card-note hidden></p>
+<h3 class="file-card-label" data-card-label>${copy.homeOpenWith}</h3>
+<ul class="open-list" data-card-tools></ul>
+<button type="button" class="button button-quiet" data-card-all hidden aria-expanded="false"></button>
+</div>
+</section>
+<p class="visually-hidden" role="status" data-home-status></p>`
     : ''
 }
 </div>
@@ -90,9 +120,16 @@ export function privacyBody(): Safe {
 <h2>Your files and text</h2>
 <p>Every tool on Desk runs inside your browser, on your own device. Files and text you open here stay on that device. When you close the tab, they are gone.</p>
 <h2>Cookies and tracking</h2>
-<p>Desk doesn't set cookies, show adverts or use trackers. It doesn't keep your files in browser storage either.</p>
+<p>Desk doesn't set cookies, show adverts or use trackers. It doesn't keep your files in browser storage either, with one short exception. When you drop a file on the home page and then pick a tool, your browser holds the file in its storage on this device for the moment it takes to open that tool. The tool page deletes it as soon as it opens it. If the tab is closed before the tool opens, the file is never used again and is deleted the next time you open the Desk home page or pick a tool.</p>
+<h2>Installed apps</h2>
+<p>Your browser keeps a copy of each tool you open on this device, including its code and fonts. That copy lets the tool keep working if your connection drops, and lets an installed app open without internet. Desk and each of its tools can be installed as an app. Your files are never part of the copy. Clearing this site's data in your browser deletes it.</p>
+<p>After you use a tool, Desk may offer to install it. If you choose Not now, your browser keeps a note of that on this device for 30 days. The note contains the tool's name and a date. Desk never sends it anywhere.</p>
 <h2>Scripts and fonts</h2>
 <p>Every script, font and library loads from desk.kalpit.me itself. No script from anyone else runs on these pages, not even an analytics counter. The site's security policy tells your browser to refuse requests to any other server.</p>
+<h2>Hosting</h2>
+<p>Desk is hosted on Cloudflare. Like any web host, Cloudflare receives what every browser sends to load a page, such as your IP address and which page you opened. Cloudflare handles these under <a href="https://www.cloudflare.com/privacypolicy/">its own privacy policy</a>. To keep out bots, Cloudflare can also set a short-lived cookie of its own. Desk never reads it. Desk's owner sees only totals, such as how many pages were loaded in a day. Your files and text are never sent, so they are never in these records.</p>
+<h2>If you write to report a problem</h2>
+<p>The "Report a problem" links open your own email app with a message to Kalpit, with the tool's name and any message Desk showed filled in. The email goes only if you send it, and Desk never attaches your files.</p>
 <h2>Check it yourself</h2>
 <p>The code is public on <a href="${REPO_URL}">GitHub</a>. To watch it work, open your browser's developer tools and look at the Network tab while you use a tool.</p>
 </section>`;

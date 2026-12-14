@@ -2,10 +2,11 @@
 // The live half (src/shell/mount.ts) attaches to the data-* hooks below.
 import { formatBytes, formatNumber } from '../shell/format.ts';
 import type { FileKind, OptionSpec, ToolDefinition } from '../shell/types.ts';
-import { CATEGORIES } from './config.ts';
+import { CATEGORIES, reportLink } from './config.ts';
 import { canonical } from './layout.ts';
+import { APP_LABELS, iconPath } from './apps.ts';
 import { copy, KIND_LABEL } from './copy.ts';
-import { html, type Safe } from './html.ts';
+import { html, trusted, type Safe } from './html.ts';
 import counted from './facts.json' with { type: 'json' };
 
 const ACCEPT_ATTR: Record<FileKind, string> = {
@@ -165,7 +166,7 @@ ${o.secret
   }
 }
 
-function inputArea(t: ToolDefinition): Safe {
+function inputArea(t: ToolDefinition, markScript: string): Safe {
   if (t.input.kind === 'text') {
     return html`<div class="field field-text">
 <label for="text-input">${t.input.label}</label>
@@ -183,13 +184,20 @@ ${t.input.file ? html`<div class="text-file">
   if (t.input.kind === 'none') return html``;
   const input = t.input;
   const accept = input.accepts.includes('any') ? '' : [...new Set(input.accepts.map((k) => ACCEPT_ATTR[k]))].join(',');
-  return html`<div class="dropzone" data-dropzone>
-<input type="file" id="file-input" class="visually-hidden"${accept ? html` accept="${accept}"` : ''}${input.multiple ? html` multiple` : ''} data-file-input>
-<label for="file-input" class="button button-primary">${copy.chooseFiles(input)}</label>${input.folders ? html`
-<input type="file" id="folder-input" class="visually-hidden" webkitdirectory multiple data-folder-input>
-<label for="folder-input" class="button">${copy.chooseFolder}</label>` : ''}${input.camera ? html`
+  // With files chosen, ToolShell turns this into a small file card (data-filled, docs/design/file-loaded.md).
+  // The plain script above it marks a page opened from the home page with files, before the drop zone is drawn, so
+  // the card waits for them instead of asking for a file (src/shell/handoff-mark.ts).
+  return html`<script src="${markScript}"></script>
+<div class="intake" data-intake>
+<svg class="wait-frame" aria-hidden="true" focusable="false"><rect class="wait-line" width="100%" height="100%" rx="4" pathLength="1000"></rect></svg>
+<div class="dropzone" data-dropzone>
+<p class="file-card-tag" data-intake-tag hidden></p>
+<span class="chooser"><input type="file" id="file-input" class="visually-hidden"${accept ? html` accept="${accept}"` : ''}${input.multiple ? html` multiple` : ''} data-file-input>
+<label for="file-input" class="button button-primary" data-choose>${copy.chooseFiles(input)}</label></span>${input.folders ? html`
+<span class="chooser"><input type="file" id="folder-input" class="visually-hidden" webkitdirectory multiple data-folder-input>
+<label for="folder-input" class="button" data-choose-folder>${copy.chooseFolder}</label></span>` : ''}${input.camera ? html`
 <button type="button" class="button" data-camera-start hidden>${copy.cameraStart}</button>` : ''}
-<p class="dropzone-hint">${copy.dropHint(input)}</p>
+<p class="dropzone-hint"><span class="hint-drop">${copy.dropOnly(input)} </span>${copy.kindsHint(input)}</p>
 <p class="runs-here">${copy.runsHere}</p>
 </div>${input.camera ? html`
 <div class="camera" data-camera hidden>
@@ -200,8 +208,10 @@ ${t.input.file ? html`<div class="text-file">
 <button type="button" class="button" data-camera-stop>${copy.cameraStop}</button>
 </div>
 </div>` : ''}
-<p class="limits">${copy.fileLimits(input)}</p>
-<ul class="file-list" data-file-list aria-label="Chosen files"></ul>`;
+<p class="limits"${input.multiple ? html` data-limits-many` : ''}>${copy.fileLimits(input)}</p>
+<ul class="file-list" data-file-list aria-label="Chosen files"></ul>
+<p class="intake-more" data-intake-more hidden></p>
+</div>`;
 }
 
 function limitItems(t: ToolDefinition): Safe {
@@ -254,7 +264,7 @@ ${facts.map((f, i) => html`<div class="fact" data-fact="${i}" hidden><p class="f
 </section>`;
 }
 
-export function toolPageBody(t: ToolDefinition, workerUrl: string, related: readonly ToolDefinition[]): Safe {
+export function toolPageBody(t: ToolDefinition, workerUrl: string, related: readonly ToolDefinition[], markScript: string): Safe {
   const cat = CATEGORIES[t.category];
   // Generators (input kind 'none') work like live tools, with one button to make a new result.
   const generator = t.input.kind === 'none';
@@ -268,7 +278,7 @@ export function toolPageBody(t: ToolDefinition, workerUrl: string, related: read
 
 <section class="shell" id="tool" aria-label="${t.name}" data-tool-shell data-worker="${workerUrl}">
 <div class="shell-stage" data-stage="input">
-${inputArea(t)}
+${inputArea(t, markScript)}
 ${boxes.length > 0 ? html`<div class="text-boxes" data-options>${boxes.map((o) => option(o, t.options))}</div>` : ''}
 ${small.length > 0 ? html`<fieldset class="options" data-options><legend>Options</legend>${small.map((o) => option(o, t.options))}</fieldset>` : ''}
 ${live ? '' : html`<button type="button" class="button button-primary button-run" data-run>${t.action}</button>`}
@@ -294,7 +304,10 @@ ${live ? '' : html`<button type="button" class="button" data-reset>${copy.startA
 </div>
 <p class="status" role="status" data-status></p>
 <p class="error" role="alert" data-error></p>
+<p class="report" data-report hidden><a href="${reportLink(t.name)}" data-report-link>${copy.reportProblem}</a></p>
 </section>
+
+${installSheet(t)}
 
 <div class="about">
 <section data-tool-text>
@@ -331,4 +344,28 @@ export function toolBreadcrumbLd(t: ToolDefinition): unknown {
       { '@type': 'ListItem', position: 3, name: t.name },
     ],
   };
+}
+
+const TICK = trusted('<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 10.5l4 4 8-9"></path></svg>');
+const SHARE = trusted('<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false"><path d="M10 2.5v10M6.5 6 10 2.5 13.5 6M6 8.5H4.5v9h11v-9H14"></path></svg>');
+const ADD = trusted('<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false"><rect x="3" y="3" width="14" height="14" rx="3.5"></rect><path d="M10 6.5v7M6.5 10h7"></path></svg>');
+const POINTER = trusted('<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" focusable="false"><path d="M10 30 30 10M16 10h14v14"></path></svg>');
+const CLOSE = trusted('<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false"><path d="M5 5l10 10M15 5 5 15"></path></svg>');
+
+/**
+ * The offer to install the tool as an app (src/app/app.ts shows it after the tool has worked once): a sheet at the
+ * bottom of a phone screen, a panel in the corner on a computer. Tools with no app (test tools) have none.
+ */
+function installSheet(t: ToolDefinition): Safe | '' {
+  if (!APP_LABELS[t.slug]) return '';
+  const key = (label: string, icon?: Safe) => html`<span class="install-key">${icon ?? ''}${label}</span>`;
+  return html`<aside class="install" aria-label="${copy.installLabel}" data-install data-install-name="${t.name}" hidden>
+<div class="install-head"><img class="install-icon" src="${iconPath(t.slug, '192')}" alt="" width="56" height="56" loading="lazy"><div><h2 class="install-title">${copy.installTitle(t.name)}</h2><p data-install-lead></p></div><button type="button" class="install-close" data-install-later aria-label="${copy.installClose}">${CLOSE}</button></div>
+<ul class="install-points" data-install-way="prompt">${copy.installPoints(t.name).map((p) => html`<li>${TICK}<span>${p}</span></li>`)}</ul>
+<ol class="install-steps" data-install-way="ios" hidden><li><span>${copy.installStepTap} ${key(copy.installIosShare, SHARE)} ${copy.installStepIosShare}</span></li><li><span>${copy.installStepChoose} ${key(copy.installIosAdd, ADD)}</span></li></ol>
+<ol class="install-steps" data-install-way="mac-safari" hidden><li><span>${copy.installStepChoose} ${key(copy.installMacFile)} ${copy.installMacFileWhere}</span></li><li><span>${copy.installStepChoose} ${key(copy.installMacAdd)}</span></li></ol>
+<span class="install-pointer" data-install-way="in-app" aria-hidden="true" hidden>${POINTER}</span>
+<p class="install-foot" data-install-foot hidden></p>
+<div class="install-row"><button type="button" class="button button-primary" data-install-button hidden>${copy.installButton}</button><button type="button" class="button button-quiet" data-install-later>${copy.installLater}</button></div>
+</aside>`;
 }

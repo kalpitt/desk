@@ -15,6 +15,8 @@ import { pdfWithText } from '../support/pdf-text.ts';
 import { jpegWithMetadata, makeExif } from '../support/exif.ts';
 import { zlibSync as deflateSync } from 'fflate';
 import { hostileFiles } from '../fixtures/hostile.ts';
+import { ascii85Encode, asciiHexEncode, runLengthEncode, wrappedPhotoPdf } from '../support/pdf-filters.ts';
+import { ascii85, asciiHex, runLength } from '../../src/tools/compress-pdf/unwrap.ts';
 
 const original = { ...LIMITS };
 afterEach(() => Object.assign(LIMITS, original));
@@ -224,6 +226,48 @@ describe('compressPdf', () => {
     const maskOut = out.context.lookup(withMask.dict.get(PDFName.of('SMask'))) as PDFRawStream;
     expect(maskOut.dict.get(PDFName.of('Width'))?.toString()).toBe('2400');
     expect(images).toHaveLength(4);
+    // The CMYK photo is counted, so the page can say why the file barely shrank.
+    expect(r.skipped).toBe(1);
+  }, 60_000);
+
+  // Some scanners store each photo as JPEG written out as text (ASCII85) or packed again. Kalpit's 18.5 MB scan came
+  // back "less than 1% smaller" because these were skipped in silence.
+  for (const layers of [['ASCII85Decode'], ['ASCIIHexDecode'], ['FlateDecode'], ['RunLengthDecode'], ['FlateDecode', 'ASCII85Decode']]) {
+    it(`shrinks a scan whose photo sits behind ${layers.join(' + ')}`, async () => {
+      const { pdf } = await wrappedPhotoPdf(layers);
+      const r = await compressPdf({ name: 'scan.pdf', bytes: buf(pdf) }, 0, 'balanced', codec);
+      expect(r.photos).toBe(1);
+      expect(r.skipped).toBe(0);
+      expect(r.bytes.length).toBeLessThan(pdf.length / 3);
+      expect(await textOf(r.bytes)).toContain('स्कैन की गई रसीद ₹2,500');
+      const out = await PDFDocument.load(r.bytes);
+      const img = out.context.enumerateIndirectObjects().map(([, o]) => o).find((o): o is PDFRawStream => o instanceof PDFRawStream && o.dict.get(PDFName.of('Subtype'))?.toString() === '/Image')!;
+      // The new photo is stored as a plain JPEG, which pdf.js and the JPEG decoder both read.
+      expect(img.dict.get(PDFName.of('Filter'))?.toString()).toBe('/DCTDecode');
+      expect([img.dict.get(PDFName.of('Width'))?.toString(), img.dict.get(PDFName.of('Height'))?.toString()]).toEqual(['1800', '1200']);
+      const px = await decodeJpeg(Uint8Array.from(img.contents).buffer as ArrayBuffer);
+      expect([px.width, px.height]).toEqual([1800, 1200]);
+      expect((await open(r.bytes)).numPages).toBe(1);
+    }, 60_000);
+  }
+
+  it('lossless takes the text layer off a wrapped photo but keeps the JPEG byte for byte', async () => {
+    const { pdf, jpeg } = await wrappedPhotoPdf(['ASCII85Decode']);
+    const r = await compressPdf({ name: 'scan.pdf', bytes: buf(pdf) }, 0, 'lossless', codec);
+    expect(r.photos).toBe(0);
+    // ASCII85 makes data 25% bigger: taking it off saves about a fifth.
+    expect(r.bytes.length).toBeLessThan(pdf.length * 0.85);
+    const [only] = await photos(r.bytes);
+    expect(only!.jpeg).toEqual(jpeg);
+  }, 60_000);
+
+  it('counts a wrapped photo it cannot unwrap (a predictor, an unknown layer) and leaves it as it is', async () => {
+    for (const [layers, parms] of [[['LZWDecode']], [['FlateDecode'], [{ Predictor: 12, Columns: 4 }, null]]] as [string[], unknown[]?][]) {
+      const { pdf } = await wrappedPhotoPdf(layers, parms);
+      const r = await compressPdf({ name: 'scan.pdf', bytes: buf(pdf) }, 0, 'balanced', codec);
+      expect(r.photos, layers.join()).toBe(0);
+      expect(r.skipped, layers.join()).toBe(1);
+    }
   }, 60_000);
 
   it('every hostile PDF gets a fixed outcome, never a crash', async () => {
@@ -234,6 +278,23 @@ describe('compressPdf', () => {
       expect(await errorOf(compressPdf({ name: f.name, bytes: buf(f.bytes) }, 0, 'balanced', codec)), f.name).toBe(expected[f.name]);
     }
   }, 60_000);
+
+  it('unwraps ASCII85, hex and run length exactly, and refuses damaged or oversized data', () => {
+    const data = Uint8Array.from({ length: 1003 }, (_, i) => (i < 400 ? 0 : (i * 31) % 256));
+    expect(ascii85(ascii85Encode(data))).toEqual(data);
+    expect(asciiHex(asciiHexEncode(data))).toEqual(data);
+    expect(runLength(runLengthEncode(data), 10_000)).toEqual(data);
+    // Known values from the PDF specification's alphabet: "9jqo^" is "Man ".
+    expect(new TextDecoder().decode(ascii85(new TextEncoder().encode('9jqo^~>'))!)).toBe('Man ');
+    expect(asciiHex(new TextEncoder().encode('4 1 4>'))).toEqual(Uint8Array.from([0x41, 0x40]));
+    expect(ascii85(new TextEncoder().encode('9jqo^v~>'))).toBeNull();
+    expect(ascii85(new TextEncoder().encode('s8W-"'))).toBeNull();
+    expect(asciiHex(new TextEncoder().encode('4G>'))).toBeNull();
+    // A run-length bomb: 2 bytes that ask for 128 copies each, again and again.
+    const bomb = new Uint8Array(20_000).map((_, i) => (i % 2 === 0 ? 129 : 7));
+    expect(runLength(bomb, 1000)).toBeNull();
+    expect(runLength(Uint8Array.from([5, 1, 2]), 1000)).toBeNull();
+  });
 
   it('will not unpack a part past the size limit (a Flate bomb)', () => {
     LIMITS.maxUnpackedBytes = 1000;
