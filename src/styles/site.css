@@ -255,6 +255,13 @@ main {
   margin: 0;
 }
 
+/* Phones and tablets cannot drop files: the hint leaves out "drop" there, and the button says "Choose". */
+@media (hover: none) and (pointer: coarse) {
+  .hint-drop {
+    display: none;
+  }
+}
+
 .camera[hidden] {
   display: none;
 }
@@ -964,6 +971,14 @@ textarea {
   font-weight: 600;
 }
 
+.report[hidden] {
+  display: none;
+}
+
+.report {
+  margin: 0.25rem 0 0;
+}
+
 .notice {
   border-left: 3px solid var(--rule);
   padding-left: 0.75rem;
@@ -1065,6 +1080,32 @@ main {
 
 .home-drop {
   margin-top: 1.25rem;
+}
+
+/* The most-wanted tools, right under the headline, so a phone visitor needs no scrolling. */
+.popular {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 1rem;
+}
+
+.popular-label {
+  margin: 0;
+  font-family: var(--body);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.popular-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .home-drop[hidden],

@@ -1,6 +1,7 @@
 // The live half of ToolShell. It owns every button, message and state change on a tool page.
 // Tools never touch the DOM: they give a definition and a worker.
 import { copy, type ErrorContext } from '../site/copy.ts';
+import { reportLink } from '../site/config.ts';
 import { ToolError } from './errors.ts';
 import { formatBytes, formatNumber, formatSaving } from './format.ts';
 import { bigPreview, pageThumbs, PreviewQueue, readFields } from './previews.ts';
@@ -68,6 +69,8 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   const progress = q<HTMLProgressElement>(root, '[data-progress]');
   const status = q<HTMLElement>(root, '[data-status]');
   const error = q<HTMLElement>(root, '[data-error]');
+  const report = q<HTMLElement>(root, '[data-report]');
+  const reportLinkEl = q<HTMLAnchorElement>(root, '[data-report-link]');
   const resultHeading = q<HTMLElement>(root, '[data-result-heading]');
   const sizes = q<HTMLElement>(root, '[data-sizes]');
   const notice = q<HTMLElement>(root, '[data-notice]');
@@ -193,12 +196,16 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     if (name !== undefined) ctx.fileName = name;
     say('');
     // With no connection, an unexplained failure is almost always the tool's code that could not be fetched:
-    // it loads when the button is pressed, and only an installed app keeps a copy on the device.
+    // it loads when the button is pressed, and only a tool saved on the device has a copy.
     error.textContent = code === 'failed' && !navigator.onLine ? copy.offlineFailed : copy.error(code, ctx);
+    // An email link with the tool and the message filled in. Nothing is sent unless the visitor sends it.
+    reportLinkEl.href = reportLink(def.name, error.textContent);
+    report.hidden = false;
   };
 
   const clearError = () => {
     error.textContent = '';
+    report.hidden = true;
   };
 
   const fileInputDef = def.input.kind === 'files' ? def.input : null;

@@ -8,6 +8,9 @@ for (const path of allPages()) {
     expect(res?.status()).toBe(200);
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(page.locator('footer')).toContainText('Built by Kalpit at his desk in Bengaluru');
+    await expect(page.locator('footer').getByRole('link', { name: 'Built by Kalpit' })).toHaveAttribute('href', 'https://kalpit.me/systems/');
+    await expect(page.locator('footer').getByRole('link', { name: 'More things Kalpit built with AI' })).toHaveAttribute('href', 'https://kalpit.me/#apps');
+    await expect(page.locator('footer').getByRole('link', { name: 'Report a problem' })).toHaveAttribute('href', /^mailto:tiwari\.kalpit@gmail\.com\?subject=/);
     await page.waitForLoadState('networkidle');
     await expectClean(page, w);
   });
