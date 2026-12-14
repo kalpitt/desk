@@ -250,7 +250,8 @@ test.describe('in a browser tab, not installed', () => {
     await context.setOffline(false);
     // No request left the site; the only console errors are the blocked service worker and the tool's code.
     expect(w.external).toEqual([]);
-    for (const e of w.consoleErrors) expect(e).toMatch(/net::ERR_|Failed to load|NetworkError|network connection|Load failed|ServiceWorker|service worker/i);
+    // Chromium sometimes words the blocked service worker as "An unknown error occurred when fetching the script."
+    for (const e of w.consoleErrors) expect(e).toMatch(/net::ERR_|Failed to load|NetworkError|network connection|Load failed|ServiceWorker|service worker|fetching the script/i);
   });
 });
 

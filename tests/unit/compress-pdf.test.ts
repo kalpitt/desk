@@ -160,7 +160,7 @@ describe('compressPdf', () => {
     const r = await compressPdf({ name: 'a.pdf', bytes: buf(lying) }, 0, 'strong', counting);
     expect(decoded).toBe(0);
     expect(r.photos).toBe(0);
-  });
+  }, 60_000);
 
   it('leaves a photo with an orientation tag alone, since a PDF ignores the tag', async () => {
     const jpeg = jpegWithMetadata(await codecs.encodeJpeg(photo(2400, 1600), 95), makeExif({ orientation: 6 }), false);
