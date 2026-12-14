@@ -833,6 +833,13 @@ textarea {
   animation: stamp-down 180ms ease-out;
 }
 
+/* The stamp lands bigger and tilted: keep it from widening the page on a phone (a sideways scroll, and a taller
+   layout viewport that pushes fixed panels such as the install offer below the screen). Clipped at the edge of
+   the white sheet, so the stamp itself is never cut. */
+main {
+  overflow-x: clip;
+}
+
 @keyframes stamp-down {
   from {
     transform: rotate(-8deg) scale(1.6);
@@ -1169,13 +1176,17 @@ textarea {
 }
 
 /* Offer to install the tool as an app (src/app/app.ts), shown under the tool once it has been used. */
+/* Install offer (src/app/app.ts): a sheet at the bottom of a phone, a panel in the corner of a computer screen. */
 .install {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  max-width: 60ch;
-  margin-block: 1rem 2rem;
+  position: fixed;
+  z-index: 50;
+  background: var(--sheet);
+  color: var(--ink);
+  /* A thin red rectangle all round, like the stamp. */
+  border: 2px solid var(--card-line);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 2px rgba(31, 29, 26, 0.08), 0 6px 18px rgba(31, 29, 26, 0.1);
+  padding: 1.1rem 1.25rem 1.25rem;
 }
 
 .install[hidden],
@@ -1183,9 +1194,207 @@ textarea {
   display: none;
 }
 
-.install p {
+.install-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.9rem;
+  align-items: center;
+}
+
+.install-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 13px;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+
+.install-title {
+  font-family: var(--heading);
+  font-size: 1.2rem;
+  line-height: 1.2;
   margin: 0;
+}
+
+.install-head p {
+  margin: 0.15rem 0 0;
   color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.install-close {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  align-self: start;
+  margin: -0.45rem -0.6rem 0 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.install-close:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.install svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.install-points,
+.install-steps {
+  list-style: none;
+  margin: 1rem 0 1.1rem;
+  padding: 0.75rem 0 0;
+  border-top: 1px dashed var(--rule);
+  display: grid;
+  gap: 0.5rem;
+  font-size: 0.95rem;
+}
+
+.install-points li {
+  display: grid;
+  grid-template-columns: 1.25rem 1fr;
+  gap: 0.5rem;
+  align-items: start;
+}
+
+.install-points svg {
+  margin-top: 0.2rem;
+  color: var(--ok);
+  stroke-width: 2.4;
+}
+
+.install-steps {
+  counter-reset: step;
+  gap: 0.65rem;
+}
+
+.install-steps li {
+  display: grid;
+  grid-template-columns: 1.6rem 1fr;
+  gap: 0.6rem;
+  align-items: center;
+  counter-increment: step;
+}
+
+.install-steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.install-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.install-key svg {
+  color: var(--link);
+  stroke-width: 1.7;
+}
+
+.install-foot {
+  margin: 0 0 0.9rem;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.install-head + .install-foot {
+  margin-top: 1rem;
+}
+
+.install-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+@media (max-width: 699px) {
+  .install {
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+
+  .install-row .button {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+
+  .install-row .button-primary {
+    min-height: 3rem;
+  }
+
+  /* Room at the end of the page, so the sheet never hides its last lines. */
+  .install-open body {
+    padding-bottom: 22rem;
+  }
+}
+
+@media (min-width: 700px) {
+  .install {
+    right: 1.5rem;
+    bottom: 1.5rem;
+    width: 23.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .install {
+    animation: install-in 0.25s ease-out;
+  }
+
+  @keyframes install-in {
+    from {
+      transform: translateY(1.5rem);
+      opacity: 0;
+    }
+  }
+}
+
+/* "Saved on this device" after an app is saved for use without internet. */
+.app-toast {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: 1.5rem;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(32rem, calc(100vw - 2rem));
+  margin: 0;
+  padding: 0.7rem 1rem;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--sheet);
+  font-size: 0.95rem;
+}
+
+.app-toast:empty {
+  display: none;
 }
 
 .licences {

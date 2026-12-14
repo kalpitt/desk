@@ -183,6 +183,11 @@ export function openWith(def: ToolDefinition): Record<string, string[]> | null {
 }
 
 /** Where a tool's manifest is served. */
+/** The list of code files a tool's page fetches in the background (scripts/apps.ts writes it). */
+export function warmUpPath(app: string): string {
+  return `/apps/${app}.code.json`;
+}
+
 export function manifestPath(app: string): string {
   return `/apps/${app}.webmanifest`;
 }

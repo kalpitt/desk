@@ -43,12 +43,14 @@ async function savedApps(): Promise<string[]> {
   return Array.isArray(list) ? list.filter((a): a is string => typeof a === 'string' && a in PLAN.apps) : [];
 }
 
-async function rememberApp(app: string): Promise<void> {
+/** Adds an app to the saved list. Resolves to whether it is new there (saved for the first time on this device). */
+async function rememberApp(app: string): Promise<boolean> {
   const list = new Set(await savedApps());
-  if (list.has(app)) return;
+  if (list.has(app)) return false;
   list.add(app);
   const body = JSON.stringify([...list].sort());
   await (await caches.open(SAVED_CACHE)).put(SAVED_KEY, new Response(body, { headers: { 'Content-Type': 'application/json' } }));
+  return true;
 }
 
 /** Fetches and stores every file an app needs that this build's cache does not hold yet. */
@@ -89,8 +91,8 @@ sw.addEventListener('message', (e) => {
     (async () => {
       try {
         await fill([app]);
-        await rememberApp(app);
-        port?.postMessage({ ok: true });
+        const fresh = await rememberApp(app);
+        port?.postMessage({ ok: true, fresh });
       } catch {
         port?.postMessage({ ok: false });
       }

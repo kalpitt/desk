@@ -8,7 +8,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ToolDefinition } from '../src/shell/types.ts';
 import type { OfflinePlan } from '../src/app/plan.ts';
-import { DESK_SHORTCUTS, deskManifest, manifestPath, toolManifest } from '../src/site/apps.ts';
+import { DESK_SHORTCUTS, deskManifest, manifestPath, toolManifest, warmUpPath } from '../src/site/apps.ts';
 
 /** The app a page belongs to: "desk" for the home, category and privacy pages, else the tool's slug. */
 export const DESK_APP = 'desk';
@@ -82,6 +82,13 @@ export async function writeApps({ dist, root, tools, categoryPages }: AppsInput)
   const shared = await closure(dist, [OFFLINE_PAGE]);
   const apps: Record<string, string[]> = { [DESK_APP]: await closure(dist, ['/', ...categoryPages, '/privacy']) };
   for (const t of visible) apps[t.slug] = await closure(dist, [`/${t.slug}`]);
+  // The code a tool runs with, for its page to fetch in the background (src/app/app.ts, warmUp): once it is in the
+  // browser's own cache, the tool keeps working in that tab if the connection drops. Pages, styles and fonts are
+  // left out: the page has loaded them already.
+  for (const t of visible) {
+    const code = apps[t.slug]!.filter((f) => /^\/assets\/.+\.(js|wasm)$/.test(f));
+    await writeFile(join(dist, warmUpPath(t.slug).slice(1)), JSON.stringify(code) + '\n');
+  }
 
   const hash = createHash('sha256');
   const every = new Set([...shared, ...Object.values(apps).flat()]);

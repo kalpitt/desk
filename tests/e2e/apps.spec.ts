@@ -94,9 +94,44 @@ test.describe('the install offer', () => {
     await page.getByLabel('Your text').fill('Two words');
     await expect(page.locator('[data-metrics] dd').first()).toHaveText('2');
     await expect(offer).toBeVisible();
-    await expect(offer).toContainText('works without internet');
-    await offer.getByRole('button', { name: 'Install Word counter as an app' }).click();
+    await expect(offer).toContainText('Use Word counter often?');
+    await expect(offer).toContainText('Works without internet once installed');
+    await offer.getByRole('button', { name: 'Install app' }).click();
     expect(await page.evaluate(() => (window as unknown as { __prompted: number }).__prompted)).toBe(1);
+    // Answered in the browser's own box: the offer goes away.
+    await expect(offer).toBeHidden();
+    await expectClean(page, w);
+  });
+
+  test('Not now keeps it away for that tool, also after a reload, but not for other tools', async ({ page }) => {
+    const w = await watch(page);
+    await page.goto('/word-counter');
+    await ready(page);
+    await firePrompt(page);
+    await page.getByLabel('Your text').fill('Two words');
+    const offer = page.getByRole('complementary', { name: 'Install as an app' });
+    await offer.getByRole('button', { name: 'Not now' }).click();
+    await expect(offer).toBeHidden();
+    const until = Number(await page.evaluate(() => localStorage.getItem('desk-install-later:word-counter')));
+    expect(until - Date.now()).toBeGreaterThan(29 * 24 * 60 * 60 * 1000);
+    expect(until - Date.now()).toBeLessThanOrEqual(30 * 24 * 60 * 60 * 1000);
+
+    await page.reload();
+    await ready(page);
+    await firePrompt(page);
+    await page.getByLabel('Your text').fill('Three words now');
+    await expect(page.locator('[data-metrics] dd').first()).toHaveText('3');
+    await expect(offer).toBeHidden();
+
+    // The close button does the same, and another tool still offers itself.
+    await page.goto('/case-converter');
+    await ready(page);
+    await firePrompt(page);
+    await page.getByLabel('Your text').fill('Some text');
+    await expect(offer).toBeVisible();
+    await offer.getByRole('button', { name: 'Close' }).click();
+    await expect(offer).toBeHidden();
+    expect(await page.evaluate(() => localStorage.getItem('desk-install-later:case-converter'))).not.toBeNull();
     await expectClean(page, w);
   });
 
@@ -135,9 +170,110 @@ test.describe('on an iPhone', () => {
     await ready(page);
     await page.getByLabel('Your text').fill('Two words');
     const offer = page.getByRole('complementary', { name: 'Install as an app' });
-    await expect(offer).toContainText('To keep Word counter on your Home Screen: tap Share, then Add to Home Screen.');
-    await expect(offer.getByRole('button')).toBeHidden();
+    await expect(offer).toContainText('Add it to your Home Screen.');
+    await expect(offer.getByRole('listitem')).toHaveText(["Tap Share in Safari's toolbar", 'Choose Add to Home Screen']);
+    await expect(offer).toContainText('Then open Word counter once from there while you are online. After that it works without internet.');
+    await expect(offer.getByRole('button', { name: 'Install app' })).toBeHidden();
+    await expect(offer.getByRole('button', { name: 'Not now' })).toBeVisible();
     await expectClean(page, w);
+  });
+});
+
+test.describe("inside Instagram's own browser", () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 Instagram 360.0.0.0.0 Android' });
+
+  test('says to open the page in a browser, with no install button', async ({ page }) => {
+    const w = await watch(page);
+    await page.goto('/word-counter');
+    await ready(page);
+    await page.getByLabel('Your text').fill('Two words');
+    const offer = page.getByRole('complementary', { name: 'Install as an app' });
+    await expect(offer).toContainText('Open this page in your browser to install it.');
+    await expect(offer).toContainText('open this page in Chrome or Safari');
+    await expect(offer.getByRole('button', { name: 'Install app' })).toBeHidden();
+    await expect(offer.getByRole('listitem')).toHaveCount(0);
+    await expectClean(page, w);
+  });
+});
+
+/** Waits until the page has fetched, in the background, every code file its tool runs with (src/app/app.ts). */
+async function warmedUp(page: Page, tool: string) {
+  const list = (await (await page.request.get(`/apps/${tool}.code.json`)).json()) as string[];
+  expect(list.some((f) => f.includes(`worker-${tool}`))).toBe(true);
+  await expect
+    .poll(
+      () =>
+        page.evaluate((files) => {
+          const done = new Set(performance.getEntriesByType('resource').filter((e) => (e as PerformanceResourceTiming).responseEnd > 0).map((e) => new URL(e.name).pathname));
+          return files.filter((f) => !done.has(f));
+        }, list),
+      { timeout: 30_000 },
+    )
+    .toEqual([]);
+}
+
+/** watch() without routing: other hosts, console errors and CSP violations, for expectClean. */
+async function listen(page: Page): Promise<Awaited<ReturnType<typeof watch>>> {
+  const w = { external: [] as string[], consoleErrors: [] as string[], cspViolations: [] as string[] };
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (e) => {
+      (window as unknown as { __csp: string[] }).__csp ??= [];
+      (window as unknown as { __csp: string[] }).__csp.push(`${e.violatedDirective} ${e.blockedURI}`);
+    });
+  });
+  page.on('request', (r) => {
+    const url = new URL(r.url());
+    if (url.hostname !== '127.0.0.1' && url.protocol !== 'blob:' && url.protocol !== 'data:') w.external.push(url.href);
+  });
+  page.on('console', (m) => {
+    if (m.type() === 'error') w.consoleErrors.push(m.text());
+  });
+  page.on('pageerror', (e) => w.consoleErrors.push(e.message));
+  return w;
+}
+
+const twoPdfs = [
+  { name: 'one.pdf', mimeType: 'application/pdf', buffer: Buffer.from(makePdf('Tab one')) },
+  { name: 'two.pdf', mimeType: 'application/pdf', buffer: Buffer.from(makePdf('Tab two')) },
+];
+
+test.describe('in a browser tab, not installed', () => {
+  test('a tool opened with internet still works when the connection drops', async ({ page, context, browserName }) => {
+    if (!offlineTestable(browserName)) return;
+    // watch() routes every request, and Playwright turns the browser's cache off for a page with routing. This
+    // test is about that cache, so it records the same things by listening instead.
+    const w = await listen(page);
+    await page.goto('/merge-pdf');
+    await ready(page);
+    await warmedUp(page, 'merge-pdf');
+    await context.setOffline(true);
+    await page.locator('[data-file-input]').setInputFiles(twoPdfs);
+    await page.getByRole('button', { name: 'Merge PDFs' }).click();
+    await expect(page.locator('[data-metrics]')).toContainText('Pages2');
+    const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: /^Download/ }).first().click()]);
+    const doc = await getDocument({ data: new Uint8Array(await readFile((await d.path())!)), verbosity: 0 }).promise;
+    expect(doc.numPages).toBe(2);
+    await context.setOffline(false);
+    await expectClean(page, w);
+  });
+
+  test('when the code could not be fetched before the connection dropped, it says so plainly', async ({ page, context, browserName }) => {
+    if (!offlineTestable(browserName)) return;
+    const w = await watch(page);
+    // As if the connection dropped before the background fetch: no list of code files arrives.
+    await page.route('**/apps/merge-pdf.code.json', (r) => r.abort());
+    await page.goto('/merge-pdf');
+    await ready(page);
+    await context.setOffline(true);
+    await page.locator('[data-file-input]').setInputFiles(twoPdfs);
+    await page.getByRole('button', { name: 'Merge PDFs' }).click();
+    await expect(page.getByRole('alert')).toHaveText(
+      'You are offline, and this tool is not saved on this device. Connect to the internet and try again. To use it without internet, install it as an app and open it once while online.',
+    );
+    await context.setOffline(false);
+    // No request left the site; the only console errors are the aborted list and the tool's code failing to load.
+    expect(w.external).toEqual([]);
+    for (const e of w.consoleErrors) expect(e).toMatch(/net::ERR_|Failed to load|NetworkError|network connection|Load failed/i);
   });
 });
 
@@ -148,6 +284,7 @@ test.describe('installed apps without internet', () => {
     await page.goto('/merge-pdf');
     await ready(page);
     await install(page, 'merge-pdf');
+    await expect(page.getByRole('status').filter({ hasText: 'Saved on this device' })).toHaveText('Saved on this device. Merge PDF now works without internet.');
     const res = await offline(context, page, '/merge-pdf');
     expect(res?.headers()['content-security-policy']).toContain("default-src 'none'");
     await ready(page);

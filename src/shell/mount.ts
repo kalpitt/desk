@@ -191,7 +191,9 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     const name = fileIndex === undefined ? undefined : list[fileIndex]?.name;
     if (name !== undefined) ctx.fileName = name;
     say('');
-    error.textContent = copy.error(code, ctx);
+    // With no connection, an unexplained failure is almost always the tool's code that could not be fetched:
+    // it loads when the button is pressed, and only an installed app keeps a copy on the device.
+    error.textContent = code === 'failed' && !navigator.onLine ? copy.offlineFailed : copy.error(code, ctx);
   };
 
   const clearError = () => {
