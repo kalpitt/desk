@@ -54,6 +54,13 @@ export const copy = {
   handoffNotText: 'The file you chose on the home page is not plain text, so it was not put in the box. Paste the text or choose another file.',
   handoffText: (name: string) => `The text of ${name} is in the box.`,
 
+  // The file card at the top of a tool once it has files (docs/design/file-loaded.md).
+  replaceFile: 'Replace file',
+  addFiles: 'Add more files',
+  addFolder: 'Add a folder',
+  fileCount: (n: number) => (n === 1 ? '1 file' : `${formatNumber(n)} files`),
+  needMore: (n: number) => `Add at least ${formatNumber(n)} more ${n === 1 ? 'file' : 'files'}.`,
+
   // Installable apps (src/app/app.ts). The offer is a sheet shown on a tool page only after the tool has worked once.
   installLabel: 'Install as an app',
   installTitle: (tool: string) => `Use ${tool} often?`,

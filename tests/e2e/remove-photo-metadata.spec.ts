@@ -37,6 +37,9 @@ test('shows the location and camera found, and the cleaned photos hold none of i
   expect(report).toContain('Location where it was taken: 12.97160, 77.59460');
   expect(report).toContain('Camera serial number: SN-000123');
   expect(report).toContain('परिवार ₹.jpg: removed');
+  // The point is what was taken out, not file size: no "smaller" wording next to the downloads.
+  await expect(page.locator('[data-downloads]')).not.toContainText('smaller');
+  await expect(page.locator('[data-downloads] .file-size').first()).toHaveText(/^\d+(\.\d+)? (bytes|KB)$/);
 
   const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download holiday-cleaned-by-desk.jpg' }).click()]);
   const first = new Uint8Array(await readFile((await d.path())!));

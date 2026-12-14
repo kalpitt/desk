@@ -226,7 +226,22 @@ main {
   text-align: center;
 }
 
-.dropzone[data-over='true'] {
+/* The drop zone and the chosen files (docs/design/file-loaded.md). */
+.intake {
+  position: relative;
+}
+
+.intake > .wait-frame {
+  display: none;
+}
+
+.chooser {
+  position: relative;
+  display: inline-flex;
+}
+
+.intake[data-over='true']:not([data-filled]) .dropzone,
+.intake[data-filled][data-over='true'] {
   border-color: var(--link);
   background: #f3f6fa;
 }
@@ -372,11 +387,154 @@ main {
   color: var(--ink-soft);
 }
 
+/* With files: a small card that looks like the home page's file card, so the work comes right after the title. */
+.intake[data-filled] {
+  display: flex;
+  flex-direction: column;
+  padding: 0.6rem clamp(0.75rem, 3vw, 1.25rem);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+}
+
+.intake[data-filled] .dropzone {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  padding: 0;
+  border: 0;
+}
+
+.intake[data-filled] .file-card-tag {
+  margin-right: auto;
+}
+
+.intake[data-filled] .chooser:has(.button-quiet) {
+  margin-right: -0.6rem;
+}
+
+.intake[data-filled] .dropzone-hint,
+.intake[data-filled] .runs-here,
+.intake[data-filled] .limits:not([data-limits-many]) {
+  display: none;
+}
+
+/* Plain text, so showing it after the files does not change the Tab order. */
+.intake[data-filled] .limits {
+  order: 1;
+  margin: 0.35rem 0 0;
+}
+
+.intake[data-filled] .file-list {
+  margin: 0;
+}
+
+.intake[data-filled] .file-list:empty {
+  display: none;
+}
+
+.intake[data-filled] .file-list li:last-child {
+  border-bottom: 0;
+}
+
+.intake[data-filled] .file-list li {
+  background: none;
+}
+
+.intake[data-filled] .file-main {
+  flex-basis: 8rem;
+}
+
+.intake[data-filled] .file-actions:last-child {
+  margin-right: -0.6rem;
+}
+
+.intake-more {
+  margin: 0.35rem 0 0;
+  font-weight: 600;
+}
+
+.intake-more[hidden] {
+  display: none;
+}
+
+/*
+ * Files on their way from the home page: an empty card the size of a file card with one file, with the ink line
+ * going round, so the page never shows the empty drop zone first and does not jump when the file lands. Before
+ * ToolShell runs, src/shell/handoff-mark.ts marks the page (data-handoff); then ToolShell's data-arriving.
+ * Nothing inside is shown, so there is nothing to read or press for that moment.
+ */
+[data-handoff] [data-tool-shell]:not([data-settled]) :is([data-region-empty], [data-marks-empty], [data-form-status], [data-pages-status]),
+[data-tool-shell][data-arriving] :is([data-region-empty], [data-marks-empty], [data-form-status], [data-pages-status]) {
+  /* "Choose a picture to see it here" would ask for the file that is on its way. */
+  visibility: hidden;
+}
+
+[data-handoff] [data-tool-shell]:not([data-settled]) .intake,
+[data-tool-shell][data-arriving] .intake {
+  min-height: 8.45rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+}
+
+[data-handoff] [data-tool-shell]:not([data-settled]) .intake > :not(.wait-frame),
+[data-tool-shell][data-arriving] .intake > :not(.wait-frame) {
+  display: none;
+}
+
+[data-handoff] [data-tool-shell]:not([data-settled]) .intake > .wait-frame,
+[data-tool-shell][data-arriving] .intake > .wait-frame {
+  display: block;
+}
+
+[data-handoff] [data-tool-shell]:not([data-settled]) .intake .wait-line,
+[data-tool-shell][data-arriving] .intake .wait-line {
+  stroke-width: 2;
+  /* The wait screen's moving dash: alive, without a made-up number. */
+  stroke-dasharray: 60 940;
+  animation: wait-dash 2.4s linear infinite;
+}
+
+/* Files brought from the home page: the same ink line as on the home page's card traces the edge once. */
+.intake[data-from-home] > .wait-frame {
+  display: block;
+}
+
+.intake[data-from-home] > .wait-frame .wait-line {
+  stroke-width: 2;
+  stroke-dashoffset: 0;
+  animation: intake-trace 0.7s ease-in-out;
+}
+
+@keyframes intake-trace {
+  from {
+    stroke-dashoffset: 1000;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intake[data-from-home] > .wait-frame .wait-line {
+    animation: none;
+  }
+
+  /* As on the wait screen: a plain card, no line, while the file is on its way. */
+  [data-handoff] [data-tool-shell]:not([data-settled]) .intake .wait-line,
+  [data-tool-shell][data-arriving] .intake .wait-line {
+    animation: none;
+    stroke-dasharray: 1000;
+    stroke-dashoffset: 1000;
+  }
+}
+
 .options {
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   margin: 1rem 0;
   padding: 0.75rem 1rem 1rem;
+  /* A fieldset is never narrower than its widest option unless told so: that pushed 320px phones sideways. */
+  min-width: 0;
 }
 
 .options legend {
