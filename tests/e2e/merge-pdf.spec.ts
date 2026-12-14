@@ -59,6 +59,8 @@ test('merges files in the order shown, with text selectable and a bookmark per f
   await expect(page.locator('[data-metrics]')).toContainText('Pages3');
   await expect(page.locator('[data-sizes]')).toBeHidden();
   await expect(page.locator('[data-stage="result"]')).not.toContainText('smaller');
+  // A file result has no text, so no Copy text or text Download buttons.
+  await expect(page.getByRole('button', { name: 'Copy text' })).toBeHidden();
   // Named after the first file as shown after reordering, not the first one chosen.
   const result = await inspect(await download(page, 'second-merged-by-desk.pdf'));
   expect(result.texts).toEqual(['Page from second', 'Page from first', 'Page from third']);
