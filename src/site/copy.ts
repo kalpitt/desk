@@ -73,9 +73,8 @@ export const copy = {
   installMacFileWhere: 'in the menu bar',
   installMacAdd: 'Add to Dock',
   installManualNote: (tool: string) => `Then open ${tool} once from there while you are online. After that it works without internet.`,
-  installInAppTitle: (browser: string) => `Open in ${browser} to install`,
   installInAppLead: (app: string | null, browser: string) =>
-    `${app ? `You are in ${app}'s browser.` : 'You are in an app\'s own browser.'} Tap ⋯ and choose to open this page in ${browser}.`,
+    `${app ? `You are in ${app}'s browser.` : 'You are in an app\'s own browser.'} To install it, tap ⋯ and open this page in ${browser}.`,
   offlineReady: (tool: string) => `Saved on this device. ${tool} now works without internet.`,
   offlineReadyDesk: 'Saved on this device. Desk opens without internet, and each tool is saved the first time you open it here.',
   offlineSaveFailed: 'This app could not be saved for use without internet. Open it again while you are online.',

@@ -126,7 +126,6 @@ function mountInstall(root: HTMLElement, tool: string): void {
   const button = root.querySelector<HTMLButtonElement>('[data-install-button]');
   const lead = root.querySelector<HTMLElement>('[data-install-lead]');
   const foot = root.querySelector<HTMLElement>('[data-install-foot]');
-  const title = root.querySelector<HTMLElement>('[data-install-title]');
   if (!button || !lead || !foot) return;
   const name = root.dataset.installName ?? '';
   let prompt: InstallPromptEvent | null = null;
@@ -149,7 +148,6 @@ function mountInstall(root: HTMLElement, tool: string): void {
     for (const el of root.querySelectorAll<HTMLElement>('[data-install-way]')) el.hidden = el.dataset.installWay !== w;
     button.hidden = w !== 'prompt';
     const browser = outsideBrowser();
-    if (title) title.textContent = w === 'in-app' ? copy.installInAppTitle(browser) : copy.installTitle(name);
     lead.textContent =
       w === 'ios' ? copy.installIosLead : w === 'mac-safari' ? copy.installMacLead : w === 'in-app' ? copy.installInAppLead(inAppBrowser(), browser) : copy.installLead;
     foot.hidden = w === 'prompt' || w === 'in-app';

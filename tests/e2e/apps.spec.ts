@@ -193,8 +193,8 @@ test.describe("inside Instagram's own browser", () => {
     await ready(page);
     await page.getByLabel('Your text').fill('Two words');
     const offer = page.getByRole('complementary', { name: 'Install as an app' });
-    await expect(offer).toContainText('Open in Chrome to install');
-    await expect(offer).toContainText("You are in Instagram's browser. Tap ⋯ and choose to open this page in Chrome.");
+    await expect(offer).toContainText('Use Word counter often?');
+    await expect(offer).toContainText("You are in Instagram's browser. To install it, tap ⋯ and open this page in Chrome.");
     // An arrow points to the app's own menu in the corner of the screen.
     await expect(page.locator('.install-pointer')).toBeVisible();
     await expect(offer.getByRole('button', { name: 'Install app' })).toBeHidden();

@@ -350,7 +350,7 @@ function installSheet(t: ToolDefinition): Safe | '' {
   if (!APP_LABELS[t.slug]) return '';
   const key = (label: string, icon?: Safe) => html`<span class="install-key">${icon ?? ''}${label}</span>`;
   return html`<aside class="install" aria-label="${copy.installLabel}" data-install data-install-name="${t.name}" hidden>
-<div class="install-head"><img class="install-icon" src="${iconPath(t.slug, '192')}" alt="" width="56" height="56" loading="lazy"><div><h2 class="install-title" data-install-title>${copy.installTitle(t.name)}</h2><p data-install-lead></p></div><button type="button" class="install-close" data-install-later aria-label="${copy.installClose}">${CLOSE}</button></div>
+<div class="install-head"><img class="install-icon" src="${iconPath(t.slug, '192')}" alt="" width="56" height="56" loading="lazy"><div><h2 class="install-title">${copy.installTitle(t.name)}</h2><p data-install-lead></p></div><button type="button" class="install-close" data-install-later aria-label="${copy.installClose}">${CLOSE}</button></div>
 <ul class="install-points" data-install-way="prompt">${copy.installPoints(t.name).map((p) => html`<li>${TICK}<span>${p}</span></li>`)}</ul>
 <ol class="install-steps" data-install-way="ios" hidden><li><span>${copy.installStepTap} ${key(copy.installIosShare, SHARE)} ${copy.installStepIosShare}</span></li><li><span>${copy.installStepChoose} ${key(copy.installIosAdd, ADD)}</span></li></ol>
 <ol class="install-steps" data-install-way="mac-safari" hidden><li><span>${copy.installStepChoose} ${key(copy.installMacFile)} ${copy.installMacFileWhere}</span></li><li><span>${copy.installStepChoose} ${key(copy.installMacAdd)}</span></li></ol>
