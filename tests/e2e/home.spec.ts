@@ -117,8 +117,7 @@ test('the popular tools sit under the headline, in the first screen, and lead to
   const popular = page.getByRole('navigation', { name: 'Popular' });
   await expect(popular.getByRole('link')).toHaveText(['Compress image', 'Merge PDF', 'Remove photo metadata', 'Compress PDF']);
   // Seen without scrolling, on a phone too.
-  const height = page.viewportSize()!.height;
-  for (const box of await popular.getByRole('link').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom))) expect(box).toBeLessThanOrEqual(height);
+  for (const link of await popular.getByRole('link').all()) await expect(link).toBeInViewport({ ratio: 1 });
   await popular.getByRole('link', { name: 'Merge PDF' }).click();
   await expect(page).toHaveURL(/\/merge-pdf$/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Merge PDF');
