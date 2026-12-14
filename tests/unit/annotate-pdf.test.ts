@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
 import { dragHandle, marksValue, MAX_MARK_TEXT, MAX_MARKS, moveMark, newMark, parseMarks, type Mark } from '../../src/shell/marks.ts';
 import { annotatePdf, fontRuns, wrapText, type DrawText } from '../../src/tools/annotate-pdf/annotate.ts';
+import { MAX_PICTURE_PIXELS, pictureShrink } from '../../src/tools/annotate-pdf/picture.ts';
 import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
 import { photo, storedPng } from '../support/images.ts';
 
@@ -245,5 +246,16 @@ describe('adding marks to a PDF', () => {
     for (const f of hostileFiles().filter((h) => h.name.endsWith('.pdf'))) {
       await expect(run(f.bytes, [mark({})]), f.name).rejects.toBeInstanceOf(ToolError);
     }
+  });
+});
+
+describe('picture of text size', () => {
+  it('keeps a picture of text within the pixel budget, at the same shape', () => {
+    expect(pictureShrink(2_000, 500)).toBe(1);
+    const k = pictureShrink(8_000, 8_000);
+    expect(k).toBeLessThan(1);
+    expect(Math.round(8_000 * k) * Math.round(8_000 * k)).toBeLessThanOrEqual(MAX_PICTURE_PIXELS * 1.001);
+    // Four bytes a pixel while it is drawn: at most 64 MB, not the 256 MB an 8,000 x 8,000 picture would take.
+    expect(MAX_PICTURE_PIXELS * 4).toBeLessThanOrEqual(64 * 1024 * 1024);
   });
 });

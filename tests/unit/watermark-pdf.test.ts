@@ -4,12 +4,14 @@
 import { degrees, PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, it } from 'vitest';
+import { ToolError } from '../../src/shell/errors.ts';
 import { parsePages } from '../../src/tools/rotate-pdf/pages.ts';
 import { layout } from '../../src/tools/watermark-image/layout.ts';
 import { marksOnPage } from '../../src/tools/watermark-pdf/place.ts';
 import { watermarkPdf, type MarkImage } from '../../src/tools/watermark-pdf/stamp.ts';
 import { storedPng } from '../support/images.ts';
-import { makeLockedPdf } from '../fixtures/hostile.ts';
+import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
+import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
 
 async function makeDoc(pages: number, setup?: (doc: PDFDocument, i: number) => void): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -111,5 +113,16 @@ describe('stamping', () => {
     const opts = { place: 'center' as const, size: 0.5, opacity: 0.3 };
     await expect(watermarkPdf({ name: 'a.pdf', bytes: pdf }, 0, logo, { ...opts, pages: parsePages('3') })).rejects.toMatchObject({ code: 'bad-pages' });
     await expect(watermarkPdf({ name: 'x.pdf', bytes: makeLockedPdf() }, 0, logo, { ...opts, pages: parsePages('') })).rejects.toMatchObject({ code: 'locked' });
+  });
+
+  it('handles every hostile file with a code, never a crash', async () => {
+    const opts = { place: 'center' as const, size: 0.5, opacity: 0.3, pages: parsePages('') };
+    for (const f of hostileFiles()) {
+      const code = await watermarkPdf({ name: f.name, bytes: f.bytes }, 0, logo, opts).then(
+        () => 'ok',
+        (e: unknown) => (e instanceof ToolError ? `${e.code}@${e.fileIndex}` : `unexpected: ${String(e)}`),
+      );
+      expect(code, f.name).toBe(pdfToolOutcome(f.name));
+    }
   });
 });

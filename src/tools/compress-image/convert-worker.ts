@@ -5,6 +5,7 @@ import { defineWorker } from '../../shell/worker-host.ts';
 import { codecs, decoder, preview } from './browser.ts';
 import { convertImage, parseColour, type Target } from './convert.ts';
 import { outputBudget } from './pixels.ts';
+import { asBlob, outputSize } from '../../shell/output-blob.ts';
 
 export function convertWorker(target: Target, defaultQuality: number): void {
   defineWorker(async (input, options, ctx) => {
@@ -19,12 +20,12 @@ export function convertWorker(target: Target, defaultQuality: number): void {
       ctx.progress(i / n, { file: i });
       const r = await convertImage(f, i, target, { quality, background }, { codecs, decoder }, (part) => ctx.progress((i + part) / n, { file: i }));
       spend(r.file.bytes.byteLength, i);
-      files.push(r.file);
+      files.push(asBlob(r.file));
       firstFrame ||= r.firstFrameOnly;
       ctx.progress((i + 1) / n, { file: i });
     }
     const before = input.files.reduce((s, f) => s + f.bytes.byteLength, 0);
-    const after = files.reduce((s, f) => s + f.bytes.byteLength, 0);
+    const after = files.reduce((s, f) => s + outputSize(f), 0);
     return { files, sizes: { before, after }, ...(firstFrame ? { notice: 'first-frame' as const } : {}) };
   }, preview);
 }

@@ -3,6 +3,7 @@ import type { OutputFile } from '../../shell/types.ts';
 import { defineWorker } from '../../shell/worker-host.ts';
 import { previewPdf } from '../merge-pdf/preview.ts';
 import { checkPasswords, protectPdf } from './protect.ts';
+import { asBlob } from '../../shell/output-blob.ts';
 
 defineWorker(async (input, options, ctx) => {
   if (input.kind !== 'files' || input.files.length === 0) throw new ToolError('no-input');
@@ -12,7 +13,7 @@ defineWorker(async (input, options, ctx) => {
   for (const [i, f] of input.files.entries()) {
     ctx.progress(i / n, { file: i });
     const bytes = await protectPdf(f, i, password);
-    files.push({ ext: 'pdf', from: i, type: 'application/pdf', bytes: bytes.slice().buffer });
+    files.push(asBlob({ ext: 'pdf', from: i, type: 'application/pdf', bytes: bytes.slice().buffer }));
     ctx.progress((i + 1) / n, { file: i });
   }
   return { files };

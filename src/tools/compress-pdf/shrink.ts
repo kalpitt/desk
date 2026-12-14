@@ -175,8 +175,8 @@ function maskRefs(doc: PDFDocument): Set<PDFRef> {
 
 /** Layers that can sit in front of a JPEG, by their full and short names. */
 const LAYERS: Record<string, (data: Uint8Array) => Uint8Array | null> = {
-  ASCII85Decode: ascii85,
-  A85: ascii85,
+  ASCII85Decode: (data) => ascii85(data, LIMITS.maxUnpackedBytes),
+  A85: (data) => ascii85(data, LIMITS.maxUnpackedBytes),
   ASCIIHexDecode: asciiHex,
   AHx: asciiHex,
   FlateDecode: inflateCapped,

@@ -4,6 +4,7 @@ import { defineWorker } from '../../shell/worker-host.ts';
 import { previewPdf } from '../merge-pdf/preview.ts';
 import { parsePages } from './pages.ts';
 import { rotatePdf } from './rotate.ts';
+import { asBlob } from '../../shell/output-blob.ts';
 
 defineWorker(async (input, options, ctx) => {
   if (input.kind !== 'files' || input.files.length === 0) throw new ToolError('no-input');
@@ -14,7 +15,7 @@ defineWorker(async (input, options, ctx) => {
   for (const [i, f] of input.files.entries()) {
     ctx.progress(i / n, { file: i });
     const r = await rotatePdf(f, i, turn, pages);
-    files.push({ ext: 'pdf', from: i, type: 'application/pdf', bytes: r.bytes.slice().buffer });
+    files.push(asBlob({ ext: 'pdf', from: i, type: 'application/pdf', bytes: r.bytes.slice().buffer }));
     ctx.progress((i + 1) / n, { file: i });
   }
   return { files };
