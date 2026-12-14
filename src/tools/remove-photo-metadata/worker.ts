@@ -16,7 +16,8 @@ defineWorker(async (input, _options, ctx) => {
   for (const [i, f] of input.files.entries()) {
     ctx.progress(i / n, { file: i });
     const r = stripMetadata(f.bytes, i);
-    files.push({ ext: EXT[r.kind], from: i, type: MIME[r.kind], bytes: r.bytes.slice().buffer, before: f.bytes.byteLength });
+    // No "before" size: this tool is about what was taken out, not about making the file smaller.
+    files.push({ ext: EXT[r.kind], from: i, type: MIME[r.kind], bytes: r.bytes.slice().buffer });
     if (text.length > 0) text.push('');
     text.push(...lines(f.name, r.report));
     ctx.progress((i + 1) / n, { file: i });
