@@ -114,6 +114,10 @@ test('a picture from the home page is shown first in Crop image, with the crop b
   await expect(page.locator('.dropzone-hint')).toBeHidden();
   await expect(card.locator('.wait-frame')).toBeVisible();
   await expect(page.locator('[data-region-stage] img')).toBeInViewport();
+  // Both pictures of the first file have finished loading. Replacing a picture while it still loads makes WebKit
+  // log its cancelled blob: load as a console error, which is noise, not a fault of the page.
+  await expect(page.locator('[data-region-stage] img')).toHaveJSProperty('complete', true);
+  await expect(page.locator('[data-file-list] .file-thumb img')).toHaveJSProperty('complete', true);
 
   // A file chosen here takes its place, and the ink line goes with the old one.
   await page.locator('[data-file-input]').setInputFiles([{ ...png, name: 'other.png' }]);
