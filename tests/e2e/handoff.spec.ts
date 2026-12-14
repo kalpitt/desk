@@ -89,9 +89,71 @@ test('one PDF in Merge PDF waits for a second file without an error', async ({ p
   await openTool(page, 'Merge PDF', '/merge-pdf');
   await expect(page.locator('[data-file-list] li')).toHaveCount(1);
   await expect(page.locator('[data-error]')).toHaveText('');
+  // Adding is the next step, so the card says so and the chooser is still the main button.
+  await expect(page.locator('[data-intake-more]')).toHaveText('Add at least 1 more file.');
+  await expect(page.locator('[data-status]')).toHaveText('1 file chosen. Add at least 1 more file.');
+  await expect(page.locator('label[for="file-input"]')).toHaveClass(/button-primary/);
   await page.locator('[data-file-input]').setInputFiles([pdf('two.pdf', 'Two')]);
   await expect(page.locator('[data-file-list] li')).toHaveCount(2);
+  await expect(page.locator('[data-intake-more]')).toBeHidden();
+  await expect(page.locator('label[for="file-input"]')).not.toHaveClass(/button-primary/);
   await expectClean(page, w);
+});
+
+test('a picture from the home page is shown first in Crop image, with the crop box in view without scrolling', async ({ page }) => {
+  const w = await watch(page);
+  await home(page, [{ ...png, buffer: Buffer.from(storedPng(photo(640, 480))) }]);
+  await openTool(page, 'Crop image', '/crop-image');
+  const card = page.locator('[data-intake]');
+  await expect(page.locator('[data-intake-home]')).toHaveText('Brought from the home page. Still on this device.');
+  await expect(page.locator('label[for="file-input"]')).toHaveText('Replace file');
+  await expect(page.locator('.dropzone-hint')).toBeHidden();
+  await expect(card.locator('.wait-frame')).toBeVisible();
+  await expect(page.locator('[data-region-stage] img')).toBeInViewport();
+
+  // A file chosen here takes its place, and the note goes with the old one.
+  await page.locator('[data-file-input]').setInputFiles([{ ...png, name: 'other.png' }]);
+  await expect(page.locator('[data-file-list] li')).toHaveText([/other\.png/]);
+  await expect(page.locator('[data-intake-home]')).toBeHidden();
+  await expect(card.locator('.wait-frame')).toBeHidden();
+  await expectClean(page, w);
+});
+
+test('while files are on their way the page does not ask for them, and a file chosen meanwhile wins', async ({ page }) => {
+  // Storage that answers late: the tool page waits for window.__go before the database opens.
+  await page.addInitScript(() => {
+    if (location.hash !== '#from-home') return;
+    const open = indexedDB.open.bind(indexedDB);
+    const late = { onsuccess: null, onerror: null, onupgradeneeded: null } as Record<string, unknown>;
+    IDBFactory.prototype.open = () => late as unknown as IDBOpenDBRequest;
+    (window as unknown as { __go: () => void }).__go = () => {
+      const r = open('desk-handoff', 1);
+      r.onsuccess = () => {
+        late.result = r.result;
+        (late.onsuccess as () => void)();
+      };
+    };
+  });
+  await home(page, [png]);
+  await page.locator('.card', { hasText: 'Crop image' }).getByRole('link').click();
+  await page.waitForURL((u) => u.pathname === '/crop-image');
+  await expect(page.locator('[data-intake-home]')).toHaveText('Bringing your file from the home page.');
+  await expect(page.locator('.dropzone-hint')).toBeHidden();
+  await page.locator('[data-file-input]').setInputFiles([{ ...png, name: 'newer.png' }]);
+  await page.evaluate(() => (window as unknown as { __go: () => void }).__go());
+  await expect(page.locator('[data-tool-shell]')).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('[data-file-list] li')).toHaveText([/newer\.png/]);
+  await expect(page.locator('[data-intake-home]')).toBeHidden();
+  await expect(page.locator('[data-error]')).toHaveText('');
+});
+
+test('with reduced motion the ink line round a file from the home page is there without moving', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await home(page, [png]);
+  await openTool(page, 'Crop image', '/crop-image');
+  const line = page.locator('[data-intake] .wait-line');
+  await expect(line).toBeVisible();
+  expect(await line.evaluate((el) => [getComputedStyle(el).animationName, parseFloat(getComputedStyle(el).strokeDashoffset)])).toEqual(['none', 0]);
 });
 
 test('a file the tool cannot open is reported as soon as the tool opens', async ({ page }) => {
@@ -153,6 +215,8 @@ test('when the browser blocks storage, the tool says to choose the file again', 
   await openTool(page, 'Compress image', '/compress-image');
   await expect(page.locator('[data-file-list] li')).toHaveCount(0);
   await expect(page.locator('[data-error]')).toHaveText(/did not reach this page/);
+  // The big drop zone is back, so there is a clear way to choose it again.
+  await expect(page.locator('.dropzone-hint')).toBeVisible();
   await expectClean(page, w);
 });
 

@@ -32,6 +32,10 @@ Plain static pages, built by our own small script. No framework, few dependencie
 
 A file dropped on the home page filters the tool cards (`src/site/home.ts`). A plain click on a card then hands the files to that tool, so nobody chooses them twice (`src/shell/handoff.ts`): opening a tool is a full page load, which drops every file in memory, so the home page puts the files in IndexedDB on the device and opens `/<tool>#from-home`. The tool page sees the mark, removes it from the address, takes the files and deletes them in one transaction, then adds them like any chosen file (and checks them at once). A text tool without a file option gets a text file's text in its box. Files are stored only on that click; a record not taken within two minutes is deleted by the next home page load or hand-off, and pages without the mark never open the database. WebKit refuses files in IndexedDB in private windows, so there their bytes are stored instead (up to 256 MB in all). If storage still fails, the tool page says to choose the file again. Clicks with a modifier key open a new tab without the files.
 
+## When a tool has files
+
+The drop zone, the limits line and the file list sit in one wrapper, `[data-intake]`. Once files are chosen, `renderIntake()` in `src/shell/mount.ts` turns it into a small file card, so the options and the button come right under the title. The whole card takes dropped files. Why, and every case looked at: [design/file-loaded.md](design/file-loaded.md).
+
 ## Adding a tool
 
 1. Make `src/tools/<slug>/tool.ts` exporting a `ToolDefinition` (see `src/shell/types.ts`). The folder name must equal the slug.

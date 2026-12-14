@@ -54,6 +54,15 @@ export const copy = {
   handoffNotText: 'The file you chose on the home page is not plain text, so it was not put in the box. Paste the text or choose another file.',
   handoffText: (name: string) => `The text of ${name} is in the box.`,
 
+  // The file card at the top of a tool once it has files (docs/design/file-loaded.md).
+  handoffArriving: 'Bringing your file from the home page.',
+  handoffHere: 'Brought from the home page. Still on this device.',
+  replaceFile: 'Replace file',
+  addFiles: 'Add more files',
+  addFolder: 'Add a folder',
+  fileCount: (n: number) => (n === 1 ? '1 file' : `${formatNumber(n)} files`),
+  needMore: (n: number) => `Add at least ${formatNumber(n)} more ${n === 1 ? 'file' : 'files'}.`,
+
   chooseFiles: (input: FileInput) => (input.multiple ? 'Choose files' : 'Choose a file'),
   dropHint: (input: FileInput) =>
     `${input.multiple ? 'or drop them here' : 'or drop it here'}. ${input.accepts.includes('any') ? (input.folders ? 'Any type of file, and whole folders.' : 'Any type of file.') : `${listKinds(input.accepts)} only.`}`,

@@ -183,11 +183,15 @@ ${t.input.file ? html`<div class="text-file">
   if (t.input.kind === 'none') return html``;
   const input = t.input;
   const accept = input.accepts.includes('any') ? '' : [...new Set(input.accepts.map((k) => ACCEPT_ATTR[k]))].join(',');
-  return html`<div class="dropzone" data-dropzone>
-<input type="file" id="file-input" class="visually-hidden"${accept ? html` accept="${accept}"` : ''}${input.multiple ? html` multiple` : ''} data-file-input>
-<label for="file-input" class="button button-primary">${copy.chooseFiles(input)}</label>${input.folders ? html`
-<input type="file" id="folder-input" class="visually-hidden" webkitdirectory multiple data-folder-input>
-<label for="folder-input" class="button">${copy.chooseFolder}</label>` : ''}${input.camera ? html`
+  // With files chosen, ToolShell turns this into a small file card (data-filled, docs/design/file-loaded.md).
+  return html`<div class="intake" data-intake>
+<svg class="wait-frame" aria-hidden="true" focusable="false"><rect class="wait-line" width="100%" height="100%" rx="4" pathLength="1000"></rect></svg>
+<div class="dropzone" data-dropzone>
+<p class="file-card-tag" data-intake-tag hidden></p>
+<span class="chooser"><input type="file" id="file-input" class="visually-hidden"${accept ? html` accept="${accept}"` : ''}${input.multiple ? html` multiple` : ''} data-file-input>
+<label for="file-input" class="button button-primary" data-choose>${copy.chooseFiles(input)}</label></span>${input.folders ? html`
+<span class="chooser"><input type="file" id="folder-input" class="visually-hidden" webkitdirectory multiple data-folder-input>
+<label for="folder-input" class="button" data-choose-folder>${copy.chooseFolder}</label></span>` : ''}${input.camera ? html`
 <button type="button" class="button" data-camera-start hidden>${copy.cameraStart}</button>` : ''}
 <p class="dropzone-hint">${copy.dropHint(input)}</p>
 <p class="runs-here">${copy.runsHere}</p>
@@ -200,8 +204,11 @@ ${t.input.file ? html`<div class="text-file">
 <button type="button" class="button" data-camera-stop>${copy.cameraStop}</button>
 </div>
 </div>` : ''}
-<p class="limits">${copy.fileLimits(input)}</p>
-<ul class="file-list" data-file-list aria-label="Chosen files"></ul>`;
+<p class="limits"${input.multiple ? html` data-limits-many` : ''}>${copy.fileLimits(input)}</p>
+<ul class="file-list" data-file-list aria-label="Chosen files"></ul>
+<p class="intake-more" data-intake-more hidden></p>
+<p class="file-card-local" data-intake-home hidden></p>
+</div>`;
 }
 
 function limitItems(t: ToolDefinition): Safe {

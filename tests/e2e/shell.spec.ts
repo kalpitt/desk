@@ -603,3 +603,117 @@ test('a picture result gets a preview that the browser can show; other files get
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBe(4);
   await expectClean(page, w);
 });
+
+// With a file chosen, the file comes first and the work right after it (docs/design/file-loaded.md).
+
+const intake = (page: Page) => page.locator('[data-intake]');
+
+/** Drops made-up files, as from the desktop, on an element. */
+async function drop(page: Page, target: string, names: string[]) {
+  const data = await page.evaluateHandle((names) => {
+    const dt = new DataTransfer();
+    for (const n of names) dt.items.add(new File(['%PDF-1.7 made up'], n, { type: 'application/pdf' }));
+    return dt;
+  }, names);
+  await page.locator(target).first().dispatchEvent('dragover', { dataTransfer: data });
+  await expect(intake(page)).toHaveAttribute('data-over', 'true');
+  await page.locator(target).first().dispatchEvent('drop', { dataTransfer: data });
+  await expect(intake(page)).not.toHaveAttribute('data-over');
+}
+
+test('a chosen file turns the big drop zone into a small card, and the options move up; Remove brings it back', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  const options = page.locator('fieldset.options');
+  const top = async () => (await options.boundingBox())!.y;
+  await expect(intake(page)).not.toHaveAttribute('data-filled');
+  await expect(page.locator('.dropzone-hint')).toBeVisible();
+  await expect(page.locator('[data-intake-tag]')).toBeHidden();
+  const before = await top();
+
+  await choose(page, [pdf('one.pdf')]);
+  await expect(page.locator('[data-intake-tag]')).toHaveText('1 file');
+  await expect(page.locator('.dropzone-hint')).toBeHidden();
+  await expect(page.locator('label[for="file-input"]')).toHaveText('Add more files');
+  // The file's own row is there too, and still the options are higher up than with the empty drop zone.
+  expect(await top()).toBeLessThan(before);
+  // This tool takes several files, so its limits stay in sight.
+  await expect(page.locator('.limits')).toBeVisible();
+  // Only files from the home page get the note and the ink line.
+  await expect(page.locator('[data-intake-home]')).toBeHidden();
+  await expect(intake(page).locator('.wait-frame')).toBeHidden();
+
+  await choose(page, [pdf('two.pdf')]);
+  await expect(page.locator('[data-intake-tag]')).toHaveText('2 files');
+
+  await page.getByRole('button', { name: 'Remove one.pdf' }).click();
+  await page.getByRole('button', { name: 'Remove two.pdf' }).click();
+  await expect(intake(page)).not.toHaveAttribute('data-filled');
+  await expect(page.locator('label[for="file-input"]')).toHaveText('Choose files');
+  await expect(page.locator('.dropzone-hint')).toBeVisible();
+  await expect(page.locator('[data-file-input]')).toBeFocused();
+  expect(await top()).toBe(before);
+  await expectClean(page, w);
+});
+
+test('the small card stays after Cancel, and Start again brings the big drop zone back', async ({ page }) => {
+  await open(page);
+  await choose(page, [pdf()]);
+  await mode(page, 'slow');
+  await run(page);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.locator('[data-intake-tag]')).toBeVisible();
+  await mode(page, 'echo');
+  await run(page);
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await expect(intake(page)).not.toHaveAttribute('data-filled');
+  await expect(page.locator('[data-file-input]')).toBeFocused();
+});
+
+test('removing the file an error is about clears the error', async ({ page }) => {
+  await open(page);
+  await choose(page, [{ name: 'empty.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0) }]);
+  await run(page);
+  await expect(error(page)).toContainText('empty.pdf');
+  await page.getByRole('button', { name: 'Remove empty.pdf' }).click();
+  await expect(error(page)).toHaveText('');
+});
+
+test('files can be dropped anywhere on the small card', async ({ page }) => {
+  await open(page);
+  await drop(page, '[data-dropzone]', ['one.pdf']);
+  expect(await names(page)).toEqual(['one.pdf']);
+  await drop(page, '[data-file-list] li', ['two.pdf']);
+  expect(await names(page)).toEqual(['one.pdf', 'two.pdf']);
+});
+
+test('dragging a row or a thumbnail of this page onto the card adds no file', async ({ page }) => {
+  await open(page);
+  await choose(page, [pdf('one.pdf'), { name: 'pic.png', mimeType: 'image/png', buffer: Buffer.from(makePng(4, 4)) }]);
+  const thumb = page.locator('[data-file-list] .file-thumb img').last();
+  await expect(thumb).toBeVisible();
+  await expect(thumb).toHaveAttribute('draggable', 'false');
+  await page.locator('[data-file-list] li', { hasText: 'pic.png' }).dragTo(page.locator('[data-intake-tag]'));
+  expect(await names(page)).toEqual(['one.pdf', 'pic.png']);
+
+  // Browsers hand over a dragged picture as a file. A drag that starts on this page is never a new file.
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-intake]')!;
+    const dt = new DataTransfer();
+    dt.items.add(new File(['x'], 'thumb.png', { type: 'image/png' }));
+    card.dispatchEvent(new DragEvent('dragstart', { bubbles: true }));
+    card.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  });
+  expect(await names(page)).toEqual(['one.pdf', 'pic.png']);
+  // And the next drop from outside works.
+  await drop(page, '[data-intake-tag]', ['later.pdf']);
+  expect(await names(page)).toEqual(['one.pdf', 'pic.png', 'later.pdf']);
+});
+
+test('the small card fits a 320px phone, long names included', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await open(page);
+  await choose(page, [pdf(`${'बहुत-लंबा-नाम-₹'.repeat(8)}.pdf`), pdf(`${'x'.repeat(120)}.pdf`)]);
+  await expect(page.locator('[data-intake-tag]')).toHaveText('2 files');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
