@@ -430,7 +430,9 @@ test('an emptied number box means its default, not its smallest value', async ({
   await page.getByLabel('Bytes to keep').fill('');
   await choose(page, [pdf('a.pdf')]);
   await run(page);
-  await expect(page.locator('[data-downloads] li .file-size')).toHaveText(/^10 bytes, was \d+ bytes/);
+  // One file: the sizes line says before and after, so the file shows only its own size, not the same numbers twice.
+  await expect(page.locator('[data-sizes]')).toHaveText(/^\d+ bytes before, 10 bytes after/);
+  await expect(page.locator('[data-downloads] li .file-size')).toHaveText('10 bytes');
 });
 
 test('one file back gets no ZIP button', async ({ page }) => {
@@ -601,5 +603,7 @@ test('a picture result gets a preview that the browser can show; other files get
   await expect(img).toHaveCount(1);
   await expect(img).toHaveAttribute('alt', 'Preview of dot-echoed-by-desk.png');
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBe(4);
+  // Shown once drawn, never as an empty box before that.
+  await expect(img).toBeVisible();
   await expectClean(page, w);
 });

@@ -52,7 +52,12 @@ async function fakeCamera(page: import('@playwright/test').Page, text: string | 
         const c = document.createElement('canvas');
         c.width = 640;
         c.height = 480;
+        // WebKit stops sending new frames from a canvas that is not in the page, so the stream showed only the first,
+        // blank frame. Kept in the page, off screen, and each new picture is pushed to the stream by hand.
+        c.style.cssText = 'position:fixed;left:-10000px;top:0';
+        document.documentElement.append(c);
         const x = c.getContext('2d')!;
+        const stream = c.captureStream(10);
         const started = Date.now();
         const draw = () => {
           x.fillStyle = '#fff';
@@ -63,10 +68,10 @@ async function fakeCamera(page: import('@playwright/test').Page, text: string | 
           const top = Math.floor((480 - cell * size) / 2);
           x.fillStyle = '#000';
           for (let i = 0; i < size * size; i++) if (cells[i]) x.fillRect(left + (i % size) * cell, top + Math.floor(i / size) * cell, cell, cell);
+          for (const t of stream.getVideoTracks()) (t as MediaStreamTrack & { requestFrame?: () => void }).requestFrame?.();
         };
         draw();
         setInterval(draw, 100);
-        const stream = c.captureStream(10);
         // Kept to check later that every track has ended (patching track.stop does not stick in WebKit).
         (window as unknown as { cameraTracks: MediaStreamTrack[] }).cameraTracks.push(...stream.getTracks());
         return stream;

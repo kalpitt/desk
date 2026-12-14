@@ -555,8 +555,9 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
         const size = document.createElement('span');
         size.className = 'file-size';
         const after = f.blob?.size ?? f.bytes.byteLength;
+        // With one file, the line above already says before, after and the saving: the file shows only its size.
         size.textContent =
-          f.before === undefined
+          f.before === undefined || (r.sizes && named.length === 1)
             ? formatBytes(after)
             : `${formatBytes(after)}, ${copy.fileSaving(f.before, after, formatSaving(f.before, after))}`;
         li.append(a, size);
@@ -567,9 +568,11 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
           img.className = 'result-preview';
           img.src = url;
           img.alt = copy.previewOf(f.name);
-          img.loading = 'lazy';
-          img.decoding = 'async';
+          // Shown only once the picture is drawn: a large photo takes a few seconds on a phone, and until then the
+          // preview was an empty box. If it cannot be drawn, it stays hidden; the download is still there.
+          img.hidden = true;
           li.append(img);
+          img.decode().then(() => { img.hidden = false; }, () => undefined);
         }
         downloads.append(li);
       }
