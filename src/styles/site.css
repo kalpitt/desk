@@ -1082,6 +1082,56 @@ main {
   margin-top: 1.25rem;
 }
 
+/* Find a tool: a plain field under the headline, its matches in the same rows as the file card's tool list. */
+.find {
+  max-width: 36rem;
+  margin-top: 1.25rem;
+}
+
+.find-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
+
+.find-input {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+  /* 16px or more, so a phone does not zoom in when the field is tapped. */
+  font-size: 1.0625rem;
+}
+
+.find-input::placeholder {
+  color: var(--ink-soft);
+}
+
+.find-note {
+  margin: 0.6rem 0 0;
+  color: var(--ink-soft);
+}
+
+.find .find-results {
+  margin-top: 0.75rem;
+}
+
+.find-note[hidden],
+.find-results[hidden],
+.find-all[hidden],
+.popular[hidden] {
+  display: none;
+}
+
+.find-all {
+  margin-top: 0.5rem;
+  margin-left: -0.6rem;
+}
+
 /* The most-wanted tools, right under the headline, so a phone visitor needs no scrolling. */
 .popular {
   display: flex;
