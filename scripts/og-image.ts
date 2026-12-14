@@ -31,7 +31,7 @@ p b{color:#1f1d1a;font-weight:600}
 <div class="stamp">NO UPLOADS</div>
 <h1>Everyday tools that run in your browser</h1>
 <p><b>Your files never leave your device.</b> Free PDF, image and text tools, no account.</p>
-<div class="url">desk.kalpit.me</div>
+<div class="url">kalpit.me/desk</div>
 </div></body></html>`;
 }
 
