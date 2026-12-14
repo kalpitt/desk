@@ -25,6 +25,8 @@ for (let i = 0; i < 15; i++) {
       await page.waitForURL((u) => u.pathname === '/crop-image');
       await expect(page.locator('[data-tool-shell]')).toHaveAttribute('data-ready', 'true');
       await expect(page.locator('[data-region-stage] img')).toBeInViewport();
+      await expect(page.locator('[data-region-stage] img')).toHaveJSProperty('complete', true);
+      await expect(page.locator('[data-file-list] .file-thumb img')).toHaveJSProperty('complete', true);
       await page.locator('[data-file-input]').setInputFiles([small]);
       await expect(page.locator('[data-file-list] li')).toHaveText([/other\.png/]);
       // Give a late quiet save time to finish, as a slow runner would.
