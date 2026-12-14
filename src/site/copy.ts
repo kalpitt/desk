@@ -62,6 +62,14 @@ export const copy = {
   addFolder: 'Add a folder',
   fileCount: (n: number) => (n === 1 ? '1 file' : `${formatNumber(n)} files`),
   needMore: (n: number) => `Add at least ${formatNumber(n)} more ${n === 1 ? 'file' : 'files'}.`,
+  // Installable apps (src/app/app.ts). Shown on a tool page only after the tool has been used once.
+  installButton: (tool: string) => `Install ${tool} as an app`,
+  installNote: 'It opens in its own window, straight to this tool, and works without internet.',
+  installIos: (tool: string) => `To keep ${tool} on your Home Screen: tap Share, then Add to Home Screen. It works without internet.`,
+  installMacSafari: (tool: string) => `To keep ${tool} in your Dock: choose File, then Add to Dock. It works without internet.`,
+  offlineHeading: 'This page is not saved on this device',
+  offlineLead: 'There is no internet connection, and this page has not been opened in the app before.',
+  offlineHow: 'A tool installed as an app works without internet. In the Desk app, each tool works without internet once you have opened it there.',
 
   chooseFiles: (input: FileInput) => (input.multiple ? 'Choose files' : 'Choose a file'),
   dropHint: (input: FileInput) =>

@@ -1285,6 +1285,26 @@ textarea {
   max-width: 60ch;
 }
 
+/* Offer to install the tool as an app (src/app/app.ts), shown under the tool once it has been used. */
+.install {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  max-width: 60ch;
+  margin-block: 1rem 2rem;
+}
+
+.install[hidden],
+.install [hidden] {
+  display: none;
+}
+
+.install p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
 .licences {
   width: 100%;
   border-collapse: collapse;

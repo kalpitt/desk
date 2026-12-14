@@ -303,6 +303,11 @@ ${live ? '' : html`<button type="button" class="button" data-reset>${copy.startA
 <p class="error" role="alert" data-error></p>
 </section>
 
+<aside class="install" aria-label="Install as an app" data-install data-install-name="${t.name}" hidden>
+<button type="button" class="button" data-install-button hidden>${copy.installButton(t.name)}</button>
+<p data-install-note></p>
+</aside>
+
 <div class="about">
 <section data-tool-text>
 <h2>How to use ${t.name}</h2>

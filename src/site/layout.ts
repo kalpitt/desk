@@ -19,6 +19,10 @@ export interface DocumentSpec {
   /** 404 and test pages are kept out of search results. */
   noindex?: boolean;
   assets: Assets;
+  /**
+   * The installable app the page belongs to ("desk" or a tool's slug, src/site/apps.ts): links its manifest and icon.
+   */
+  app?: string | undefined;
   /** Commit the page was built from, so the live smoke test can confirm the new version is served. */
   buildId?: string | undefined;
 }
@@ -46,7 +50,10 @@ ${d.noindex ? html`<meta name="robots" content="noindex">` : html`<link rel="can
 <meta name="theme-color" content="#f5efcf">
 ${d.buildId ? html`<meta name="desk-build" content="${d.buildId}">` : ''}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-${d.assets.fonts.map((f) => html`<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>
+${d.app ? html`<meta name="desk-app" content="${d.app}">
+<link rel="manifest" href="/apps/${d.app}.webmanifest">
+<link rel="apple-touch-icon" href="/icons/${d.app}-192.png">
+` : ''}${d.assets.fonts.map((f) => html`<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>
 `)}<link rel="stylesheet" href="${d.assets.css}">
 ${(d.jsonLd ?? []).map((j) => html`<script type="application/ld+json">${jsonForScript(j)}</script>
 `)}${(d.scripts ?? []).map((s) => html`<script type="module" src="${s}"></script>
