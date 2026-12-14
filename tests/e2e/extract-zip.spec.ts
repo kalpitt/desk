@@ -106,8 +106,10 @@ test('a 120 MB ZIP unpacks and zips up again on a small memory budget @memory', 
   await writeFile(path, zip);
   await page.locator('[data-file-input]').setInputFiles(path);
   await run(page);
-  await expect(page.locator('.stamp')).toHaveText('UNZIPPED', { timeout: 200_000 });
-  await expect(page.locator('[data-metrics]')).toContainText('Files4');
+  // The stamp's text is in the page from the start (hidden until the result shows), so wait on the result itself:
+  // this 120 MB job can take longer than the default 5 seconds, which made this test time out in WebKit.
+  await expect(page.locator('[data-metrics]')).toContainText('Files4', { timeout: 200_000 });
+  await expect(page.locator('.stamp')).toHaveText('UNZIPPED');
   const [z] = await Promise.all([page.waitForEvent('download', { timeout: 120_000 }), page.getByRole('button', { name: 'Download all as ZIP' }).click()]);
   const entries = unzipSync(new Uint8Array(await readFile((await z.path())!)));
   expect(Buffer.compare(entries['a.bin']!, a)).toBe(0);

@@ -16,6 +16,7 @@ import { mountSignature, type SignaturePad } from './signature.ts';
 import { SIGNATURE_FONT } from './signature-fonts.ts';
 import { fileName, plainName, topFolder } from './names.ts';
 import { HANDOFF_HASH, takeFiles } from './handoff.ts';
+import { onLaunchFiles } from './launch.ts';
 import { sniff, SNIFF_BYTES } from './sniff.ts';
 import { mountWait } from './wait.ts';
 import type { ErrorCode, JobInput, OptionValues, ToolDefinition, ToolResult } from './types.ts';
@@ -964,6 +965,8 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   } else {
     root.dataset.ready = 'true';
   }
+  // Files opened with the installed app from the computer's menus (src/shell/launch.ts) go the same way.
+  onLaunchFiles((handed) => void useHandedFiles(handed));
 
   async function useHandedFiles(handed: File[]): Promise<void> {
     if (handed.length === 0) {

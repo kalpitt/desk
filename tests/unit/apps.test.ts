@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { closure, distFile } from '../../scripts/apps.ts';
 import { iconHash, iconSvgs } from '../../scripts/icons.ts';
 import { findTools } from '../../scripts/tools.ts';
-import { APP_LABELS, DESK_SHORTCUTS, deskManifest, ICON_SIZES, iconPath, toolManifest } from '../../src/site/apps.ts';
+import { APP_LABELS, DESK_SHORTCUTS, deskManifest, ICON_SIZES, iconPath, openWith, toolManifest } from '../../src/site/apps.ts';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
 const tools = (await findTools(ROOT, { includeTestTools: false })).map((t) => t.def).filter((t) => !t.testOnly);
@@ -48,6 +48,24 @@ describe('manifests', () => {
       const m = toolManifest(t);
       expect(m).toMatchObject({ id: `/${t.slug}`, start_url: `/${t.slug}`, scope: `/${t.slug}`, display: 'standalone' });
       expect(m.icons.map((i) => i.purpose)).toEqual(['any', 'any', 'maskable']);
+    }
+  });
+
+  it('file tools open their own file types from the computer\'s "Open with" menu; others are not in it', () => {
+    const bySlug = new Map(tools.map((t) => [t.slug, t]));
+    expect(toolManifest(bySlug.get('merge-pdf')!).file_handlers).toEqual([{ action: '/merge-pdf', accept: { 'application/pdf': ['.pdf'] }, launch_type: 'single-client' }]);
+    expect(openWith(bySlug.get('png-to-jpg')!)).toEqual({ 'image/png': ['.png'] });
+    expect(openWith(bySlug.get('compress-image')!)).toEqual({ 'image/jpeg': ['.jpg', '.jpeg'], 'image/png': ['.png'], 'image/webp': ['.webp'] });
+    expect(openWith(bySlug.get('extract-zip')!)).toEqual({ 'application/zip': ['.zip'] });
+    // Any file at all would put Create ZIP in the menu of every file; text tools take typed text.
+    for (const slug of ['create-zip', 'word-counter', 'hash-generator', 'uuid-generator']) {
+      expect(toolManifest(bySlug.get(slug)!).file_handlers, slug).toBeUndefined();
+    }
+    for (const t of tools) {
+      for (const h of toolManifest(t).file_handlers ?? []) {
+        expect(h.action, t.slug).toBe(`/${t.slug}`);
+        for (const exts of Object.values(h.accept)) for (const e of exts) expect(e, t.slug).toMatch(/^\.[a-z]+$/);
+      }
     }
   });
 
