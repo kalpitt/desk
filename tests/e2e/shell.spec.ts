@@ -117,6 +117,18 @@ test('an unexpected error shows a generic message and never the error text', asy
   await run(page);
   await expect(error(page)).toContainText('Something went wrong, and nothing was saved.');
   await expect(page.locator('body')).not.toContainText('secret');
+  // "Report a problem" appears with the error: an email link with the tool and the shown message, never the error text.
+  const report = page.getByRole('link', { name: 'Report a problem' }).first();
+  await expect(page.locator('[data-report]')).toBeVisible();
+  const href = decodeURIComponent((await page.locator('[data-report-link]').getAttribute('href'))!);
+  expect(href).toMatch(/^mailto:tiwari\.kalpit@gmail\.com\?subject=Desk: problem with /);
+  expect(href).toContain('Message shown: Something went wrong, and nothing was saved.');
+  expect(href).not.toContain('secret');
+  await expect(report).toBeVisible();
+  // Gone again once the next run starts cleanly.
+  await mode(page, 'shrink');
+  await run(page);
+  await expect(page.locator('[data-report]')).toBeHidden();
 });
 
 test('Cancel stops the job at once and the page stays usable', async ({ page }) => {

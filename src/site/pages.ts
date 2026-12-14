@@ -126,7 +126,9 @@ export function privacyBody(): Safe {
 <h2>Scripts and fonts</h2>
 <p>Every script, font and library loads from desk.kalpit.me itself. No script from anyone else runs on these pages, not even an analytics counter. The site's security policy tells your browser to refuse requests to any other server.</p>
 <h2>Hosting</h2>
-<p>Desk is hosted on Cloudflare. Like any web host, Cloudflare receives what every browser sends to load a page, such as your IP address and which page you opened. Cloudflare handles these under <a href="https://www.cloudflare.com/privacypolicy/">its own privacy policy</a>. Desk's owner sees only totals, such as how many pages were loaded in a day. Your files and text are never sent, so they are never in these records.</p>
+<p>Desk is hosted on Cloudflare. Like any web host, Cloudflare receives what every browser sends to load a page, such as your IP address and which page you opened. Cloudflare handles these under <a href="https://www.cloudflare.com/privacypolicy/">its own privacy policy</a>. To keep out bots, Cloudflare can also set a short-lived cookie of its own. Desk never reads it. Desk's owner sees only totals, such as how many pages were loaded in a day. Your files and text are never sent, so they are never in these records.</p>
+<h2>If you write to report a problem</h2>
+<p>The "Report a problem" links open your own email app with a message to Kalpit, with the tool's name and any message Desk showed filled in. The email goes only if you send it, and Desk never attaches your files.</p>
 <h2>Check it yourself</h2>
 <p>The code is public on <a href="${REPO_URL}">GitHub</a>. To watch it work, open your browser's developer tools and look at the Network tab while you use a tool.</p>
 </section>`;

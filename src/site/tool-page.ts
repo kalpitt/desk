@@ -2,7 +2,7 @@
 // The live half (src/shell/mount.ts) attaches to the data-* hooks below.
 import { formatBytes, formatNumber } from '../shell/format.ts';
 import type { FileKind, OptionSpec, ToolDefinition } from '../shell/types.ts';
-import { CATEGORIES } from './config.ts';
+import { CATEGORIES, reportLink } from './config.ts';
 import { canonical } from './layout.ts';
 import { copy, KIND_LABEL } from './copy.ts';
 import { html, type Safe } from './html.ts';
@@ -294,6 +294,7 @@ ${live ? '' : html`<button type="button" class="button" data-reset>${copy.startA
 </div>
 <p class="status" role="status" data-status></p>
 <p class="error" role="alert" data-error></p>
+<p class="report" data-report hidden><a href="${reportLink(t.name)}" data-report-link>${copy.reportProblem}</a></p>
 </section>
 
 <aside class="install" aria-label="Install as an app" data-install data-install-name="${t.name}" hidden>

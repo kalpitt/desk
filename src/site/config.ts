@@ -2,6 +2,17 @@ import type { Category } from '../shell/types.ts';
 
 export const SITE_ORIGIN = 'https://desk.kalpit.me';
 export const REPO_URL = 'https://github.com/kalpitt/desk';
+/** Where "Report a problem" writes to. An email link: nothing is sent until the visitor sends the email themselves. */
+export const FEEDBACK_EMAIL = 'tiwari.kalpit@gmail.com';
+/** "Built by Kalpit": how Desk and Kalpit's other products are built with AI agents. */
+export const BUILDER_URL = 'https://kalpit.me/systems/';
+
+/** A mailto: link for "Report a problem", with the tool and the message shown filled in when there is one. */
+export function reportLink(tool?: string, shown?: string): string {
+  const subject = tool ? `Desk: problem with ${tool}` : 'Desk: problem';
+  const body = shown ? `Message shown: ${shown}\n\nWhat I was doing:\n` : 'What happened:\n';
+  return `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
 
 export const CATEGORIES: Record<Category, { name: string; blurb: string }> = {
   pdf: { name: 'PDF', blurb: 'Merge, split, compress and convert PDF files.' },

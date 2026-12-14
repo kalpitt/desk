@@ -813,6 +813,14 @@ textarea {
   font-weight: 600;
 }
 
+.report[hidden] {
+  display: none;
+}
+
+.report {
+  margin: 0.25rem 0 0;
+}
+
 .notice {
   border-left: 3px solid var(--rule);
   padding-left: 0.75rem;

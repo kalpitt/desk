@@ -29,7 +29,9 @@ export const copy = {
   homeFind: 'You will see the tools that can open it.',
   popular: 'Popular',
   ogImageAlt: 'Desk: everyday tools that run in your browser. Your files never leave your device.',
-  footerLine: 'Built by Kalpit at his desk in Bengaluru',
+  footerBuilt: 'Built by Kalpit',
+  footerRest: ' at his desk in Bengaluru',
+  reportProblem: 'Report a problem',
   // The file card on the home page (src/site/home.ts). Nothing is uploaded, so never say "uploaded".
   homeReading: 'Reading on this device',
   homeLocal: 'Read in this browser only. Your files stay on this device.',
