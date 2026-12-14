@@ -23,8 +23,8 @@ describe('pdf.js cannot run code from a PDF', () => {
 });
 
 describe('page text', () => {
-  // Only installed apps work without internet (src/app/sw.ts), and tests/e2e/apps.spec.ts proves it. A tool page
-  // seen in a browser tab saves nothing, so no tool's own text may claim it.
+  // Working without internet comes from the service worker (src/app/sw.ts), not from any tool, and
+  // tests/e2e/apps.spec.ts proves it. So no tool's own text may claim it.
   it('no tool claims to work offline', () => {
     const tools = readdirSync(new URL('../../src/tools', import.meta.url));
     for (const t of tools) {

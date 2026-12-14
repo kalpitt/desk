@@ -37,6 +37,11 @@ function plan(): Plan {
 /** Acts as if the user installed this page's app, then waits until the service worker has saved it. */
 async function install(page: Page, app: string) {
   await page.evaluate(() => dispatchEvent(new Event('appinstalled')));
+  await saved(page, app);
+}
+
+/** Waits until the service worker controls the page and has saved this app on the device. */
+async function saved(page: Page, app: string) {
   await expect
     .poll(
       () =>
@@ -182,55 +187,21 @@ test.describe('on an iPhone', () => {
 test.describe("inside Instagram's own browser", () => {
   test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 Instagram 360.0.0.0.0 Android' });
 
-  test('says to open the page in a browser, with no install button', async ({ page }) => {
+  test('names the app and says to open the page in Chrome, with no install button', async ({ page }) => {
     const w = await watch(page);
     await page.goto('/word-counter');
     await ready(page);
     await page.getByLabel('Your text').fill('Two words');
     const offer = page.getByRole('complementary', { name: 'Install as an app' });
-    await expect(offer).toContainText('Open this page in your browser to install it.');
-    await expect(offer).toContainText('open this page in Chrome or Safari');
+    await expect(offer).toContainText('Open in Chrome to install');
+    await expect(offer).toContainText("You are in Instagram's browser. Tap ⋯ and choose to open this page in Chrome.");
+    // An arrow points to the app's own menu in the corner of the screen.
+    await expect(page.locator('.install-pointer')).toBeVisible();
     await expect(offer.getByRole('button', { name: 'Install app' })).toBeHidden();
     await expect(offer.getByRole('listitem')).toHaveCount(0);
     await expectClean(page, w);
   });
 });
-
-/** Waits until the page has fetched, in the background, every code file its tool runs with (src/app/app.ts). */
-async function warmedUp(page: Page, tool: string) {
-  const list = (await (await page.request.get(`/apps/${tool}.code.json`)).json()) as string[];
-  expect(list.some((f) => f.includes(`worker-${tool}`))).toBe(true);
-  await expect
-    .poll(
-      () =>
-        page.evaluate((files) => {
-          const done = new Set(performance.getEntriesByType('resource').filter((e) => (e as PerformanceResourceTiming).responseEnd > 0).map((e) => new URL(e.name).pathname));
-          return files.filter((f) => !done.has(f));
-        }, list),
-      { timeout: 30_000 },
-    )
-    .toEqual([]);
-}
-
-/** watch() without routing: other hosts, console errors and CSP violations, for expectClean. */
-async function listen(page: Page): Promise<Awaited<ReturnType<typeof watch>>> {
-  const w = { external: [] as string[], consoleErrors: [] as string[], cspViolations: [] as string[] };
-  await page.addInitScript(() => {
-    document.addEventListener('securitypolicyviolation', (e) => {
-      (window as unknown as { __csp: string[] }).__csp ??= [];
-      (window as unknown as { __csp: string[] }).__csp.push(`${e.violatedDirective} ${e.blockedURI}`);
-    });
-  });
-  page.on('request', (r) => {
-    const url = new URL(r.url());
-    if (url.hostname !== '127.0.0.1' && url.protocol !== 'blob:' && url.protocol !== 'data:') w.external.push(url.href);
-  });
-  page.on('console', (m) => {
-    if (m.type() === 'error') w.consoleErrors.push(m.text());
-  });
-  page.on('pageerror', (e) => w.consoleErrors.push(e.message));
-  return w;
-}
 
 const twoPdfs = [
   { name: 'one.pdf', mimeType: 'application/pdf', buffer: Buffer.from(makePdf('Tab one')) },
@@ -238,15 +209,21 @@ const twoPdfs = [
 ];
 
 test.describe('in a browser tab, not installed', () => {
-  test('a tool opened with internet still works when the connection drops', async ({ page, context, browserName }) => {
+  test('a tool opened with internet is saved quietly and still works offline, even after a reload', async ({ page, context, browserName }) => {
     if (!offlineTestable(browserName)) return;
-    // watch() routes every request, and Playwright turns the browser's cache off for a page with routing. This
-    // test is about that cache, so it records the same things by listening instead.
-    const w = await listen(page);
+    const w = await watch(page);
     await page.goto('/merge-pdf');
     await ready(page);
-    await warmedUp(page, 'merge-pdf');
+    await saved(page, 'merge-pdf');
+    // Quiet: no "Saved" line in a tab.
+    await expect(page.locator('[data-app-toast]')).toHaveCount(0);
     await context.setOffline(true);
+    await page.locator('[data-file-input]').setInputFiles(twoPdfs);
+    await page.getByRole('button', { name: 'Merge PDFs' }).click();
+    await expect(page.locator('[data-metrics]')).toContainText('Pages2');
+
+    await offline(context, page, '/merge-pdf');
+    await ready(page);
     await page.locator('[data-file-input]').setInputFiles(twoPdfs);
     await page.getByRole('button', { name: 'Merge PDFs' }).click();
     await expect(page.locator('[data-metrics]')).toContainText('Pages2');
@@ -257,23 +234,23 @@ test.describe('in a browser tab, not installed', () => {
     await expectClean(page, w);
   });
 
-  test('when the code could not be fetched before the connection dropped, it says so plainly', async ({ page, context, browserName }) => {
+  test('when the tool was not saved before the connection dropped, it says so plainly', async ({ page, context, browserName }) => {
     if (!offlineTestable(browserName)) return;
     const w = await watch(page);
-    // As if the connection dropped before the background fetch: no list of code files arrives.
-    await page.route('**/apps/merge-pdf.code.json', (r) => r.abort());
+    // As if the connection dropped before the tool could be saved: the service worker never arrives.
+    await page.route('**/sw.js', (r) => r.abort());
     await page.goto('/merge-pdf');
     await ready(page);
     await context.setOffline(true);
     await page.locator('[data-file-input]').setInputFiles(twoPdfs);
     await page.getByRole('button', { name: 'Merge PDFs' }).click();
     await expect(page.getByRole('alert')).toHaveText(
-      'You are offline, and this tool is not saved on this device. Connect to the internet and try again. To use it without internet, install it as an app and open it once while online.',
+      'You are offline, and this tool is not saved on this device yet. Connect to the internet, reload this page and try again. After that it works without internet.',
     );
     await context.setOffline(false);
-    // No request left the site; the only console errors are the aborted list and the tool's code failing to load.
+    // No request left the site; the only console errors are the blocked service worker and the tool's code.
     expect(w.external).toEqual([]);
-    for (const e of w.consoleErrors) expect(e).toMatch(/net::ERR_|Failed to load|NetworkError|network connection|Load failed/i);
+    for (const e of w.consoleErrors) expect(e).toMatch(/net::ERR_|Failed to load|NetworkError|network connection|Load failed|ServiceWorker|service worker/i);
   });
 });
 

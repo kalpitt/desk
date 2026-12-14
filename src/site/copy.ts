@@ -73,15 +73,16 @@ export const copy = {
   installMacFileWhere: 'in the menu bar',
   installMacAdd: 'Add to Dock',
   installManualNote: (tool: string) => `Then open ${tool} once from there while you are online. After that it works without internet.`,
-  installInAppLead: 'Open this page in your browser to install it.',
-  installInAppNote: "Instagram, Facebook and other apps open links in their own browser, which cannot install apps or keep a tool for use without internet. Use that browser's menu to open this page in Chrome or Safari.",
+  installInAppTitle: (browser: string) => `Open in ${browser} to install`,
+  installInAppLead: (app: string | null, browser: string) =>
+    `${app ? `You are in ${app}'s browser.` : 'You are in an app\'s own browser.'} Tap ⋯ and choose to open this page in ${browser}.`,
   offlineReady: (tool: string) => `Saved on this device. ${tool} now works without internet.`,
   offlineReadyDesk: 'Saved on this device. Desk opens without internet, and each tool is saved the first time you open it here.',
   offlineSaveFailed: 'This app could not be saved for use without internet. Open it again while you are online.',
-  offlineFailed: 'You are offline, and this tool is not saved on this device. Connect to the internet and try again. To use it without internet, install it as an app and open it once while online.',
+  offlineFailed: 'You are offline, and this tool is not saved on this device yet. Connect to the internet, reload this page and try again. After that it works without internet.',
   offlineHeading: 'This page is not saved on this device',
   offlineLead: 'There is no internet connection, and this page has not been opened in the app before.',
-  offlineHow: 'A tool installed as an app works without internet. In the Desk app, each tool works without internet once you have opened it there.',
+  offlineHow: 'A tool opened once with internet, in this browser or as an installed app, works without internet. In the Desk app, each tool works without internet once you have opened it there.',
 
   chooseFiles: (input: FileInput) => (input.multiple ? 'Choose files' : 'Choose a file'),
   dropHint: (input: FileInput) =>

@@ -339,6 +339,7 @@ export function toolBreadcrumbLd(t: ToolDefinition): unknown {
 const TICK = trusted('<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 10.5l4 4 8-9"></path></svg>');
 const SHARE = trusted('<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false"><path d="M10 2.5v10M6.5 6 10 2.5 13.5 6M6 8.5H4.5v9h11v-9H14"></path></svg>');
 const ADD = trusted('<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false"><rect x="3" y="3" width="14" height="14" rx="3.5"></rect><path d="M10 6.5v7M6.5 10h7"></path></svg>');
+const POINTER = trusted('<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" focusable="false"><path d="M10 30 30 10M16 10h14v14"></path></svg>');
 const CLOSE = trusted('<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false"><path d="M5 5l10 10M15 5 5 15"></path></svg>');
 
 /**
@@ -349,10 +350,11 @@ function installSheet(t: ToolDefinition): Safe | '' {
   if (!APP_LABELS[t.slug]) return '';
   const key = (label: string, icon?: Safe) => html`<span class="install-key">${icon ?? ''}${label}</span>`;
   return html`<aside class="install" aria-label="${copy.installLabel}" data-install data-install-name="${t.name}" hidden>
-<div class="install-head"><img class="install-icon" src="${iconPath(t.slug, '192')}" alt="" width="56" height="56" loading="lazy"><div><h2 class="install-title">${copy.installTitle(t.name)}</h2><p data-install-lead></p></div><button type="button" class="install-close" data-install-later aria-label="${copy.installClose}">${CLOSE}</button></div>
+<div class="install-head"><img class="install-icon" src="${iconPath(t.slug, '192')}" alt="" width="56" height="56" loading="lazy"><div><h2 class="install-title" data-install-title>${copy.installTitle(t.name)}</h2><p data-install-lead></p></div><button type="button" class="install-close" data-install-later aria-label="${copy.installClose}">${CLOSE}</button></div>
 <ul class="install-points" data-install-way="prompt">${copy.installPoints(t.name).map((p) => html`<li>${TICK}<span>${p}</span></li>`)}</ul>
 <ol class="install-steps" data-install-way="ios" hidden><li><span>${copy.installStepTap} ${key(copy.installIosShare, SHARE)} ${copy.installStepIosShare}</span></li><li><span>${copy.installStepChoose} ${key(copy.installIosAdd, ADD)}</span></li></ol>
 <ol class="install-steps" data-install-way="mac-safari" hidden><li><span>${copy.installStepChoose} ${key(copy.installMacFile)} ${copy.installMacFileWhere}</span></li><li><span>${copy.installStepChoose} ${key(copy.installMacAdd)}</span></li></ol>
+<span class="install-pointer" data-install-way="in-app" aria-hidden="true" hidden>${POINTER}</span>
 <p class="install-foot" data-install-foot hidden></p>
 <div class="install-row"><button type="button" class="button button-primary" data-install-button hidden>${copy.installButton}</button><button type="button" class="button button-quiet" data-install-later>${copy.installLater}</button></div>
 </aside>`;

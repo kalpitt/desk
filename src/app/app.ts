@@ -1,6 +1,7 @@
 // Installable apps on the page (docs/ARCHITECTURE.md, "Apps"). Loaded on every page.
 // - In an installed app (or right after installing one), it starts the service worker and asks it to save this
-//   page's app (a tool, or the Desk home), so the app opens without internet next time.
+//   page's app (a tool, or the Desk home), so the app opens without internet next time. On a tool page in a
+//   browser tab it saves that tool quietly too, so the tool keeps working if the connection drops.
 //   The first time an app is saved it says so ("now works without internet"), and it says so if saving failed.
 // - On a tool page, after the tool has worked once, it offers to install the tool in a sheet: the browser's own
 //   install prompt where there is one, the steps on iPhone, iPad and Safari on a Mac, and "open this in your
@@ -64,10 +65,10 @@ function toast(text: string): void {
   setTimeout(() => el.remove(), 8000);
 }
 
-/** Saves the app and says so: once, the first time it is saved, or when saving failed. */
-async function saveAndTell(name: string): Promise<void> {
+/** Saves the app and says so: right after installing, else only the first time it is saved; and when it failed. */
+async function saveAndTell(name: string, always: boolean): Promise<void> {
   const result = await saveForOffline(name);
-  if (result.fresh) {
+  if (result.ok && (always || result.fresh)) {
     const tool = document.querySelector<HTMLElement>('[data-install]')?.dataset.installName;
     toast(name === 'desk' || !tool ? copy.offlineReadyDesk : copy.offlineReady(tool));
   } else if (result.tried && !result.ok) {
@@ -77,10 +78,20 @@ async function saveAndTell(name: string): Promise<void> {
 
 type Way = 'prompt' | 'ios' | 'mac-safari' | 'in-app';
 
-/** Browsers built into other apps (Instagram, Facebook, LinkedIn): they cannot install apps or keep a site. */
-function inAppBrowser(): boolean {
-  return /Instagram|FBAN|FBAV|FB_IAB|LinkedInApp/.test(navigator.userAgent);
+/**
+ * The app whose built-in browser this is (Instagram, Facebook, LinkedIn), or null. Those browsers cannot install
+ * apps or keep a site, so the offer only says how to leave them.
+ */
+function inAppBrowser(): string | null {
+  const ua = navigator.userAgent;
+  if (/Instagram/.test(ua)) return 'Instagram';
+  if (/FBAN|FBAV|FB_IAB/.test(ua)) return 'Facebook';
+  if (/LinkedInApp/.test(ua)) return 'LinkedIn';
+  return null;
 }
+
+/** The browser to leave an in-app browser for: Safari on iPhone and iPad, Chrome elsewhere. */
+const outsideBrowser = (): string => (/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'Safari' : 'Chrome');
 
 /** iPhone and iPad (any browser there is Safari underneath), and Safari on a Mac: no install prompt, a menu instead. */
 function manualInstall(): 'ios' | 'mac-safari' | null {
@@ -115,13 +126,15 @@ function mountInstall(root: HTMLElement, tool: string): void {
   const button = root.querySelector<HTMLButtonElement>('[data-install-button]');
   const lead = root.querySelector<HTMLElement>('[data-install-lead]');
   const foot = root.querySelector<HTMLElement>('[data-install-foot]');
+  const title = root.querySelector<HTMLElement>('[data-install-title]');
   if (!button || !lead || !foot) return;
   const name = root.dataset.installName ?? '';
   let prompt: InstallPromptEvent | null = null;
   let used = false;
   let closed = false;
 
-  const way = (): Way | null => (inAppBrowser() ? 'in-app' : (manualInstall() ?? (prompt ? 'prompt' : null)));
+  // The browser's own prompt wins where there is one; only then the steps for Safari's menus.
+  const way = (): Way | null => (inAppBrowser() !== null ? 'in-app' : prompt ? 'prompt' : manualInstall());
 
   const show = (open: boolean) => {
     root.hidden = !open;
@@ -135,9 +148,12 @@ function mountInstall(root: HTMLElement, tool: string): void {
     if (!open) return;
     for (const el of root.querySelectorAll<HTMLElement>('[data-install-way]')) el.hidden = el.dataset.installWay !== w;
     button.hidden = w !== 'prompt';
-    lead.textContent = w === 'ios' ? copy.installIosLead : w === 'mac-safari' ? copy.installMacLead : w === 'in-app' ? copy.installInAppLead : copy.installLead;
-    foot.hidden = w === 'prompt';
-    foot.textContent = w === 'in-app' ? copy.installInAppNote : w === 'prompt' ? '' : copy.installManualNote(name);
+    const browser = outsideBrowser();
+    if (title) title.textContent = w === 'in-app' ? copy.installInAppTitle(browser) : copy.installTitle(name);
+    lead.textContent =
+      w === 'ios' ? copy.installIosLead : w === 'mac-safari' ? copy.installMacLead : w === 'in-app' ? copy.installInAppLead(inAppBrowser(), browser) : copy.installLead;
+    foot.hidden = w === 'prompt' || w === 'in-app';
+    foot.textContent = w === 'ios' || w === 'mac-safari' ? copy.installManualNote(name) : '';
   };
 
   const later = () => {
@@ -183,45 +199,31 @@ function mountInstall(root: HTMLElement, tool: string): void {
 }
 
 /**
- * On a tool page in a browser tab, fetches the code the tool runs with in the background, after the page has
- * loaded. The browser keeps it in its own cache, so the tool still works in this tab if the connection drops
- * before it is used. Skipped when the browser asks to save data or the connection is very slow. Installed apps
- * have the service worker's saved copy instead.
+ * On a tool page in a browser tab, saves that tool on the device once the page has loaded (pages, code and fonts,
+ * never the user's files), so the tool keeps working if the connection drops, even after a reload. Skipped when
+ * the browser asks to save data or the connection is very slow. Quiet: nothing is shown.
  */
-function warmUp(tool: string): void {
+function saveQuietly(tool: string): void {
   const conn = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
   if (conn?.saveData === true || /2g/.test(conn?.effectiveType ?? '')) return;
-  const go = async () => {
-    if (!navigator.onLine) return;
-    try {
-      // Written by scripts/apps.ts (warmUpPath in src/site/apps.ts).
-      const list: unknown = await (await fetch(`/apps/${tool}.code.json`)).json();
-      if (!Array.isArray(list)) return;
-      for (const f of list) {
-        if (typeof f !== 'string' || !f.startsWith('/assets/')) continue;
-        // One file at a time, at low priority, read to the end so the whole file is cached.
-        await fetch(f, { priority: 'low' } as RequestInit)
-          .then((r) => r.arrayBuffer())
-          .catch(() => undefined);
-      }
-    } catch {
-      // No connection or no list: the tool loads its code when it runs, as before.
-    }
+  const go = () => {
+    if (navigator.onLine) void saveForOffline(tool);
   };
   const idle = (cb: () => void) => {
     const ric = (window as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
     if (ric) ric(cb, { timeout: 4000 });
     else setTimeout(cb, 1500);
   };
-  if (document.readyState === 'complete') idle(() => void go());
-  else addEventListener('load', () => idle(() => void go()), { once: true });
+  if (document.readyState === 'complete') idle(go);
+  else addEventListener('load', () => idle(go), { once: true });
 }
 
 if (app) {
-  if (standalone()) void saveAndTell(app);
-  else if (app !== 'desk') warmUp(app);
-  // Installed from this page, with our button or the browser's own menu: save it now, while there is internet.
-  addEventListener('appinstalled', () => void saveAndTell(app));
+  if (standalone()) void saveAndTell(app, false);
+  else if (app !== 'desk') saveQuietly(app);
+  // Installed from this page, with our button or the browser's own menu: save it now, while there is internet,
+  // and say so even if the tab had saved it already.
+  addEventListener('appinstalled', () => void saveAndTell(app, true));
 }
 const installRoot = document.querySelector<HTMLElement>('[data-install]');
 if (installRoot && app && app !== 'desk') mountInstall(installRoot, app);

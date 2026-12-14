@@ -1376,6 +1376,34 @@ main {
   }
 }
 
+/* Inside Instagram and similar apps: an arrow to the app's own menu (⋯), in the top right corner of the screen. */
+.install-pointer {
+  position: fixed;
+  top: 0.5rem;
+  right: 0.75rem;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 2px solid var(--card-line);
+  border-radius: 50%;
+  background: var(--sheet);
+  color: var(--card-line);
+  stroke-width: 3;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .install-pointer {
+    animation: install-point 0.9s ease-in-out 0.3s 3;
+  }
+
+  @keyframes install-point {
+    50% {
+      transform: translate(4px, -4px) scale(1.08);
+    }
+  }
+}
+
 /* "Saved on this device" after an app is saved for use without internet. */
 .app-toast {
   position: fixed;
