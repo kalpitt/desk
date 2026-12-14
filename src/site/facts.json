@@ -3,13 +3,13 @@
     "tests": 14
   },
   "annotate-pdf": {
-    "tests": 18
+    "tests": 19
   },
   "base64": {
     "tests": 9
   },
   "blur-image": {
-    "tests": 13
+    "tests": 14
   },
   "case-converter": {
     "tests": 10
@@ -27,7 +27,7 @@
     "tests": 20
   },
   "crop-image": {
-    "tests": 18
+    "tests": 19
   },
   "crop-pdf": {
     "tests": 13
@@ -138,7 +138,7 @@
     "tests": 8
   },
   "watermark-pdf": {
-    "tests": 6
+    "tests": 7
   },
   "webp-to-jpg": {
     "tests": 11
