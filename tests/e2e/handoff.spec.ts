@@ -61,6 +61,9 @@ test('a picture dropped on the home page is already chosen in Compress image, an
   await expect(page.getByRole('link', { name: /^Download फोटो ₹-compressed-by-desk\./ })).toBeVisible();
 
   // A reload starts empty, without a message: the files were taken once and deleted.
+  // Let the fonts for the result (₹ in bold) finish loading first: Firefox reports a font download cut off by the
+  // reload as a console error.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await page.reload();
   await expect(page.locator('[data-tool-shell]')).toHaveAttribute('data-ready', 'true');
   await expect(page.locator('[data-file-list] li')).toHaveCount(0);

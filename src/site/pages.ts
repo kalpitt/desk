@@ -112,6 +112,8 @@ export function privacyBody(): Safe {
 <p>Every tool on Desk runs inside your browser, on your own device. Files and text you open here stay on that device. When you close the tab, they are gone.</p>
 <h2>Cookies and tracking</h2>
 <p>Desk doesn't set cookies, show adverts or use trackers. It doesn't keep your files in browser storage either, with one short exception. When you drop a file on the home page and then pick a tool, your browser holds the file in its storage on this device for the moment it takes to open that tool. The tool page deletes it as soon as it opens it. If the tab is closed before the tool opens, the file is never used again and is deleted the next time you open the Desk home page or pick a tool.</p>
+<h2>Installed apps</h2>
+<p>Desk and each of its tools can be installed as an app. Only then does your browser keep a copy of Desk's own pages, code and fonts on your device. That copy lets the app open without internet. Your files are never part of it. Removing the app, or clearing this site's data in your browser, deletes the copy.</p>
 <h2>Scripts and fonts</h2>
 <p>Every script, font and library loads from desk.kalpit.me itself. No script from anyone else runs on these pages, not even an analytics counter. The site's security policy tells your browser to refuse requests to any other server.</p>
 <h2>Check it yourself</h2>

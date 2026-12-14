@@ -10,6 +10,8 @@ Plain static pages, built by our own small script. No framework, few dependencie
 | `scripts/tools.ts` | Finds every tool in `src/tools/` and checks its definition (slug, stamp, limits, page text) |
 | `src/shell/` | **ToolShell**: the one tool frame (AGENTS.md rule 5). Validation, worker runner, Cancel, time limit, results, downloads |
 | `src/site/` | Page layout, the static half of ToolShell (`tool-page.ts`), other pages, and **all shared wording** (`copy.ts`). `facts.json`: each tool's test count for the wait screen, written by `scripts/facts.ts` |
+| `src/app/` | Installable apps: `app.ts` (on every page: install offer, starts the service worker in installed apps), `sw.ts` (the service worker, built to `/sw.js`) |
+| `scripts/apps.ts`, `src/site/apps.ts` | App manifests (`/apps/<app>.webmanifest`), app names, the offline page and each app's list of files to save. `scripts/icons.ts` draws the icons into `public/icons/` |
 | `src/styles/` | The Paper desk styles and self-hosted fonts |
 | `src/tools/<slug>/` | One folder per tool: `tool.ts` (data) and `worker.ts` (processing) |
 | `src/tools/_test-echo/`, `_test-live/` | Test-only tools used to test ToolShell (file tools and live text tools). Built only with `DESK_TEST_TOOLS=1`, never shipped |
@@ -31,6 +33,16 @@ Plain static pages, built by our own small script. No framework, few dependencie
 ## From the home page to a tool
 
 A file dropped on the home page filters the tool cards (`src/site/home.ts`). A plain click on a card then hands the files to that tool, so nobody chooses them twice (`src/shell/handoff.ts`): opening a tool is a full page load, which drops every file in memory, so the home page puts the files in IndexedDB on the device and opens `/<tool>#from-home`. The tool page sees the mark, removes it from the address, takes the files and deletes them in one transaction, then adds them like any chosen file (and checks them at once). A text tool without a file option gets a text file's text in its box. Files are stored only on that click; a record not taken within two minutes is deleted by the next home page load or hand-off, and pages without the mark never open the database. WebKit refuses files in IndexedDB in private windows, so there their bytes are stored instead (up to 256 MB in all). If storage still fails, the tool page says to choose the file again. Clicks with a modifier key open a new tab without the files.
+
+## Apps
+
+Each tool can be installed as its own app (name, icon and window, scope `/<tool>`), and Desk as one app with every tool (scope `/`). Every page links its app's manifest: the home, category and privacy pages Desk's, a tool page its own.
+
+- **Install offer.** After a tool has been used once (`desk:used` from ToolShell; a generator's own first result does not count), the box under the tool offers the browser's install prompt (Chrome, Edge). iPhone, iPad and Safari on a Mac get one line on how to add it instead. Elsewhere, and in an installed app, nothing shows. Chrome may not offer a tool's app once the Desk app is installed, because the Desk app's scope covers it; the offer just stays hidden then.
+- **Without internet.** Only an installed app starts the service worker: on the browser's `appinstalled` event and whenever a page opens in an app window. It then saves that app's files: its pages plus every script, worker, WebAssembly file and font they name, found by `scripts/apps.ts` at build time by following file names from page to file. The Desk app saves its home, category and privacy pages, and each tool when it is first opened in it. Pages come from the network while it answers within four seconds, else from the device; code comes from the device. A page that is not saved shows `/offline` with no internet.
+- **Updates.** Each build has its own cache, named after a hash of every saved file. A new service worker fills its cache with everything the old one had saved before it takes over, then deletes the old cache. Pages and code always come from the same build.
+- **Your files are never saved.** The service worker stores only the files on its build-time list, fetched with GET from this site. `tests/e2e/apps.spec.ts` checks the stored list after a run.
+- **Icons.** Grid paper with the tool's words in a red stamp. After adding a tool, add its name to `APP_LABELS` in `src/site/apps.ts` and run `node scripts/icons.ts` (needs Playwright's Chromium); `tests/unit/apps.test.ts` fails while an icon is missing or out of date.
 
 ## Adding a tool
 
@@ -66,7 +78,8 @@ A file dropped on the home page filters the tool cards (`src/site/home.ts`). A p
    - Never ship pdf.js's `standard_fonts/Liberation*` files (GPL-based); the Foxit ones are fine.
    - Turn off a library's own extra workers made from `blob:` URLs (pica `features`, zip.js `useWebWorkers: false`): the CSP allows workers from `/assets/` only, and your tool already runs in a worker.
    - Made-up test files that only your tool needs: generate them in your own test files. `tests/fixtures/` holds the shared hostile files and needs Kalpit's review.
-5. Do not add layout, buttons or wording inside the tool. If ToolShell is missing something, change ToolShell in its own PR.
+5. Add the tool's app name and icon words to `APP_LABELS` in `src/site/apps.ts`, then run `node scripts/icons.ts` and commit `public/icons/`.
+6. Do not add layout, buttons or wording inside the tool. If ToolShell is missing something, change ToolShell in its own PR.
 
 ## Security choices
 

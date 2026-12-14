@@ -21,6 +21,8 @@ import {
 import { toolBreadcrumbLd, toolPageBody } from '../src/site/tool-page.ts';
 import { LICENCE_FILE, NODE_BUILTINS, packageOf, type ShippedRecord } from './checks/licence-rules.ts';
 import { findTools } from './tools.ts';
+import { DESK_APP, OFFLINE_PAGE, writeApps } from './apps.ts';
+import { offlineBody } from '../src/site/apps.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -174,7 +176,8 @@ async function main() {
   }
 
   // One small entry per tool page: the tool's data plus ToolShell.
-  const pageEntries: Record<string, string> = { home: join(ROOT, 'src/site/home.ts'), site: join(ROOT, 'src/styles/site.css') };
+  // `app` runs on every page: installing tools and Desk as apps, and saving them for use without internet (src/app/).
+  const pageEntries: Record<string, string> = { home: join(ROOT, 'src/site/home.ts'), site: join(ROOT, 'src/styles/site.css'), app: join(ROOT, 'src/app/app.ts') };
   const workerEntries: Record<string, string> = {};
   for (const { dir, def } of tools) {
     const entry = join(GEN, 'entries', `${def.slug}.ts`);
@@ -221,6 +224,7 @@ async function main() {
   await writeFile(join(GEN, 'shipped.json'), JSON.stringify(shipped, null, 2));
 
   const assets: Assets = { css: outputFor(pages.metafile, pageEntries.site!), fonts: PRELOAD_FONTS };
+  const appScript = outputFor(pages.metafile, pageEntries.app!);
   const visible = tools.map((t) => t.def);
   const bySlug = new Map(visible.map((t) => [t.slug, t]));
   const sitemap: string[] = ['/'];
@@ -232,8 +236,9 @@ async function main() {
       title: 'Desk: free everyday tools that run in your browser',
       description: 'Free PDF, image, text and developer tools that run in your browser. Your files never leave your device, and you don\'t need an account.',
       body: homeBody(visible),
-      scripts: visible.length > 0 ? [outputFor(pages.metafile, pageEntries.home!)] : [],
+      scripts: visible.length > 0 ? [outputFor(pages.metafile, pageEntries.home!), appScript] : [appScript],
       jsonLd: [homeLd()],
+      app: DESK_APP,
       assets,
       buildId,
     }),
@@ -250,6 +255,8 @@ async function main() {
         body: categoryBody(c, list),
         jsonLd: [categoryLd(c)],
         noindex: testOnly,
+        scripts: [appScript],
+        app: DESK_APP,
         assets,
         buildId,
       }),
@@ -266,7 +273,9 @@ async function main() {
         title: def.title,
         description: def.description,
         body: toolPageBody(def, outputFor(workers!.metafile, workerEntries[`worker-${def.slug}`]!), related),
-        scripts: [outputFor(pages.metafile, pageEntries[`tool-${def.slug}`]!)],
+        scripts: [outputFor(pages.metafile, pageEntries[`tool-${def.slug}`]!), appScript],
+        // Test-only tools are never installable.
+        app: def.testOnly ? undefined : def.slug,
         jsonLd: [toolBreadcrumbLd(def)],
         noindex: Boolean(def.testOnly),
         assets,
@@ -283,6 +292,8 @@ async function main() {
       title: 'Privacy: your files never leave your device | Desk',
       description: 'How Desk handles your files: they are processed in your browser and stay on your device. Desk doesn\'t set cookies or use trackers.',
       body: privacyBody(),
+      scripts: [appScript],
+      app: DESK_APP,
       assets,
       buildId,
     }),
@@ -311,6 +322,21 @@ async function main() {
       buildId,
     }),
   );
+
+  await writePage(
+    'offline.html',
+    renderDocument({
+      path: OFFLINE_PAGE,
+      title: 'Not saved on this device | Desk',
+      description: 'This page is not saved on this device, and there is no internet connection.',
+      body: offlineBody(),
+      noindex: true,
+      assets,
+      buildId,
+    }),
+  );
+  // Manifests for every app, and the service worker with the files each app needs without internet (scripts/apps.ts).
+  await writeApps({ dist: DIST, root: ROOT, tools: tools.map((t) => t.def), categoryPages: grouped(visible).map(([c]) => `/${c}`) });
 
   await writePage(
     'sitemap.xml',
