@@ -100,7 +100,9 @@ describe('Resize image: files', () => {
   });
 
   it('refuses a result with too many pixels, and huge originals before decoding', async () => {
-    expect(await errorOf(resizeImage({ name: 'a.jpg', bytes: await jpg(4000, 4000, 50) }, 3, opts({ size: { percent: 400 } }), deps))).toBe('too-complex@3');
+    // 1,800 x 1,800 at 400% would be 7,200 x 7,200: 51.8 million pixels, just past the 50 million limit. (A 4,000-pixel
+    // photo took over 5 seconds to make on a slow CI runner.)
+    expect(await errorOf(resizeImage({ name: 'a.jpg', bytes: await jpg(1800, 1800, 50) }, 3, opts({ size: { percent: 400 } }), deps))).toBe('too-complex@3');
     let decoded = false;
     const watching = { decode: async () => ((decoded = true), photo(1, 1)) };
     const huge = hostileFiles().find((f) => f.name === 'huge.png')!;

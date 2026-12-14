@@ -21,10 +21,11 @@ test('makes a PNG and an SVG that scan back to the text, and a Wi-Fi code', asyn
   await page.getByLabel('Code for').selectOption('wifi');
   await box.fill('Home Net');
   await page.getByLabel('Wi-Fi password').fill('made-up-pass');
-  await expect(async () => {
-    const [d2] = await Promise.all([page.waitForEvent('download'), pngLink.click()]);
-    expect(await readQr(new Uint8Array(await readFile((await d2.path())!)))).toEqual(['WIFI:T:WPA;S:Home Net;P:made-up-pass;;']);
-  }).toPass({ timeout: 10_000 });
+  // Each change redraws the code and replaces the download link. Clicking a link that is being replaced could give no
+  // download at all (WebKit), so wait until the result is the finished Wi-Fi code: 38 bytes, the length of the text below.
+  await expect(page.locator('[data-metrics]')).toContainText('Bytes stored38');
+  const [d2] = await Promise.all([page.waitForEvent('download'), pngLink.click()]);
+  expect(await readQr(new Uint8Array(await readFile((await d2.path())!)))).toEqual(['WIFI:T:WPA;S:Home Net;P:made-up-pass;;']);
   await expectClean(page, w);
 });
 
