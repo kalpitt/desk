@@ -108,16 +108,16 @@ test('a picture from the home page is shown first in Crop image, with the crop b
   await home(page, [{ ...png, buffer: Buffer.from(storedPng(photo(640, 480))) }]);
   await openTool(page, 'Crop image', '/crop-image');
   const card = page.locator('[data-intake]');
-  await expect(page.locator('[data-intake-home]')).toHaveText('Brought from the home page. Still on this device.');
   await expect(page.locator('label[for="file-input"]')).toHaveText('Replace file');
+  // Just the file: no extra words about where it came from (Kalpit, 14 Dec).
+  await expect(card).not.toContainText('home page');
   await expect(page.locator('.dropzone-hint')).toBeHidden();
   await expect(card.locator('.wait-frame')).toBeVisible();
   await expect(page.locator('[data-region-stage] img')).toBeInViewport();
 
-  // A file chosen here takes its place, and the note goes with the old one.
+  // A file chosen here takes its place, and the ink line goes with the old one.
   await page.locator('[data-file-input]').setInputFiles([{ ...png, name: 'other.png' }]);
   await expect(page.locator('[data-file-list] li')).toHaveText([/other\.png/]);
-  await expect(page.locator('[data-intake-home]')).toBeHidden();
   await expect(card.locator('.wait-frame')).toBeHidden();
   await expectClean(page, w);
 });
@@ -140,14 +140,49 @@ test('while files are on their way the page does not ask for them, and a file ch
   await home(page, [png]);
   await page.locator('.card', { hasText: 'Crop image' }).getByRole('link').click();
   await page.waitForURL((u) => u.pathname === '/crop-image');
-  await expect(page.locator('[data-intake-home]')).toHaveText('Bringing your file from the home page.');
-  await expect(page.locator('.dropzone-hint')).toBeHidden();
+  // An empty card waits for the file: nothing to read, nothing asking for a file.
+  await expect(page.locator('[data-tool-shell]')).toHaveAttribute('data-arriving', '');
+  await expect(page.locator('[data-intake]')).toHaveAttribute('aria-busy', 'true');
+  await expect(page.locator('.dropzone')).toBeHidden();
+  await expect(page.locator('[data-region-empty]')).toBeHidden();
   await page.locator('[data-file-input]').setInputFiles([{ ...png, name: 'newer.png' }]);
   await page.evaluate(() => (window as unknown as { __go: () => void }).__go());
   await expect(page.locator('[data-tool-shell]')).toHaveAttribute('data-ready', 'true');
   await expect(page.locator('[data-file-list] li')).toHaveText([/newer\.png/]);
-  await expect(page.locator('[data-intake-home]')).toBeHidden();
+  await expect(page.locator('[data-tool-shell]')).not.toHaveAttribute('data-arriving', '');
   await expect(page.locator('[data-error]')).toHaveText('');
+});
+
+test('a tool opened with a file from the home page never draws the empty drop zone first', async ({ page }) => {
+  const w = await watch(page);
+  await home(page, [png]);
+  // Hold the tool's own script, as a slow phone would: the page is drawn before ToolShell runs.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/assets\/tool-crop-image-[^/]*\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.locator('.card', { hasText: 'Crop image' }).getByRole('link').click();
+  // The held script keeps the page from finishing its load, so wait for the address only.
+  await page.waitForURL((u) => u.pathname === '/crop-image', { waitUntil: 'commit' });
+  const card = page.locator('[data-intake]');
+  await expect(card).toBeVisible();
+  await expect(page.locator('[data-tool-shell]')).not.toHaveAttribute('data-settled', '');
+  await expect(page.locator('.dropzone')).toBeHidden();
+  await expect(page.locator('[data-region-empty]')).toBeHidden();
+  const waiting = (await card.boundingBox())!.height;
+  release();
+  await expect(page.locator('[data-file-list] li')).toHaveCount(1);
+  // The waiting card is the size of the file card, so nothing jumps when the file lands.
+  expect(Math.abs((await card.boundingBox())!.height - waiting)).toBeLessThanOrEqual(8);
+  await expectClean(page, w);
+});
+
+test('a tool page opened on its own shows the drop zone at once', async ({ page }) => {
+  await page.route(/\/assets\/tool-crop-image-[^/]*\.js$/, (route) => route.abort());
+  await page.goto('/crop-image');
+  await expect(page.locator('.dropzone-hint')).toBeVisible();
 });
 
 test('with reduced motion the ink line round a file from the home page is there without moving', async ({ page }) => {

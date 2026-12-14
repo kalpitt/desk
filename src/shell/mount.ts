@@ -292,8 +292,11 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     if (!intake || !fileInputDef) return;
     const n = files.length;
     const missing = missingFiles();
-    const small = n > 0 || arriving;
+    const small = n > 0;
     intake.toggleAttribute('data-filled', small);
+    // Files on their way: an empty card of the same size, so the page asks for nothing and does not jump (site.css).
+    root.toggleAttribute('data-arriving', arriving && n === 0);
+    intake.setAttribute('aria-busy', String(arriving && n === 0));
     intake.toggleAttribute('data-from-home', n > 0 && fromHome);
     const tag = q<HTMLElement>(intake, '[data-intake-tag]');
     tag.hidden = n === 0;
@@ -309,9 +312,6 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     const more = q<HTMLElement>(intake, '[data-intake-more]');
     more.hidden = missing === 0;
     more.textContent = missing === 0 ? '' : copy.needMore(missing);
-    const home = q<HTMLElement>(intake, '[data-intake-home]');
-    home.hidden = !arriving && !(n > 0 && fromHome);
-    home.textContent = arriving ? copy.handoffArriving : home.hidden ? '' : copy.handoffHere;
   };
 
   const renderFiles = () => {
@@ -1010,9 +1010,12 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
   }
   // Files chosen on the home page (src/shell/handoff.ts): taken once, then the address loses its mark, so a reload or
   // a visit from history does not look again. They go through the same paths as files chosen here.
+  // From here on ToolShell says whether files are on their way (data-arriving), not the early mark that
+  // src/shell/handoff-mark.ts put on the page before it was drawn.
+  root.dataset.settled = '';
   if (location.hash === HANDOFF_HASH) {
     history.replaceState(history.state, '', location.pathname + location.search);
-    // The card is small from the start, so the page never asks for a file that is already on its way.
+    // The card waits for the files from the start, so the page never asks for a file that is already on its way.
     arriving = true;
     renderIntake();
     void takeFiles(def.slug)

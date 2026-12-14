@@ -455,13 +455,46 @@ main {
   font-weight: 600;
 }
 
-.intake .file-card-local {
-  margin: 0.35rem 0 0.25rem;
+.intake-more[hidden] {
+  display: none;
 }
 
-.intake-more[hidden],
-.intake .file-card-local[hidden] {
+/*
+ * Files on their way from the home page: an empty card the size of a file card with one file, with the ink line
+ * going round, so the page never shows the empty drop zone first and does not jump when the file lands. Before
+ * ToolShell runs, src/shell/handoff-mark.ts marks the page (data-handoff); then ToolShell's data-arriving.
+ * Nothing inside is shown, so there is nothing to read or press for that moment.
+ */
+[data-handoff] [data-tool-shell]:not([data-settled]) :is([data-region-empty], [data-marks-empty], [data-form-status], [data-pages-status]),
+[data-tool-shell][data-arriving] :is([data-region-empty], [data-marks-empty], [data-form-status], [data-pages-status]) {
+  /* "Choose a picture to see it here" would ask for the file that is on its way. */
+  visibility: hidden;
+}
+
+[data-handoff] [data-tool-shell]:not([data-settled]) .intake,
+[data-tool-shell][data-arriving] .intake {
+  min-height: 8.45rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+}
+
+[data-handoff] [data-tool-shell]:not([data-settled]) .intake > :not(.wait-frame),
+[data-tool-shell][data-arriving] .intake > :not(.wait-frame) {
   display: none;
+}
+
+[data-handoff] [data-tool-shell]:not([data-settled]) .intake > .wait-frame,
+[data-tool-shell][data-arriving] .intake > .wait-frame {
+  display: block;
+}
+
+[data-handoff] [data-tool-shell]:not([data-settled]) .intake .wait-line,
+[data-tool-shell][data-arriving] .intake .wait-line {
+  stroke-width: 2;
+  /* The wait screen's moving dash: alive, without a made-up number. */
+  stroke-dasharray: 60 940;
+  animation: wait-dash 2.4s linear infinite;
 }
 
 /* Files brought from the home page: the same ink line as on the home page's card traces the edge once. */
@@ -484,6 +517,14 @@ main {
 @media (prefers-reduced-motion: reduce) {
   .intake[data-from-home] > .wait-frame .wait-line {
     animation: none;
+  }
+
+  /* As on the wait screen: a plain card, no line, while the file is on its way. */
+  [data-handoff] [data-tool-shell]:not([data-settled]) .intake .wait-line,
+  [data-tool-shell][data-arriving] .intake .wait-line {
+    animation: none;
+    stroke-dasharray: 1000;
+    stroke-dashoffset: 1000;
   }
 }
 

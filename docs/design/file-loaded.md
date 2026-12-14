@@ -18,7 +18,9 @@ The top of the tool shows what is true now. No file: the big drop zone, exactly 
 
 **The look** comes from the home page's file card (`src/site/home.ts`): white sheet, thin rule, small capital tag, quiet text button on the right. Nothing new is drawn.
 
-**Files from the home page:** the wait screen's ink line traces the card's edge once (0.7 s) and stays, as on the home card, with one line: "Brought from the home page. Still on this device." Both go when the files change.
+**Files from the home page:** the wait screen's ink line traces the card's edge once (0.7 s) and stays, as on the home card. No words about where the file came from (Kalpit, 14 Dec: not needed). The line goes when the files change.
+
+**While they are on their way** (usually well under a second): an empty card the size of a file card with one file, with the wait screen's moving dash round its edge. No words, no buttons, and the "Choose a picture to see it here" lines below are hidden too. So the page never asks for a file it is about to get, and nothing jumps when the file lands.
 
 **Merge PDF with one file:** the card says "Add at least 1 more file.", and the chooser stays a dark main button, because adding is the next step.
 
@@ -37,7 +39,7 @@ The top of the tool shows what is true now. No file: the big drop zone, exactly 
 | 3 | Dropping a file on the small state | The whole card takes drops, not only the slim line. It lights up as the drop zone does |
 | 4 | Dragging a row to reorder, inside a card that takes drops | Drags that start on this page are ignored by the card (`dragstart` / `dragend` flag) |
 | 5 | Dragging a thumbnail: browsers hand it over as an image file, which would replace the real file with its thumbnail | Same flag, and thumbnails are not draggable on their own |
-| 6 | Flash of "Choose a file" while files arrive from the home page | While they are fetched the card is already small and says "Bringing your file from the home page." If they do not arrive, the big drop zone and the error show |
+| 6 | Flash of "Choose a file" while files arrive from the home page | ToolShell only runs after the page is drawn, so a mark set by ToolShell came too late (Kalpit saw the empty page for a moment). A tiny plain script just above the drop zone, `src/shell/handoff-mark.ts`, runs before the drop zone is drawn and marks the page when the address has `#from-home`; CSS then draws the waiting card. ToolShell takes over (`data-settled`, `data-arriving`). If the files do not arrive, the big drop zone and the error show. CSS `:target` was tried first: browsers only apply it after the module scripts have run, so it did not help |
 | 7 | Files from the home page the tool cannot use | Card plus the error, as today. Replace and Remove are right there |
 | 8 | Merge PDF, one file | See above. No error until the button is pressed |
 | 9 | Folders (Create ZIP) | Two quiet buttons: Add more files, Add a folder. They wrap on phones |
@@ -46,7 +48,7 @@ The top of the tool shows what is true now. No file: the big drop zone, exactly 
 | 12 | Cancel or an error during a run | Files are still there, so the page returns to the small card |
 | 13 | Text tools and generators | They have no drop zone. Nothing changes |
 | 14 | Reduced motion | The ink line is drawn at once, not traced |
-| 15 | No JavaScript, slow script | The page as built is the "no file" state |
+| 15 | No JavaScript, slow script | The page as built is the "no file" state. Opened from the home page with a slow script: the waiting card, until ToolShell runs |
 | 16 | Many files (Create ZIP, 200 rows) | The list still grows as today. Not part of this change |
 | 17 | A file chosen here while files are still arriving from the home page | Tools that take one file keep the newer choice. Tools that take several keep both |
 

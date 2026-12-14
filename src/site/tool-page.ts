@@ -165,7 +165,7 @@ ${o.secret
   }
 }
 
-function inputArea(t: ToolDefinition): Safe {
+function inputArea(t: ToolDefinition, markScript: string): Safe {
   if (t.input.kind === 'text') {
     return html`<div class="field field-text">
 <label for="text-input">${t.input.label}</label>
@@ -184,7 +184,10 @@ ${t.input.file ? html`<div class="text-file">
   const input = t.input;
   const accept = input.accepts.includes('any') ? '' : [...new Set(input.accepts.map((k) => ACCEPT_ATTR[k]))].join(',');
   // With files chosen, ToolShell turns this into a small file card (data-filled, docs/design/file-loaded.md).
-  return html`<div class="intake" data-intake>
+  // The plain script above it marks a page opened from the home page with files, before the drop zone is drawn, so
+  // the card waits for them instead of asking for a file (src/shell/handoff-mark.ts).
+  return html`<script src="${markScript}"></script>
+<div class="intake" data-intake>
 <svg class="wait-frame" aria-hidden="true" focusable="false"><rect class="wait-line" width="100%" height="100%" rx="4" pathLength="1000"></rect></svg>
 <div class="dropzone" data-dropzone>
 <p class="file-card-tag" data-intake-tag hidden></p>
@@ -207,7 +210,6 @@ ${t.input.file ? html`<div class="text-file">
 <p class="limits"${input.multiple ? html` data-limits-many` : ''}>${copy.fileLimits(input)}</p>
 <ul class="file-list" data-file-list aria-label="Chosen files"></ul>
 <p class="intake-more" data-intake-more hidden></p>
-<p class="file-card-local" data-intake-home hidden></p>
 </div>`;
 }
 
@@ -261,7 +263,7 @@ ${facts.map((f, i) => html`<div class="fact" data-fact="${i}" hidden><p class="f
 </section>`;
 }
 
-export function toolPageBody(t: ToolDefinition, workerUrl: string, related: readonly ToolDefinition[]): Safe {
+export function toolPageBody(t: ToolDefinition, workerUrl: string, related: readonly ToolDefinition[], markScript: string): Safe {
   const cat = CATEGORIES[t.category];
   // Generators (input kind 'none') work like live tools, with one button to make a new result.
   const generator = t.input.kind === 'none';
@@ -275,7 +277,7 @@ export function toolPageBody(t: ToolDefinition, workerUrl: string, related: read
 
 <section class="shell" id="tool" aria-label="${t.name}" data-tool-shell data-worker="${workerUrl}">
 <div class="shell-stage" data-stage="input">
-${inputArea(t)}
+${inputArea(t, markScript)}
 ${boxes.length > 0 ? html`<div class="text-boxes" data-options>${boxes.map((o) => option(o, t.options))}</div>` : ''}
 ${small.length > 0 ? html`<fieldset class="options" data-options><legend>Options</legend>${small.map((o) => option(o, t.options))}</fieldset>` : ''}
 ${live ? '' : html`<button type="button" class="button button-primary button-run" data-run>${t.action}</button>`}

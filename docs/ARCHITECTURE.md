@@ -36,7 +36,7 @@ A file dropped on the home page filters the tool cards (`src/site/home.ts`). A p
 
 ## When a tool has files
 
-The drop zone, the limits line and the file list sit in one wrapper, `[data-intake]`. Once files are chosen, `renderIntake()` in `src/shell/mount.ts` turns it into a small file card, so the options and the button come right under the title. The whole card takes dropped files. Why, and every case looked at: [design/file-loaded.md](design/file-loaded.md).
+The drop zone, the limits line and the file list sit in one wrapper, `[data-intake]`. Once files are chosen, `renderIntake()` in `src/shell/mount.ts` turns it into a small file card, so the options and the button come right under the title. The whole card takes dropped files. A page opened from the home page with files shows a waiting card from its first frame: `src/shell/handoff-mark.ts`, the only plain (not module) script, runs above the drop zone before it is drawn and marks the page, so the empty drop zone never shows first. Why, and every case looked at: [design/file-loaded.md](design/file-loaded.md).
 
 ## Apps
 

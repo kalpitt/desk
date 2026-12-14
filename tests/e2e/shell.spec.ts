@@ -639,8 +639,7 @@ test('a chosen file turns the big drop zone into a small card, and the options m
   expect(await top()).toBeLessThan(before);
   // This tool takes several files, so its limits stay in sight.
   await expect(page.locator('.limits')).toBeVisible();
-  // Only files from the home page get the note and the ink line.
-  await expect(page.locator('[data-intake-home]')).toBeHidden();
+  // Only files from the home page get the ink line.
   await expect(intake(page).locator('.wait-frame')).toBeHidden();
 
   await choose(page, [pdf('two.pdf')]);
