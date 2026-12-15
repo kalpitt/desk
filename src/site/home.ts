@@ -10,6 +10,7 @@ import { readHeader } from '../shell/image-header.ts';
 import { sniff, SNIFF_BYTES } from '../shell/sniff.ts';
 import { copy, KIND_LABEL } from './copy.ts';
 import { kindCounts, offer, pdfVersion, takesFiles, type Kind, type ToolCard } from './home-match.ts';
+import { prepare, search } from './home-search.ts';
 
 /** The reading moment lasts at least this long, so the change is seen. Skipped with reduced motion. */
 const READ_MS = 700;
@@ -17,6 +18,8 @@ const READ_MS = 700;
 const SHOWN = 4;
 /** Files listed by name on a card for several files. */
 const LISTED = 5;
+/** Search results shown before "Show all". */
+const FOUND = 6;
 /** Enough of an image to find its size in the header. */
 const IMAGE_HEAD = 512 * 1024;
 
@@ -32,6 +35,7 @@ interface Tool extends ToolCard {
   name: string;
   lead: string;
   href: string;
+  category: string;
 }
 
 const tools: Tool[] = cards.map((c) => {
@@ -43,6 +47,7 @@ const tools: Tool[] = cards.map((c) => {
     name: c.querySelector('.card-name')?.textContent ?? '',
     lead: c.querySelector('.card-lead')?.textContent ?? '',
     href: a?.getAttribute('href') ?? '/',
+    category: c.closest('.category')?.querySelector('h3')?.textContent ?? '',
   };
 });
 
@@ -247,5 +252,98 @@ window.addEventListener('pageshow', (e) => {
   opening = false;
   if (chosen.length > 0) void pick(chosen, true);
 });
+
+// Find a tool: the list under the box changes as you type. Enter opens the first match; the arrow keys move
+// between the box and the matches. Nothing typed here leaves the page.
+const find = $<HTMLInputElement>('[data-find]');
+const findResults = $<HTMLUListElement>('[data-find-results]');
+const findNote = $<HTMLElement>('[data-find-note]');
+const findAll = $<HTMLButtonElement>('[data-find-all]');
+const findStatus = $<HTMLElement>('[data-find-status]');
+const popular = $<HTMLElement>('[data-popular]');
+const searchable = prepare(tools);
+const bySlugAll = new Map(tools.map((t) => [t.slug, t]));
+let announce: ReturnType<typeof setTimeout> | undefined;
+
+function runFind() {
+  if (!find || !findResults) return;
+  const query = find.value.trim();
+  const found = query ? search(searchable, query, Array.from(document.querySelectorAll('[data-popular] a'), (a) => a.getAttribute('href')?.slice(1) ?? '')) : { slugs: [], gap: null, partial: false };
+  const list = found.slugs.map((s) => bySlugAll.get(s)!);
+  findResults.replaceChildren(
+    ...list.map((t, i) => {
+      const li = row(t, i === 0 && !found.partial);
+      li.hidden = i >= FOUND;
+      return li;
+    }),
+  );
+  findResults.hidden = list.length === 0;
+  if (findAll) {
+    findAll.hidden = list.length <= FOUND;
+    findAll.textContent = copy.findShowAll(list.length);
+  }
+  let note = '';
+  if (query) {
+    if (found.gap) note = copy.findGap[found.gap];
+    else if (list.length === 0) note = copy.findNone(query);
+    else if (found.partial) note = copy.findPartial;
+  }
+  if (findNote) {
+    findNote.textContent = note;
+    findNote.hidden = note === '';
+  }
+  if (popular) popular.hidden = query !== '';
+  // Said once typing pauses, so a screen reader is not interrupted at every letter.
+  clearTimeout(announce);
+  announce = setTimeout(() => {
+    if (findStatus) findStatus.textContent = query ? [list.length > 0 ? copy.findCount(list.length) : '', note].filter(Boolean).join(' ') : '';
+  }, 500);
+}
+
+function resultLinks(): HTMLAnchorElement[] {
+  return Array.from(findResults?.querySelectorAll<HTMLAnchorElement>('li:not([hidden]) a') ?? []);
+}
+
+if (find && findResults) {
+  find.addEventListener('input', runFind);
+  find.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      resultLinks()[0]?.click();
+    } else if (e.key === 'ArrowDown') {
+      const first = resultLinks()[0];
+      if (first) {
+        e.preventDefault();
+        first.focus();
+      }
+    } else if (e.key === 'Escape' && find.value !== '') {
+      e.preventDefault();
+      find.value = '';
+      runFind();
+    }
+  });
+  findResults.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Escape') return;
+    const links = resultLinks();
+    const at = links.indexOf(document.activeElement as HTMLAnchorElement);
+    if (at < 0) return;
+    e.preventDefault();
+    if (e.key === 'Escape') find.focus();
+    else if (e.key === 'ArrowDown') links[Math.min(at + 1, links.length - 1)]?.focus();
+    else if (at === 0) find.focus();
+    else links[at - 1]?.focus();
+  });
+  findAll?.addEventListener('click', () => {
+    const first = findResults.querySelectorAll<HTMLElement>('li[hidden]')[0];
+    findResults.querySelectorAll<HTMLElement>('li').forEach((li) => (li.hidden = false));
+    findAll.hidden = true;
+    first?.querySelector('a')?.focus();
+  });
+  // Back from a tool: the browser may have kept what was typed.
+  if (find.value) runFind();
+  window.addEventListener('pageshow', () => {
+    if (find.value) runFind();
+  });
+}
 
 void sweepFiles();
