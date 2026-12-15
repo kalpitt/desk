@@ -9,6 +9,7 @@ import { cropPixels } from '../../src/tools/crop-image/crop.ts';
 import { jpegWithMetadata, makeExif } from '../support/exif.ts';
 import { buf, codecs, decodeJpeg, decodePng, decoder, difference, errorOf, initDecoders } from '../support/image-codecs.ts';
 import { photo, storedPng } from '../support/images.ts';
+import { hostileFiles } from '../fixtures/hostile.ts';
 
 beforeAll(initDecoders);
 const deps = { codecs, decoder };
@@ -135,6 +136,13 @@ describe('hideImage', () => {
     const png = storedPng(photo(40, 30));
     for (const area of ['', '0,0,80,60,80,60', 'nonsense']) {
       expect(await errorOf(hideImage({ bytes: png }, 0, area, 'pixelate', deps)), area).toBe('no-area@undefined');
+    }
+  });
+
+  it('every hostile file gets a plain error, never a crash', async () => {
+    for (const f of hostileFiles()) {
+      const code = await errorOf(hideImage({ bytes: buf(f.bytes) }, 0, '10,10,30,30,80,60', 'blur', deps));
+      expect(code, f.name).toBe(f.name === 'huge.png' ? 'too-complex@0' : 'damaged@0');
     }
   });
 

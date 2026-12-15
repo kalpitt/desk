@@ -38,8 +38,20 @@ export function homeBody(tools: readonly ToolDefinition[]): Safe {
 <h1>Everyday tools that run in your browser</h1>
 <p class="lead">${copy.promise} Free to use, and you don't need an account.</p>
 ${
+  tools.length > 0
+    ? html`<div class="find" role="search">
+<label for="find-tool" class="find-label">${copy.findLabel}</label>
+<input type="search" id="find-tool" class="find-input" placeholder="${copy.findPlaceholder}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-controls="find-results" data-find>
+<p class="find-note" data-find-note hidden></p>
+<ul class="open-list find-results" id="find-results" aria-label="${copy.findResults}" data-find-results hidden></ul>
+<button type="button" class="button button-quiet find-all" data-find-all hidden></button>
+<p class="visually-hidden" role="status" data-find-status></p>
+</div>
+`
+    : ''
+}${
   popular.length > 0
-    ? html`<nav class="popular" aria-labelledby="popular-h">
+    ? html`<nav class="popular" aria-labelledby="popular-h" data-popular>
 <h2 id="popular-h" class="popular-label">${copy.popular}</h2>
 <ul class="popular-list">${popular.map((t) => html`<li><a class="button" href="/${t.slug}">${t.name}</a></li>`)}</ul>
 </nav>

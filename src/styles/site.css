@@ -715,6 +715,24 @@ textarea {
   stroke: var(--ink);
 }
 
+/* The pencil rocks on its tip as if writing, so the wait screen never looks frozen between progress steps.
+   It turns round the tip (0 0 in the pencil's own drawing), so the tip stays on the line. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-wait-state='known'] .pencil-hand {
+    animation: pencil-write 0.7s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes pencil-write {
+  from {
+    transform: rotate(-5deg);
+  }
+
+  to {
+    transform: rotate(5deg);
+  }
+}
+
 /* The tool's stamp word, sized from its length (--len, set by wait.ts) so the longest word fits a 320px phone. */
 .wait-stamp {
   --len: 10;
@@ -1080,6 +1098,56 @@ main {
 
 .home-drop {
   margin-top: 1.25rem;
+}
+
+/* Find a tool: a plain field under the headline, its matches in the same rows as the file card's tool list. */
+.find {
+  max-width: 36rem;
+  margin-top: 1.25rem;
+}
+
+.find-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
+
+.find-input {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+  /* 16px or more, so a phone does not zoom in when the field is tapped. */
+  font-size: 1.0625rem;
+}
+
+.find-input::placeholder {
+  color: var(--ink-soft);
+}
+
+.find-note {
+  margin: 0.6rem 0 0;
+  color: var(--ink-soft);
+}
+
+.find .find-results {
+  margin-top: 0.75rem;
+}
+
+.find-note[hidden],
+.find-results[hidden],
+.find-all[hidden],
+.popular[hidden] {
+  display: none;
+}
+
+.find-all {
+  margin-top: 0.5rem;
+  margin-left: -0.6rem;
 }
 
 /* The most-wanted tools, right under the headline, so a phone visitor needs no scrolling. */

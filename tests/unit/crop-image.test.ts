@@ -6,6 +6,7 @@ import { clampRect, fitRatio, moveRect, parseRatio, parseRegion, regionValue, re
 import { cropImage, cropPixels } from '../../src/tools/crop-image/crop.ts';
 import { buf, codecs, decodeJpeg, decodePng, decoder, difference, errorOf, initDecoders } from '../support/image-codecs.ts';
 import { photo, storedPng } from '../support/images.ts';
+import { hostileFiles } from '../fixtures/hostile.ts';
 
 beforeAll(initDecoders);
 const deps = { codecs, decoder };
@@ -83,6 +84,13 @@ describe('cropImage', () => {
       const r = await cropImage({ bytes: png }, 0, area, deps);
       expect(r.unchanged).toBe(true);
       expect(r.file.bytes).toBe(png);
+    }
+  });
+
+  it('every hostile file gets a plain error, never a crash', async () => {
+    for (const f of hostileFiles()) {
+      const code = await errorOf(cropImage({ bytes: buf(f.bytes) }, 0, '10,10,30,30,80,60', deps));
+      expect(code, f.name).toBe(f.name === 'huge.png' ? 'too-complex@0' : 'damaged@0');
     }
   });
 

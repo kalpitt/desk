@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { copy } from '../../src/site/copy.ts';
-import { ease, FactRotator, pointOnEdge, type Timers } from '../../src/shell/wait.ts';
+import { Creep, ease, FactRotator, pointOnEdge, type Timers } from '../../src/shell/wait.ts';
 import { readFileSync } from 'node:fs';
 
 // Same rules as tests/unit/copy.test.ts (AGENTS.md "Voice").
@@ -137,6 +137,60 @@ describe('progress smoothing', () => {
     let shown = 0;
     for (let t = 0; t < 400; t += 16) shown = ease(shown, 1, 16);
     expect(shown).toBe(1);
+  });
+});
+
+describe('creeping between progress steps', () => {
+  // Runs `ms` of 60 fps frames and returns every shown value.
+  const frames = (c: Creep, ms: number) => {
+    const out: number[] = [];
+    for (let t = 0; t < ms; t += 16) out.push(c.tick(16));
+    return out;
+  };
+
+  it('keeps moving while no new progress arrives, slowing down, and never reaches the next probable step', () => {
+    const c = new Creep();
+    c.report(0.15, 0);
+    frames(c, 400); // catch up with 15%
+    const ceiling = c.ceiling;
+    const halves = [frames(c, 500), frames(c, 500), frames(c, 500)];
+    const moved = halves.map((h) => h[h.length - 1]! - h[0]!);
+    expect(moved.every((m) => m > 0)).toBe(true);
+    expect(moved[2]).toBeLessThan(moved[0]!);
+    expect(c.shown).toBeGreaterThan(0.15);
+    frames(c, 60_000);
+    expect(c.shown).toBeLessThan(ceiling);
+  });
+
+  it('never goes back and never shows the job finished before it is', () => {
+    const c = new Creep();
+    let last = 0;
+    let now = 0;
+    for (const v of [0.2, 0.21, 0.6, 0.62, 0.9, 0.95]) {
+      c.report(v, now);
+      for (const shown of frames(c, 3000)) {
+        expect(shown).toBeGreaterThanOrEqual(last);
+        last = shown;
+      }
+      now += 3000;
+    }
+    frames(c, 120_000);
+    expect(c.shown).toBeLessThan(1);
+    c.report(1, now);
+    frames(c, 400);
+    expect(c.shown).toBe(1);
+  });
+
+  it('turns stop-then-jump into small steady moves once it has seen how the job goes', () => {
+    const c = new Creep();
+    let biggest = 0;
+    for (let i = 1; i <= 8; i++) {
+      c.report(i / 10, i * 1000);
+      const shown = frames(c, 1000);
+      if (i > 2) for (let k = 1; k < shown.length; k++) biggest = Math.max(biggest, shown[k]! - shown[k - 1]!);
+    }
+    // A plain ease would move about 0.027 in one frame when each 0.1 step lands.
+    expect(biggest).toBeLessThan(0.015);
   });
 });
 

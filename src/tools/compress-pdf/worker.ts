@@ -5,6 +5,7 @@ import { codecs } from '../compress-image/browser.ts';
 import { resizePixels } from '../compress-image/compress.ts';
 import { previewPdf } from '../merge-pdf/preview.ts';
 import { compressPdf, type Codec, type Level } from './shrink.ts';
+import { asBlob, outputSize } from '../../shell/output-blob.ts';
 
 const codec: Codec = {
   decodeJpeg: (b) => codecs.decodeJpeg(b),
@@ -25,12 +26,12 @@ defineWorker(async (input, options, ctx) => {
     const r = await compressPdf(f, i, level, codec, (part) => ctx.progress((i + part) / n, { file: i }));
     photos += r.photos;
     skipped += r.skipped;
-    files.push({ ext: 'pdf', from: i, type: 'application/pdf', bytes: r.bytes.slice().buffer, before });
+    files.push(asBlob({ ext: 'pdf', from: i, type: 'application/pdf', bytes: r.bytes.slice().buffer, before }));
     ctx.progress((i + 1) / n, { file: i });
   }
   const before = input.files.reduce((s, f) => s + f.bytes.byteLength, 0);
-  const after = files.reduce((s, f) => s + f.bytes.byteLength, 0);
-  const unchanged = files.every((f, i) => f.bytes.byteLength >= (input.files[i]?.bytes.byteLength ?? 0));
+  const after = files.reduce((s, f) => s + outputSize(f), 0);
+  const unchanged = files.every((f, i) => outputSize(f) >= (input.files[i]?.bytes.byteLength ?? 0));
   // Never a silent "less than 1% smaller": say why the file barely changed.
   const notice: NoticeCode | undefined =
     skipped > 0 ? 'photos-skipped' : unchanged && files.length === 1 ? 'not-smaller' : after > before * 0.99 ? 'barely-smaller' : undefined;

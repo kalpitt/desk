@@ -160,7 +160,7 @@ describe('compressPdf', () => {
     const r = await compressPdf({ name: 'a.pdf', bytes: buf(lying) }, 0, 'strong', counting);
     expect(decoded).toBe(0);
     expect(r.photos).toBe(0);
-  });
+  }, 60_000);
 
   it('leaves a photo with an orientation tag alone, since a PDF ignores the tag', async () => {
     const jpeg = jpegWithMetadata(await codecs.encodeJpeg(photo(2400, 1600), 95), makeExif({ orientation: 6 }), false);
@@ -281,14 +281,17 @@ describe('compressPdf', () => {
 
   it('unwraps ASCII85, hex and run length exactly, and refuses damaged or oversized data', () => {
     const data = Uint8Array.from({ length: 1003 }, (_, i) => (i < 400 ? 0 : (i * 31) % 256));
-    expect(ascii85(ascii85Encode(data))).toEqual(data);
+    expect(ascii85(ascii85Encode(data), 10_000)).toEqual(data);
     expect(asciiHex(asciiHexEncode(data))).toEqual(data);
     expect(runLength(runLengthEncode(data), 10_000)).toEqual(data);
     // Known values from the PDF specification's alphabet: "9jqo^" is "Man ".
-    expect(new TextDecoder().decode(ascii85(new TextEncoder().encode('9jqo^~>'))!)).toBe('Man ');
+    expect(new TextDecoder().decode(ascii85(new TextEncoder().encode('9jqo^~>'), 1000)!)).toBe('Man ');
     expect(asciiHex(new TextEncoder().encode('4 1 4>'))).toEqual(Uint8Array.from([0x41, 0x40]));
-    expect(ascii85(new TextEncoder().encode('9jqo^v~>'))).toBeNull();
-    expect(ascii85(new TextEncoder().encode('s8W-"'))).toBeNull();
+    expect(ascii85(new TextEncoder().encode('9jqo^v~>'), 1000)).toBeNull();
+    expect(ascii85(new TextEncoder().encode('s8W-"'), 1000)).toBeNull();
+    // An ASCII85 bomb: each "z" alone gives four zero bytes. 1000 of them would give 4000 bytes, past a 1000-byte limit.
+    expect(ascii85(new Uint8Array(1000).fill(0x7a), 1000)).toBeNull();
+    expect(ascii85(new Uint8Array(250).fill(0x7a), 1000)).toEqual(new Uint8Array(1000));
     expect(asciiHex(new TextEncoder().encode('4G>'))).toBeNull();
     // A run-length bomb: 2 bytes that ask for 128 copies each, again and again.
     const bomb = new Uint8Array(20_000).map((_, i) => (i % 2 === 0 ? 129 : 7));

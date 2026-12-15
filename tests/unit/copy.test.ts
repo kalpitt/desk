@@ -6,10 +6,16 @@ import type { ErrorCode, FileInput } from '../../src/shell/types.ts';
 const BANNED = /\b(seamless(ly)?|effortless(ly)?|powerful|supercharge[ds]?|elevate[ds]?|oops)\b|!/i;
 const EMOJI = /\p{Extended_Pictographic}/u;
 
-const ALL_CODES: ErrorCode[] = [
-  'no-input', 'empty-file', 'empty-text', 'wrong-type', 'too-big', 'too-big-total', 'too-many', 'too-long',
-  'damaged', 'locked', 'too-complex', 'timeout', 'cancelled', 'out-of-memory', 'failed',
-];
+// Every error code, as a record keyed by the ErrorCode type: a new code that is not listed here fails the type check.
+const CODES: Record<ErrorCode, true> = {
+  'no-input': true, 'too-few': true, 'empty-file': true, 'empty-text': true, 'wrong-type': true, 'too-big': true,
+  'too-big-total': true, 'too-many': true, 'too-long': true, damaged: true, locked: true, 'too-complex': true,
+  'bad-pattern': true, 'bad-pages': true, 'over-capacity': true, 'zip-bomb': true, 'bad-logo': true, 'no-area': true,
+  'no-characters': true, 'no-signature': true, 'no-marks': true, 'no-fields': true, 'cannot-flatten': true,
+  'passwords-differ': true, 'wrong-password': true, 'camera-blocked': true, 'no-camera': true, timeout: true,
+  cancelled: true, 'out-of-memory': true, failed: true,
+};
+const ALL_CODES = Object.keys(CODES) as ErrorCode[];
 
 const input: FileInput = { kind: 'files', accepts: ['pdf', 'png'], multiple: true, maxFiles: 20, maxFileBytes: 100_000_000, maxTotalBytes: 250_000_000 };
 
@@ -30,8 +36,11 @@ describe('shared wording', () => {
   it('has a message for every error code, naming the file where there is one', () => {
     for (const c of ALL_CODES) {
       const text = copy.error(c, { input, fileName: 'report.pdf', timeoutMs: 60_000 });
-      expect(text.length).toBeGreaterThan(10);
+      expect(text.length, c).toBeGreaterThan(10);
+      // No unfilled part of a message, such as "undefined" or "NaN" from a missing file name or number.
+      expect(text, c).not.toMatch(/undefined|null|NaN|\[object/);
     }
+    expect(ALL_CODES).toHaveLength(31);
     expect(copy.error('damaged', { input, fileName: 'report.pdf' })).toContain('report.pdf');
     expect(copy.error('too-big', { input, fileName: 'report.pdf' })).toContain('100 MB');
     expect(copy.error('timeout', { input, timeoutMs: 60_000 })).toContain('60 seconds');

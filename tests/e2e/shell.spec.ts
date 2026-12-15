@@ -473,6 +473,8 @@ test('the wait screen shows the stamp word, a fact and which file is being worke
   await expect
     .poll(() => busy.locator('[data-wait-line]').evaluate((el) => Number(getComputedStyle(el).strokeDashoffset.replace('px', ''))))
     .toBeLessThan(1000);
+  // The pencil rocks on its tip while it writes, so the screen never looks frozen between steps.
+  expect(await busy.locator('.pencil-hand').evaluate((el) => el.getAnimations().length)).toBe(1);
   await expect(page.locator('.stamp')).toBeVisible();
   await expect(busy).toBeHidden();
   await expectClean(page, w);

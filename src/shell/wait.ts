@@ -106,14 +106,65 @@ export class FactRotator {
 }
 
 /**
- * Eases the shown value towards the real one. It never goes past the real value and never goes back,
- * so the screen shows nothing the job has not done.
+ * Eases the shown value up to a target. It never goes past the target and never goes back.
  */
 export function ease(shown: number, target: number, dtMs: number): number {
   if (target <= shown) return shown;
   const next = shown + (target - shown) * Math.min(1, dtMs / (EASE_MS / 5));
   // Snap the last half percent: too small to see, and it lets the loop stop.
   return target - next < 0.005 ? target : next;
+}
+
+/** First guesses, before the job has reported two steps: a step is a tenth of the job and takes 1.5 s. */
+const FIRST_STEP = 0.1;
+const FIRST_STEP_MS = 1500;
+
+/**
+ * Keeps the line moving between real progress messages (Kalpit, 15 Dec: "it should not feel stuck").
+ * Tools report progress in steps (Compress image: after decoding, then after each quality try), so a plain
+ * ease stops, waits, then jumps. Instead the line creeps on towards where the next step will probably land,
+ * judged from the size and timing of the steps so far, slowing down as it gets closer and never reaching it.
+ * When the real step arrives, the line eases the short rest of the way. It never goes back, never shows a
+ * finished job before the job ends (the ceiling stays below 1), and the percent in the text is the real one.
+ * No DOM here, so it can be unit tested with a made-up clock.
+ */
+export class Creep {
+  /** What the line shows, 0 to 1. */
+  shown = 0;
+  private target = 0;
+  private lastAt = -1;
+  private step = FIRST_STEP;
+  private stepMs = FIRST_STEP_MS;
+
+  /** A real progress value arrived at time `now` (ms). */
+  report(value: number, now: number): void {
+    if (value <= this.target) return;
+    if (this.lastAt >= 0) {
+      // Average the steps so far, weighting the latest most: tools speed up or slow down part way.
+      this.step = (this.step + (value - this.target)) / 2;
+      this.stepMs = (this.stepMs + Math.min(30_000, Math.max(100, now - this.lastAt))) / 2;
+    }
+    this.target = value;
+    this.lastAt = now;
+  }
+
+  /** Where the line may creep to before the next real step: one probable step ahead, never the finish. */
+  get ceiling(): number {
+    const left = 1 - this.target;
+    return this.target + Math.min(this.step, left * 0.9);
+  }
+
+  /** Moves the shown value on by `dtMs`. */
+  tick(dtMs: number): number {
+    if (this.shown < this.target) {
+      this.shown = ease(this.shown, this.target, dtMs);
+    } else {
+      // Covers about two thirds of the way to the ceiling in the time a step usually takes, then slows right down.
+      const k = 1 - Math.exp(-dtMs / this.stepMs);
+      this.shown = Math.max(this.shown, this.shown + (this.ceiling - this.shown) * k);
+    }
+    return this.shown;
+  }
 }
 
 /** Where the tip of a line drawn clockwise round a w x h box, from the top-left corner, is after `p` (0 to 1) of the way. */
@@ -186,6 +237,7 @@ export function mountWait(stage: HTMLElement, fileCount: () => number): Wait {
 
   let target = 0;
   let shown = 0;
+  let creep = new Creep();
   let known = false;
   let file: number | undefined;
   let frame = 0;
@@ -208,17 +260,19 @@ export function mountWait(stage: HTMLElement, fileCount: () => number): Wait {
   };
 
   const tick = (now: number) => {
-    shown = ease(shown, target, now - last);
+    const before = shown;
+    shown = creep.tick(now - last);
     last = now;
-    draw();
-    // Stop as soon as the shown value has caught up, so the main thread is idle between progress messages.
-    frame = shown < target ? requestAnimationFrame(tick) : 0;
+    // Skip redraws too small to see; the loop runs until the job ends.
+    if (shown - before > 0.0002 || shown === target) draw();
+    frame = requestAnimationFrame(tick);
   };
 
   return {
     start() {
       target = 0;
       shown = 0;
+      creep = new Creep();
       known = false;
       file = undefined;
       stage.dataset.waitState = 'unknown';
@@ -242,6 +296,7 @@ export function mountWait(stage: HTMLElement, fileCount: () => number): Wait {
         stage.dataset.waitState = 'known';
       }
       target = Math.max(target, value);
+      creep.report(target, performance.now());
       if (f !== undefined) file = f;
       if (reduced()) {
         // No animation at all: jump straight to the real value.
