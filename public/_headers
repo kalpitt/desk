@@ -3,10 +3,13 @@
 # tests/e2e/headers.spec.ts checks these properties on the served pages, so a weaker policy fails the tests.
 # No upgrade-insecure-requests: every resource is same-origin HTTPS already (HSTS), and WebKit applies it to
 # http://127.0.0.1 in tests, which breaks local runs.
+# https://static.cloudflareinsights.com is Cloudflare Web Analytics (Kalpit, 15 Dec 2026): Cloudflare adds its visit
+# counter to each page as it serves it (automatic setup), and the counter reports to this site's own /cdn-cgi/rum,
+# so connect-src stays 'self'. No other outside script may run.
 # 'wasm-unsafe-eval' lets pages and workers compile WebAssembly (image codecs, qpdf, pdf.js decoders, harfbuzz).
 # It does not allow eval() or new Function(), and WASM files still have to come from this site ('self').
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types desk
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types desk
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY

@@ -30,9 +30,10 @@ for (const path of PATHS) {
     expect(d.get('worker-src')).toEqual(["'self'"]);
     expect(d.get('require-trusted-types-for')).toEqual(["'script'"]);
     expect(d.get('trusted-types')).toEqual(['desk']);
-    // Scripts and connections: this site only. No outside script, not even an analytics counter (Kalpit, 10 Dec).
+    // Scripts: this site, plus exactly one outside script, Cloudflare's cookie-free visit counter (Kalpit, 15 Dec).
+    // It reports to this site's own /cdn-cgi/rum, so connections stay this site only.
     // 'wasm-unsafe-eval' compiles WebAssembly from this site only; 'unsafe-eval' (eval, new Function) stays out.
-    expect(d.get('script-src')).toEqual(["'self'", "'wasm-unsafe-eval'"]);
+    expect(d.get('script-src')).toEqual(["'self'", "'wasm-unsafe-eval'", 'https://static.cloudflareinsights.com']);
     expect(d.get('connect-src')).toEqual(["'self'"]);
     for (const [name, values] of d) {
       for (const v of values) {

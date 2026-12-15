@@ -36,7 +36,7 @@ Every PR and `develop` get their own link on a separate Worker, `desk-preview`. 
 ## Cloudflare and kalpit.me
 
 - Attach desk.kalpit.me as a Custom Domain after the first deploy (a Mac thread can do it in your Chrome). Delete any old `desk` CNAME first.
-- Web Analytics: not used (decided 10 Dec). Keep Cloudflare's automatic Web Analytics setup off for the zone; the CSP would block it anyway. The repo variable `CF_BEACON_TOKEN` can be deleted.
+- Web Analytics: on (decided 15 Dec, reversing 10 Dec). Cloudflare dashboard > Web Analytics > desk.kalpit.me uses the automatic setup: Cloudflare adds the counter to each page, and the CSP allows exactly its script host. Install counts: D1 database `desk-stats`, table `installs`.
 - Keep kalpit.me/desk a redirect to desk.kalpit.me.
 - If a deploy breaks the site: [ROLLBACK.md](ROLLBACK.md).
 
