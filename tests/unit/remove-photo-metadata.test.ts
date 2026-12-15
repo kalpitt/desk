@@ -5,7 +5,7 @@ import { sniff } from '../../src/shell/sniff.ts';
 import { readExif } from '../../src/tools/remove-photo-metadata/exif.ts';
 import { lines } from '../../src/tools/remove-photo-metadata/report.ts';
 import { stripMetadata } from '../../src/tools/remove-photo-metadata/strip.ts';
-import { jpegOrientation } from '../../src/tools/jpg-to-pdf/orientation.ts';
+import { jpegOrientation } from '../../src/shell/jpeg-orientation.ts';
 import { hostileFiles } from '../fixtures/hostile.ts';
 import { jpegWithMetadata, makeExif } from '../support/exif.ts';
 import { buf, codecs, decodeJpeg, decodePng, decodeWebp, errorOf, initDecoders } from '../support/image-codecs.ts';

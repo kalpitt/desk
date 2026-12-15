@@ -11,7 +11,7 @@ import { Codecs, type Pixels } from '../../src/tools/compress-image/codecs.ts';
 import { compressImage, LIMITS, type CompressOptions, type Decoder } from '../../src/tools/compress-image/compress.ts';
 import { readHeader } from '../../src/shell/image-header.ts';
 import { MAX_OUTPUT_BYTES, outputBudget } from '../../src/tools/compress-image/pixels.ts';
-import { jpegOrientation } from '../../src/tools/jpg-to-pdf/orientation.ts';
+import { jpegOrientation } from '../../src/shell/jpeg-orientation.ts';
 import { hostileFiles } from '../fixtures/hostile.ts';
 import { jpegWithMetadata, makeExif } from '../support/exif.ts';
 import { photo, storedPng } from '../support/images.ts';

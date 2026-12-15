@@ -7,7 +7,7 @@ import type { Codecs } from '../compress-image/codecs.ts';
 import { readHeader } from '../../shell/image-header.ts';
 import { LIMITS, type Decoder } from '../compress-image/pixels.ts';
 import { EXT, MIME, saveLike } from '../compress-image/save.ts';
-import { jpegOrientation } from '../jpg-to-pdf/orientation.ts';
+import { jpegOrientation } from '../../shell/jpeg-orientation.ts';
 import { setJpegOrientation } from './jpeg-tag.ts';
 import { combine, turnPixels, type Turn } from './orient.ts';
 

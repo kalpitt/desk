@@ -3,7 +3,7 @@
 // Every picture is made up here (AGENTS.md rule 3).
 import { beforeAll, describe, expect, it } from 'vitest';
 import { hostileFiles } from '../fixtures/hostile.ts';
-import { jpegOrientation } from '../../src/tools/jpg-to-pdf/orientation.ts';
+import { jpegOrientation } from '../../src/shell/jpeg-orientation.ts';
 import { setJpegOrientation } from '../../src/tools/rotate-image/jpeg-tag.ts';
 import { combine, orientPixels, turnPixels, type Turn } from '../../src/tools/rotate-image/orient.ts';
 import { isLosslessWebp } from '../../src/tools/compress-image/save.ts';

@@ -2,6 +2,7 @@
 // handwriting font, or choose a picture of it. Whichever is used becomes one PNG with a clear background, cut to the
 // ink, which the tool's worker gets as an OptionImage. Everything happens in this tab.
 import { readHeader } from './image-header.ts';
+import { jpegOrientation } from './jpeg-orientation.ts';
 import type { OptionImage } from './types.ts';
 
 /** The smallest box holding every pixel with some ink (alpha above `min`), or null for a blank picture. */
@@ -37,6 +38,22 @@ export function clearLight(data: Uint8ClampedArray, dark = 150, light = 215): vo
 
 /** Longest side of the signature picture sent to the worker. */
 export const MAX_SIDE = 1600;
+
+/**
+ * Decodes a picture already shrunk so its longest side is at most `maxSide`, so a 50-megapixel photo never sits
+ * full size in the page's memory. `size` is the picture as seen (after its orientation number). Browsers that size
+ * the picture before turning it give the wrong shape: then it is decoded full size instead, as before.
+ */
+export async function decodeAtMost(file: Blob, size: { width: number; height: number }, maxSide: number): Promise<ImageBitmap> {
+  const scale = Math.min(1, maxSide / Math.max(size.width, size.height));
+  if (scale === 1) return createImageBitmap(file, { imageOrientation: 'from-image' });
+  const width = Math.max(1, Math.round(size.width * scale));
+  const height = Math.max(1, Math.round(size.height * scale));
+  const small = await createImageBitmap(file, { imageOrientation: 'from-image', resizeWidth: width, resizeHeight: height, resizeQuality: 'high' });
+  if (Math.abs(small.width / small.height - size.width / size.height) < 0.02) return small;
+  small.close();
+  return createImageBitmap(file, { imageOrientation: 'from-image' });
+}
 /** Largest signature picture, in pixels, the same cap as the image tools (a 48-megapixel phone photo). */
 export const MAX_PICTURE_PIXELS = 50_000_000;
 
@@ -163,15 +180,20 @@ export function mountSignature(field: HTMLElement, font: { family: string; faces
       if (!file || file.size > 20_000_000) return null;
       // Read the size from the header first: a small file can claim 50,000 x 50,000 pixels, and decoding that on the
       // page would use gigabytes.
+      let size: { width: number; height: number };
       try {
-        const header = readHeader(await file.arrayBuffer(), 0);
+        const bytes = await file.arrayBuffer();
+        const header = readHeader(bytes, 0);
         if (header.width * header.height > MAX_PICTURE_PIXELS) return null;
+        // A phone photo is often stored sideways with an orientation number; the browser turns it while decoding.
+        const turned = header.kind === 'jpeg' && jpegOrientation(bytes) >= 5;
+        size = turned ? { width: header.height, height: header.width } : { width: header.width, height: header.height };
       } catch {
         return null;
       }
       let bitmap: ImageBitmap;
       try {
-        bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+        bitmap = await decodeAtMost(file, size, MAX_SIDE);
       } catch {
         return null;
       }

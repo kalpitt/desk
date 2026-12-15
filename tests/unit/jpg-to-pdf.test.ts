@@ -4,7 +4,7 @@ import { PDFDocument, PDFName, PDFRawStream } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { imagesToPdf, place, type PdfOptions } from '../../src/tools/jpg-to-pdf/images-to-pdf.ts';
-import { jpegOrientation } from '../../src/tools/jpg-to-pdf/orientation.ts';
+import { jpegOrientation } from '../../src/shell/jpeg-orientation.ts';
 import { hostileFiles } from '../fixtures/hostile.ts';
 import { buf, codecs, decoder, errorOf, initDecoders } from '../support/image-codecs.ts';
 import { photo, storedPng } from '../support/images.ts';

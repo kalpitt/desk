@@ -5,7 +5,7 @@ import { ToolError } from '../../shell/errors.ts';
 import type { Codecs } from '../compress-image/codecs.ts';
 import { readHeader } from '../../shell/image-header.ts';
 import { hasTransparency, LIMITS, type Decoder } from '../compress-image/pixels.ts';
-import { jpegOrientation } from './orientation.ts';
+import { jpegOrientation } from '../../shell/jpeg-orientation.ts';
 
 export type PageSize = 'a4' | 'letter' | 'fit';
 export type Orientation = 'auto' | 'portrait' | 'landscape';

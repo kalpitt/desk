@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { readHeader } from '../../src/shell/image-header.ts';
-import { jpegOrientation } from '../../src/tools/jpg-to-pdf/orientation.ts';
+import { jpegOrientation } from '../../src/shell/jpeg-orientation.ts';
 import { turnPixels } from '../../src/tools/rotate-image/orient.ts';
 import { jpegWithMetadata, makeExif } from '../support/exif.ts';
 import { codecs, decodePng, difference, initDecoders } from '../support/image-codecs.ts';
