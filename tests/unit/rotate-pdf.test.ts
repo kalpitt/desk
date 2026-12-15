@@ -4,7 +4,7 @@ import { degrees, PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
-import { parsePages, pickPages } from '../../src/tools/rotate-pdf/pages.ts';
+import { MAX_PDF_PAGES, parsePages, pickPages } from '../../src/tools/rotate-pdf/pages.ts';
 import { rotatePdf } from '../../src/tools/rotate-pdf/rotate.ts';
 import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
 import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
@@ -48,6 +48,12 @@ async function errorOf(p: Promise<unknown>): Promise<string> {
 }
 
 describe('page lists', () => {
+  it('refuses a file with more than 10,000 pages before listing them', () => {
+    expect(pickPages(parsePages(''), MAX_PDF_PAGES, 0)).toHaveLength(MAX_PDF_PAGES);
+    expect(() => pickPages(parsePages('1'), MAX_PDF_PAGES + 1, 3)).toThrow(expect.objectContaining({ code: 'too-complex', fileIndex: 3 }));
+    expect(() => pickPages(parsePages(''), 50_000_000, 0)).toThrow(expect.objectContaining({ code: 'too-complex' }));
+  });
+
   it('reads numbers, ranges and open ranges, and an empty list means every page', () => {
     expect(parsePages('')).toEqual([{ from: 1, to: null }]);
     expect(parsePages(' 1, 3-5 ;8, 10- ')).toEqual([

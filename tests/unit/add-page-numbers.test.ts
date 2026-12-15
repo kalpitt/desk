@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
 import { addPageNumbers, label, runs, toDigits, type NumberOptions } from '../../src/tools/add-page-numbers/numbers.ts';
 import { woffToSfnt } from '../../src/tools/add-page-numbers/woff.ts';
+import { pdfWithText } from '../support/pdf-text.ts';
+import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
 import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
 
 const fonts = async () => ({
@@ -163,6 +165,34 @@ describe('numbering', () => {
     expect(n!.y).toBeLessThan(400);
   });
 
+  it('keeps the number inside a crop box written backwards, or one reaching past the page', async () => {
+    // The same seen area as above (40..340 across, 200..600 up), with the corners given the other way round.
+    const backwards = await makeDoc(1, (doc) => doc.getPage(0).setCropBox(340, 600, -300, -400));
+    const [p] = await read((await run(backwards, { position: 'bottom-right' })).bytes);
+    expect([p!.width, p!.height]).toEqual([300, 400]);
+    const [n] = numberItems(p!);
+    expect(n!.x).toBeGreaterThan(200);
+    expect(n!.x).toBeLessThan(300);
+    expect(n!.y).toBeGreaterThan(360);
+    expect(n!.y).toBeLessThan(400);
+    // A crop box that pokes past the media box: only the overlap is seen, and the number stays in it.
+    const past = await makeDoc(1, (doc) => doc.getPage(0).setCropBox(-100, -100, 400, 500));
+    const [q] = await read((await run(past, { position: 'bottom-right' })).bytes);
+    const [m] = numberItems(q!);
+    expect(m!.x).toBeLessThan(q!.width);
+    expect(m!.y).toBeLessThan(q!.height);
+    expect(m!.y).toBeGreaterThan(q!.height - 60);
+  });
+
+  it('keeps Hindi and ₹ body text exactly as it was', async () => {
+    const lines = ['वेतन पर्ची ₹1,00,000.50', 'खाता: नकली-0001'];
+    const before = pdfWithText([lines, ['दूसरा पृष्ठ ₹']]);
+    const r = await run(before);
+    expect(r.numbered).toBe(2);
+    const pages = await read(r.bytes);
+    expect(pages.map((p) => p.items.map((it) => it.str).join('|'))).toEqual([`${lines.join('|')}|1`, 'दूसरा पृष्ठ ₹|2']);
+  });
+
   it('a one-page PDF with its cover left out comes back unchanged', async () => {
     const pdf = await makeDoc(1);
     const r = await run(pdf, { skipFirst: true });
@@ -176,16 +206,14 @@ describe('refusing bad files', () => {
     return e instanceof ToolError ? e.code : String(e);
   }
 
-  it('a locked PDF is locked, and broken files are damaged', async () => {
+  it('every hostile file gets its exact outcome, never a crash', async () => {
     expect(codeOf(await run(makeLockedPdf()).catch((e) => e))).toBe('locked');
-    const pdfs = hostileFiles().filter((f) => f.name.endsWith('.pdf') && !f.name.includes('locked'));
-    expect(pdfs.length).toBeGreaterThan(0);
-    for (const f of pdfs) {
+    for (const f of hostileFiles()) {
       const outcome = await run(f.bytes).then(
         () => 'ok',
         (e: unknown) => codeOf(e),
       );
-      expect(outcome, f.name).toBe('damaged');
+      expect(outcome, f.name).toBe(pdfToolOutcome(f.name).split('@')[0]);
     }
   });
 });

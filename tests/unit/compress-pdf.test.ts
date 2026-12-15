@@ -14,6 +14,7 @@ import { photo } from '../support/images.ts';
 import { pdfWithText } from '../support/pdf-text.ts';
 import { jpegWithMetadata, makeExif } from '../support/exif.ts';
 import { zlibSync as deflateSync } from 'fflate';
+import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
 import { hostileFiles } from '../fixtures/hostile.ts';
 import { ascii85Encode, asciiHexEncode, runLengthEncode, wrappedPhotoPdf } from '../support/pdf-filters.ts';
 import { ascii85, asciiHex, runLength } from '../../src/tools/compress-pdf/unwrap.ts';
@@ -271,11 +272,8 @@ describe('compressPdf', () => {
   }, 60_000);
 
   it('every hostile PDF gets a fixed outcome, never a crash', async () => {
-    const expected: Record<string, string> = { 'empty.pdf': 'damaged@0', 'truncated.pdf': 'damaged@0', 'locked.pdf': 'locked@0', 'notes.pdf': 'damaged@0' };
-    const pdfs = hostileFiles().filter((f) => f.name.endsWith('.pdf'));
-    expect(pdfs.map((f) => f.name).sort()).toEqual(Object.keys(expected).sort());
-    for (const f of pdfs) {
-      expect(await errorOf(compressPdf({ name: f.name, bytes: buf(f.bytes) }, 0, 'balanced', codec)), f.name).toBe(expected[f.name]);
+    for (const f of hostileFiles()) {
+      expect(await errorOf(compressPdf({ name: f.name, bytes: buf(f.bytes) }, 0, 'balanced', codec)), f.name).toBe(pdfToolOutcome(f.name));
     }
   }, 60_000);
 

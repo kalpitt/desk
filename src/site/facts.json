@@ -1,6 +1,6 @@
 {
   "add-page-numbers": {
-    "tests": 14
+    "tests": 16
   },
   "annotate-pdf": {
     "tests": 19
@@ -60,7 +60,7 @@
     "tests": 5
   },
   "merge-pdf": {
-    "tests": 19
+    "tests": 20
   },
   "organize-pdf": {
     "tests": 11
@@ -105,7 +105,7 @@
     "tests": 10
   },
   "rotate-pdf": {
-    "tests": 11
+    "tests": 12
   },
   "sign-pdf": {
     "tests": 9

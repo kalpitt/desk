@@ -5,6 +5,7 @@
 import { degrees, rgb, type PDFFont, type PDFPage } from '@cantoo/pdf-lib';
 import * as fontkit from 'fontkit/core';
 import { TTFFont } from 'fontkit/formats/TTFFont';
+import { seenRect } from '../crop-pdf/crop.ts';
 import { openPdf, type MergeInput } from '../merge-pdf/merge.ts';
 import { woffToSfnt } from './woff.ts';
 
@@ -115,7 +116,7 @@ export async function addPageNumbers(
 
   for (let i = first; i < pages.length; i++) {
     const page = pages[i]!;
-    const box = page.getCropBox();
+    const box = seenRect(page);
     const size = Math.max(4, Math.min(opts.size, (opts.size * Math.min(box.width, box.height)) / 595));
     const parts = runs(label(start + i - first, last, opts.format, opts.digits));
     const widths = parts.map((r) => fontFor(r.devanagari).widthOfTextAtSize(r.text, size));
