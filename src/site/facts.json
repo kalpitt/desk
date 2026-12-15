@@ -36,7 +36,7 @@
     "tests": 16
   },
   "extract-zip": {
-    "tests": 25
+    "tests": 28
   },
   "fill-pdf-form": {
     "tests": 10
@@ -84,7 +84,7 @@
     "tests": 8
   },
   "qr-code-scanner": {
-    "tests": 6
+    "tests": 9
   },
   "regex-tester": {
     "tests": 10
@@ -108,7 +108,7 @@
     "tests": 12
   },
   "sign-pdf": {
-    "tests": 9
+    "tests": 10
   },
   "sort-lines": {
     "tests": 9
@@ -135,7 +135,7 @@
     "tests": 6
   },
   "watermark-image": {
-    "tests": 14
+    "tests": 15
   },
   "watermark-pdf": {
     "tests": 7

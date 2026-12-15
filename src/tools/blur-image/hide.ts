@@ -8,6 +8,7 @@ import type { Codecs, Pixels } from '../compress-image/codecs.ts';
 import { readHeader } from '../../shell/image-header.ts';
 import { LIMITS, type Decoder } from '../compress-image/pixels.ts';
 import { EXT, MIME, saveLike } from '../compress-image/save.ts';
+import { ownBuffer } from '../../shell/output-blob.ts';
 
 export type HideStyle = 'pixelate' | 'blur' | 'black';
 /**
@@ -121,7 +122,7 @@ export async function hideImage(
   onStep(0.6);
   const bytes = await saveLike(header.kind, new Uint8Array(file.bytes), px, deps.codecs);
   return {
-    file: { ext: EXT[header.kind], from: fileIndex, type: MIME[header.kind], bytes: bytes.byteLength === bytes.buffer.byteLength ? (bytes.buffer as ArrayBuffer) : bytes.slice().buffer },
+    file: { ext: EXT[header.kind], from: fileIndex, type: MIME[header.kind], bytes: ownBuffer(bytes) },
     area,
     firstFrameOnly: header.animated,
   };

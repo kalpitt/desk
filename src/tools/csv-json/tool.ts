@@ -10,7 +10,7 @@ const tool: ToolDefinition = {
     'Convert CSV to JSON or JSON to CSV as you type. Detects comma, semicolon, tab or pipe, handles quoted fields and line breaks inside cells. Free, and the data stays on your device.',
   lead: 'Convert CSV to JSON or JSON to CSV, with quoted fields handled properly.',
   action: 'Convert',
-  input: { kind: 'text', label: 'CSV or JSON', maxChars: 20_000_000, live: true, file: { maxFileBytes: 20_000_000 } },
+  input: { kind: 'text', label: 'CSV or JSON', maxChars: 10_000_000, live: true, file: { maxFileBytes: 10_000_000 } },
   options: [
     {
       type: 'select',
@@ -62,7 +62,7 @@ const tool: ToolDefinition = {
     },
     {
       q: 'How big a file can it convert?',
-      a: 'Up to 20 MB. Larger exports are better split into parts first.',
+      a: 'Up to 10 MB. Larger exports are better split into parts first.',
     },
   ],
   related: ['json-formatter'],

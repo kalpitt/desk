@@ -5,6 +5,7 @@ import type { OutputFile } from '../../shell/types.ts';
 import type { Codecs } from './codecs.ts';
 import { readHeader } from '../../shell/image-header.ts';
 import { hasTransparency, LIMITS, onColour, type Decoder, type Rgb } from './pixels.ts';
+import { ownBuffer } from '../../shell/output-blob.ts';
 
 export type Target = 'jpeg' | 'png' | 'webp';
 
@@ -56,7 +57,7 @@ export async function convertImage(
     // Lossless: every pixel, and its transparency, stays exactly as decoded.
     bytes = await deps.codecs.optimisePng(px);
   }
-  const out = bytes.buffer.byteLength === bytes.byteLength ? (bytes.buffer as ArrayBuffer) : bytes.slice().buffer;
+  const out = ownBuffer(bytes);
   return {
     file: { ext: EXT[target], from: fileIndex, type: MIME[target], bytes: out, before: file.bytes.byteLength },
     firstFrameOnly: header.animated,

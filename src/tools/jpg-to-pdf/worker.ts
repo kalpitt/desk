@@ -2,6 +2,7 @@ import { ToolError } from '../../shell/errors.ts';
 import { defineWorker } from '../../shell/worker-host.ts';
 import { codecs, decoder, preview } from '../compress-image/browser.ts';
 import { imagesToPdf, type Orientation, type PageSize } from './images-to-pdf.ts';
+import { ownBuffer } from '../../shell/output-blob.ts';
 
 const MARGINS: Record<string, number> = { none: 0, small: 10, large: 20 };
 
@@ -14,7 +15,7 @@ defineWorker(async (input, options, ctx) => {
   const r = await imagesToPdf(input.files, { pageSize, orientation, marginMm }, { codecs, decoder }, (i, done) =>
     ctx.progress((i + (done ? 1 : 0)) / n, { file: i }),
   );
-  const bytes = r.bytes.slice().buffer;
+  const bytes = ownBuffer(r.bytes);
   // One page per picture. Not a compression tool, so no "before and after" sizes: the download shows the PDF's size.
   return {
     files: [{ ext: 'pdf', from: 0, type: 'application/pdf', bytes }],

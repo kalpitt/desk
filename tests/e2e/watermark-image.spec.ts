@@ -127,3 +127,24 @@ test('a picture that claims 50,000 x 50,000 pixels is refused before it is decod
   await expect(page.getByRole('link', { name: /^Download/ })).toHaveCount(0);
   await expectClean(page, w);
 });
+
+test('a sideways phone photo used as a logo is placed upright, not squashed', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  await page.locator('[data-file-input]').setInputFiles([png('photo.png', plain(400, 300, [128, 128, 128]))]);
+  await page.getByLabel('Watermark', { exact: true }).selectOption('logo');
+  // Stored 100 x 50 with orientation 6, so the logo is seen 50 wide and 100 tall.
+  const logo = jpegWithMetadata(await codecs.encodeJpeg(plain(100, 50, [220, 0, 0]), 95), makeExif({ orientation: 6 }));
+  await page.getByLabel('Logo').setInputFiles([{ name: 'logo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(logo) }]);
+  await page.getByLabel('Where').selectOption('bottom-right');
+  await page.getByLabel('How solid').fill('100');
+  await page.getByLabel('Width, as a share of the picture').fill('20');
+  await page.getByRole('button', { name: 'Add watermark' }).click();
+  const img = await download(page, 'photo-marked-by-desk.png');
+  // 80 px wide and 160 tall, 9 px from the edges: red well above where an 80 x 40 squashed logo would end.
+  const [r, g, b] = rgbAt(img, 400 - 9 - 40, 300 - 9 - 130);
+  expect(r).toBeGreaterThan(180);
+  expect(Math.max(g, b)).toBeLessThan(60);
+  expect(rgbAt(img, 400 - 9 - 40, 300 - 9 - 175)).toEqual([128, 128, 128]);
+  await expectClean(page, w);
+});

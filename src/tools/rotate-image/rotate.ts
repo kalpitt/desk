@@ -10,6 +10,7 @@ import { EXT, MIME, saveLike } from '../compress-image/save.ts';
 import { jpegOrientation } from '../../shell/jpeg-orientation.ts';
 import { setJpegOrientation } from './jpeg-tag.ts';
 import { combine, turnPixels, type Turn } from './orient.ts';
+import { ownBuffer } from '../../shell/output-blob.ts';
 
 
 export interface RotateOptions {
@@ -44,7 +45,7 @@ export async function rotateImage(
     ext: EXT[header.kind],
     from: fileIndex,
     type: MIME[header.kind],
-    bytes: bytes.byteLength === bytes.buffer.byteLength ? (bytes.buffer as ArrayBuffer) : bytes.slice().buffer,
+    bytes: ownBuffer(bytes),
   });
 
   if (header.kind === 'jpeg' && opts.keepQuality && opts.turn !== 'upright') {
