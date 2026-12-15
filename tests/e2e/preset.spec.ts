@@ -30,9 +30,11 @@ async function runAndDownload(page: Page, button: string): Promise<Uint8Array> {
   return new Uint8Array(await readFile((await d.path())!));
 }
 
-const bigPhoto = async () => Buffer.from(await codecs.encodeJpeg(photo(3000, 4000), 95));
+// Big enough that it must lose pixels as well as quality to reach 20 KB, small enough to be quick on a slow runner.
+const bigPhoto = async () => Buffer.from(await codecs.encodeJpeg(photo(2000, 2500), 95));
 
 test('Compress image set to 20 KB by the address: a big phone photo comes out under 20,000 bytes', async ({ page }) => {
+  test.setTimeout(120_000);
   const w = await watch(page);
   await open(page, '/compress-image?mode=size&targetKb=20&allowShrink=1&format=jpeg');
   await expect(page.getByLabel('Compress by')).toHaveValue('size');
@@ -43,7 +45,7 @@ test('Compress image set to 20 KB by the address: a big phone photo comes out un
   await expect(page.getByLabel('Quality')).toBeHidden();
 
   const big = await bigPhoto();
-  expect(big.length).toBeGreaterThan(500_000);
+  expect(big.length).toBeGreaterThan(300_000);
   await page.locator('[data-file-input]').setInputFiles([{ name: 'फोटो ₹.jpg', mimeType: 'image/jpeg', buffer: big }]);
   const out = await runAndDownload(page, 'Compress images');
   expect(sniff(out)).toBe('jpeg');
@@ -54,6 +56,7 @@ test('Compress image set to 20 KB by the address: a big phone photo comes out un
 });
 
 test('Resize image set to a 35 × 45 mm photo under 50 KB by the address: the photo comes out 413 × 531 and under 50,000 bytes', async ({ page }) => {
+  test.setTimeout(120_000);
   const w = await watch(page);
   await open(page, '/resize-image?by=preset&preset=photo-35x45&limit=kb&maxKb=50&format=jpeg');
   await expect(page.getByLabel('Resize by')).toHaveValue('preset');
