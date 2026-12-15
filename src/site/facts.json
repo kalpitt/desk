@@ -9,7 +9,7 @@
     "tests": 9
   },
   "blur-image": {
-    "tests": 14
+    "tests": 15
   },
   "case-converter": {
     "tests": 10
@@ -30,7 +30,7 @@
     "tests": 19
   },
   "crop-pdf": {
-    "tests": 13
+    "tests": 14
   },
   "csv-json": {
     "tests": 16
@@ -69,10 +69,10 @@
     "tests": 9
   },
   "pdf-to-jpg": {
-    "tests": 7
+    "tests": 11
   },
   "pdf-to-text": {
-    "tests": 9
+    "tests": 11
   },
   "png-to-jpg": {
     "tests": 6
@@ -135,7 +135,7 @@
     "tests": 6
   },
   "watermark-image": {
-    "tests": 8
+    "tests": 14
   },
   "watermark-pdf": {
     "tests": 7

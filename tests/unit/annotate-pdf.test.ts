@@ -9,6 +9,7 @@ import { ToolError } from '../../src/shell/errors.ts';
 import { dragHandle, marksValue, MAX_MARK_TEXT, MAX_MARKS, moveMark, newMark, parseMarks, type Mark } from '../../src/shell/marks.ts';
 import { annotatePdf, fontRuns, wrapText, type DrawText } from '../../src/tools/annotate-pdf/annotate.ts';
 import { MAX_PICTURE_PIXELS, pictureShrink } from '../../src/tools/annotate-pdf/picture.ts';
+import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
 import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
 import { photo, storedPng } from '../support/images.ts';
 
@@ -241,10 +242,14 @@ describe('adding marks to a PDF', () => {
     await expect(run(await makeDoc(), [])).rejects.toMatchObject({ code: 'no-marks' });
   });
 
-  it('refuses locked and broken files with a plain error', async () => {
+  it('every hostile file gets its exact plain error, never a crash', async () => {
     await expect(run(makeLockedPdf(), [mark({})])).rejects.toMatchObject({ code: 'locked' });
-    for (const f of hostileFiles().filter((h) => h.name.endsWith('.pdf'))) {
-      await expect(run(f.bytes, [mark({})]), f.name).rejects.toBeInstanceOf(ToolError);
+    for (const f of hostileFiles()) {
+      const code = await run(f.bytes, [mark({})]).then(
+        () => 'ok',
+        (e: unknown) => (e instanceof ToolError ? `${e.code}@${e.fileIndex}` : `unexpected: ${String(e)}`),
+      );
+      expect(code, f.name).toBe(pdfToolOutcome(f.name));
     }
   });
 });

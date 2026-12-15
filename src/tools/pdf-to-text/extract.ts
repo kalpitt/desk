@@ -37,11 +37,18 @@ export function pageText(items: readonly (TextItem | { type: string })[]): strin
   }
   return out
     .split('\n')
-    .map((l) => l.replace(/[ \t]+$/g, ''))
+    .map(trimLineEnd)
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
     .normalize('NFC');
+}
+
+/** Drops spaces and tabs at the end of a line. A plain loop, because /[ \t]+$/ is slow (quadratic) on long runs of spaces. */
+export function trimLineEnd(line: string): string {
+  let end = line.length;
+  while (end > 0 && (line.charCodeAt(end - 1) === 32 || line.charCodeAt(end - 1) === 9)) end--;
+  return end === line.length ? line : line.slice(0, end);
 }
 
 export async function extractText(doc: TextSource, ranges: readonly PageRange[], markPages: boolean, onPage: (done: number, total: number) => void = () => {}): Promise<string> {
@@ -63,4 +70,23 @@ export async function extractText(doc: TextSource, ranges: readonly PageRange[],
     onPage(n + 1, pages.length);
   }
   return parts.join(markPages ? '\n\n\n' : '\n\n').trim();
+}
+
+/**
+ * Opens a pdf.js loading task and returns its text. A password gives `locked`, any other file pdf.js cannot open
+ * gives `damaged`. The worker passes its own pdf.js task; unit tests pass pdf.js for Node.
+ */
+export async function textOfPdf(
+  task: { promise: Promise<unknown> },
+  ranges: readonly PageRange[],
+  markPages: boolean,
+  onPage: (done: number, total: number) => void = () => {},
+): Promise<string> {
+  let doc: TextSource;
+  try {
+    doc = (await task.promise) as TextSource;
+  } catch (err) {
+    throw new ToolError(err instanceof Error && err.name === 'PasswordException' ? 'locked' : 'damaged', 0);
+  }
+  return extractText(doc, ranges, markPages, onPage);
 }
