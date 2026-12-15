@@ -49,7 +49,7 @@ All wording lives in `copy.ts` (AGENTS.md rule 5). Every number is generated, ne
 
 Today some tools jump: Compress image reports once per file, so one big photo goes 0 to 100 in one step.
 
-- **Smoothing, not faking.** The display eases towards the last real value over 300 ms. It never goes past the real value.
+- **Never stuck, never finished early** (Kalpit, 15 Dec). Tools report progress in steps, so between steps the line, the red ink and the pencil creep on towards where the next step will probably land (judged from the size and timing of the steps so far), slowing down and never reaching it (`Creep` in `src/shell/wait.ts`). When the real step arrives the line eases the short rest of the way over 300 ms. It never goes back and never reaches the end before the job ends. The percent in the text is always the real one. The pencil also rocks on its tip while it writes.
 - **No progress yet** (for example while WASM loads): the pencil draws a short dash that moves round the edge, with no percent. Until the first progress event the line under the stamp says "Working on it." (`copy.working`), with no percent, so a tool that never reports progress still reads as alive. With reduced motion there is no moving dash: the edge stays still.
 - **File index.** `WorkerContext.progress(value, { file })` gets an optional second argument. `ToMain`'s progress message gains `file?: number`, which `runJob` checks (whole number, within the file count) before passing it on. The 100 ms throttle in `worker-host.ts` always lets a message through when `file` changes.
 - **Finer steps** in tool code (separate PR per tool): Merge PDF reports per page copied and passes the file index. Compress image reports per encode attempt inside a file (the "to a size in KB" mode tries several qualities).
@@ -84,7 +84,7 @@ All in ToolShell, behind the same `data-stage="busy"` element.
 
 ## Tests
 
-- **Unit:** the facts list (no `{placeholder}` left; the rotation timer pauses on Pause, hover, focus and a dot press; every tool's stamp is one word of 12 letters or fewer); the progress smoother (never goes past the real value, reaches 1 at the end); `runJob` rejects bad `file` values; text-on-highlighter contrast is at least 4.5:1.
+- **Unit:** the facts list (no `{placeholder}` left; the rotation timer pauses on Pause, hover, focus and a dot press; every tool's stamp is one word of 12 letters or fewer); the progress smoother and the creep (keeps moving between steps, slows down, never goes back, never reaches 1 before the job does, small moves instead of jumps); `runJob` rejects bad `file` values; text-on-highlighter contrast is at least 4.5:1.
 - **CI check:** `scripts/checks/facts.ts` fails when `src/site/facts.json` does not match the counted tests.
 - **Browser** (`tests/e2e/shell.spec.ts`, using the test-only Test echo tool, with its slow mode kept well over 400 ms):
   - a slow job shows the frame, the stamp word and a fact, and still announces 25% steps;

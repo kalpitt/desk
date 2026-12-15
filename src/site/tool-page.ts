@@ -248,7 +248,7 @@ function waitArea(t: ToolDefinition): Safe {
   const facts = toolFacts(t);
   const n = facts.length;
   return html`<svg class="wait-frame" aria-hidden="true" focusable="false"><rect class="wait-track" width="100%" height="100%" rx="4" pathLength="1000"></rect><rect class="wait-line" data-wait-line width="100%" height="100%" rx="4" pathLength="1000"></rect></svg>
-<svg class="wait-pencil" data-wait-pencil aria-hidden="true" focusable="false" viewBox="-28 -38 32 40" width="32" height="40"><g transform="rotate(-35)"><rect class="pencil-body" x="-3.5" y="-34" width="7" height="25"></rect><rect class="pencil-end" x="-3.5" y="-39" width="7" height="5"></rect><polygon class="pencil-tip" points="-3.5,-9 3.5,-9 0,0"></polygon></g></svg>
+<svg class="wait-pencil" data-wait-pencil aria-hidden="true" focusable="false" viewBox="-28 -38 32 40" width="32" height="40"><g transform="rotate(-35)"><g class="pencil-hand"><rect class="pencil-body" x="-3.5" y="-34" width="7" height="25"></rect><rect class="pencil-end" x="-3.5" y="-39" width="7" height="5"></rect><polygon class="pencil-tip" points="-3.5,-9 3.5,-9 0,0"></polygon></g></g></svg>
 <div class="wait-stamp" data-wait-stamp aria-hidden="true"><span class="wait-stamp-pale">${t.stamp}</span><span class="wait-stamp-ink" data-wait-ink data-word="${t.stamp}"></span></div>
 <progress class="visually-hidden" data-progress max="100" aria-label="Progress"></progress>
 <p class="wait-text" data-wait-text aria-hidden="true">${copy.waitLine(null)}</p>
