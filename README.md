@@ -2,7 +2,7 @@
 
 Free everyday browser tools at [desk.kalpit.me](https://desk.kalpit.me): PDF, images, text, developer and data, security, converters.
 
-**Your files never leave your device.** Every tool runs in your browser. Nothing is uploaded, there are no cookies or trackers, and all libraries are self-hosted.
+**Your files never leave your device.** Every tool runs in your browser. Nothing is uploaded, there are no cookies, and all libraries are self-hosted. Visits are counted anonymously with Cloudflare Web Analytics, and app installs with a count per app per day.
 
 Desk is built by Kalpit Tiwari with AI agents. The goal is 100+ tools, every one reliable, safe and tested.
 

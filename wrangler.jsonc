@@ -1,4 +1,5 @@
-// Cloudflare Workers Static Assets, assets only (no Worker script), so public/_headers applies to every response.
+// Cloudflare Workers Static Assets. A small Worker (src/worker/index.ts) answers only /api/* (the app install
+// count); every other request goes straight to the built files, so public/_headers applies to all of them.
 // Changes need Kalpit's approval (.github/CODEOWNERS).
 // The custom domain desk.kalpit.me is attached by Kalpit in the dashboard, so there are no routes here
 // and the agent deploy token needs no zone rights.
@@ -6,13 +7,21 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "desk",
   "compatibility_date": "2026-12-01",
+  "main": "./src/worker/index.ts",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page"
   },
   "workers_dev": false,
   "preview_urls": false,
+  // Install counts: one row per day and app (src/worker/index.ts). Production only: the preview Worker has no
+  // database, so it counts nothing. Read them in the Cloudflare dashboard: Storage & databases > D1 > desk-stats.
+  "d1_databases": [
+    { "binding": "STATS", "database_name": "desk-stats", "database_id": "3adaaf56-ce25-4ca0-a78a-3cb0e4cd8513" }
+  ],
   // A second, separate Worker for trying changes before they ship (.github/workflows/preview.yml):
   // develop at desk-preview.<account>.workers.dev, each PR at pr-<number>-desk-preview.<account>.workers.dev.
   // It never touches the production Worker above. `wrangler deploy --env preview` picks it.

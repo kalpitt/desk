@@ -295,7 +295,7 @@ async function main() {
     renderDocument({
       path: '/privacy',
       title: 'Privacy: your files never leave your device | Desk',
-      description: 'How Desk handles your files: they are processed in your browser and stay on your device. Desk doesn\'t set cookies or use trackers.',
+      description: 'How Desk handles your files: they are processed in your browser and stay on your device. Desk doesn\'t set cookies, and it counts visits anonymously.',
       body: privacyBody(),
       scripts: [appScript],
       app: DESK_APP,

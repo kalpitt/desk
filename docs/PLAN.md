@@ -41,7 +41,7 @@ Working rules for agents are in [AGENTS.md](../AGENTS.md).
 ### Privacy
 - Promise: **"Your files never leave your device."**
 - Files and text are processed only in the browser.
-- No cookies, trackers or analytics scripts: no outside script runs on any page (Kalpit, 10 Dec 2026). Visits are seen only in Cloudflare's own server-side request counts.
+- No cookies or trackers. One outside script only: Cloudflare Web Analytics, the cookie-free visit counter (Kalpit, 15 Dec 2026, reversing 10 Dec). App installs are counted by Desk's own Worker: app name and day only (src/worker/index.ts).
 - All libraries self-hosted.
 - Strict CSP header.
 
