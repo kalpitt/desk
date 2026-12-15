@@ -20,7 +20,13 @@ Working notes so a restarted session can pick up. Lives only on branch
 - OG image: the shared og.png for now (title and description are per page).
 
 ## PRs
-(none yet)
+- #128 Tools take their options from the address (branch claude/exam-prefill). Draft; CI green once, test speed fix pushed (02:40 IST). Then reopen as ready (see below).
+- #129 Compress PDF: To a size in KB (claude/exam-pdf-size). Draft, CI green, closed and reopened as ready as **#130**.
+- Next: claude/exam-pages (hub /exam-forms + 6 generic pages + home link). Touches scripts/build.ts and the home page file in src/site, which are Code Owners files: **needs Kalpit's approval to merge**. Built on top of #128 and #130; rebase after they merge.
+
+## How "ready" works here
+REST can't turn a draft into a ready PR (that is GraphQL, which this session can't use). So: draft PR until CI is green, then close it and open the same branch again as a ready PR. The Claude review runs once, on the ready one.
 
 ## Needs Kalpit
-(none yet)
+- Approve the exam pages PR (scripts/build.ts adds the pages; the home page file adds the home link). Both are Code Owners files.
+- To add SSC/UPSC/IBPS/NEET pages: allow their official sites in a session's network settings so the sizes can be checked on the notices.
