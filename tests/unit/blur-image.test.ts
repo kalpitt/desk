@@ -7,7 +7,7 @@ import type { Pixels } from '../../src/tools/compress-image/codecs.ts';
 import { blackOut, blockSize, blur, blurRadius, hideImage, pixelate } from '../../src/tools/blur-image/hide.ts';
 import { cropPixels } from '../../src/tools/crop-image/crop.ts';
 import { jpegWithMetadata, makeExif } from '../support/exif.ts';
-import { buf, codecs, decodeJpeg, decodePng, decoder, difference, errorOf, initDecoders } from '../support/image-codecs.ts';
+import { buf, codecs, decodeJpeg, decodePng, decodeWebp, decoder, difference, errorOf, initDecoders } from '../support/image-codecs.ts';
 import { photo, storedPng } from '../support/images.ts';
 import { hostileFiles } from '../fixtures/hostile.ts';
 
@@ -127,9 +127,18 @@ describe('hideImage', () => {
   });
 
   it('keeps a WebP a WebP', async () => {
-    const webp = await codecs.encodeWebp(photo(80, 60), 90, false);
-    const r = await hideImage({ bytes: buf(webp) }, 0, regionValue({ x: 10, y: 10, w: 30, h: 30 }, 80, 60), 'blur', deps);
+    const src = stripes(80, 60);
+    const webp = await codecs.encodeWebp(src, 95, false);
+    const box = { x: 10, y: 10, w: 30, h: 30 };
+    const r = await hideImage({ bytes: buf(webp) }, 0, regionValue(box, 80, 60), 'blur', deps);
     expect(r.file.ext).toBe('webp');
+    expect(r.file.type).toBe('image/webp');
+    // A real WebP that decodes, the same size, blurred inside the box and close to the photo far outside it.
+    const out = await decodeWebp(r.file.bytes);
+    expect([out.width, out.height]).toEqual([80, 60]);
+    expect(detail(src, box)).toBeGreaterThan(50);
+    expect(detail(out as unknown as Pixels, box)).toBeLessThan(detail(src, box) / 3);
+    expect(difference(cropPixels(src, 50, 40, 30, 20), cropPixels(out as unknown as Pixels, 50, 40, 30, 20))).toBeLessThan(10);
   });
 
   it('refuses an untouched box, which would hide the whole picture', async () => {

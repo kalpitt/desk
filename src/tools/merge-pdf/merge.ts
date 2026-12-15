@@ -17,6 +17,7 @@ import {
   type PDFContext,
 } from '@cantoo/pdf-lib';
 import { ToolError } from '../../shell/errors.ts';
+import { MAX_PDF_PAGES } from '../rotate-pdf/pages.ts';
 
 export interface MergeInput {
   name: string;
@@ -264,6 +265,15 @@ export async function openPdf(file: MergeInput, index: number): Promise<PDFDocum
     throw new ToolError('damaged', index);
   }
   if (doc.isEncrypted) throw new ToolError('locked', index);
+  checkPdf(doc, index);
+  return doc;
+}
+
+/**
+ * The checks every PDF tool makes on a loaded, readable file: it has pages, not more than MAX_PDF_PAGES, and no page
+ * whose contents are missing. Unlock PDF calls it on the file it decrypted.
+ */
+export function checkPdf(doc: PDFDocument, index: number): void {
   let count: number;
   try {
     count = doc.getPageCount();
@@ -271,6 +281,7 @@ export async function openPdf(file: MergeInput, index: number): Promise<PDFDocum
     throw new ToolError('damaged', index);
   }
   if (count === 0) throw new ToolError('damaged', index);
+  if (count > MAX_PDF_PAGES) throw new ToolError('too-complex', index);
   // A cut-off download often still has its page list but not the page contents. Merging it would give
   // blank pages without a word of warning, so a page whose contents are missing counts as damaged.
   for (const page of doc.getPages()) {
@@ -282,7 +293,6 @@ export async function openPdf(file: MergeInput, index: number): Promise<PDFDocum
       if (!(doc.context.lookup(part) instanceof PDFStream)) throw new ToolError('damaged', index);
     }
   }
-  return doc;
 }
 
 /** Checks a page list against a file of `count` pages: whole numbers in range, each once, at least one. */

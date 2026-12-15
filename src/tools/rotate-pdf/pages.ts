@@ -30,8 +30,12 @@ export function parsePages(list: string): PageRange[] {
   return out;
 }
 
+/** Most pages a PDF tool works on, so a small hostile file that claims millions of pages cannot fill memory. */
+export const MAX_PDF_PAGES = 10_000;
+
 /** The pages a list picks in a file of `count` pages, as 0-based indexes in the order typed, once each. */
 export function pickPages(ranges: readonly PageRange[], count: number, fileIndex: number): number[] {
+  if (count > MAX_PDF_PAGES) throw new ToolError('too-complex', fileIndex);
   const seen = new Set<number>();
   const out: number[] = [];
   for (const r of ranges) {

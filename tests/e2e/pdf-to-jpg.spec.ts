@@ -1,10 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument, rgb } from '@cantoo/pdf-lib';
+import { readFileSync } from 'node:fs';
 import { unzipSync } from 'fflate';
 import { readFile } from 'node:fs/promises';
 import { sniff } from '../../src/shell/sniff.ts';
 import { readHeader } from '../../src/shell/image-header.ts';
-import { makeLockedPdf } from '../fixtures/hostile.ts';
+import * as fontkit from 'fontkit/core';
+import { TTFFont } from 'fontkit/formats/TTFFont';
+import { woffToSfnt } from '../../src/tools/add-page-numbers/woff.ts';
+import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
 import { decodeJpeg, decodePng, initDecoders, rgbAt } from '../support/image-codecs.ts';
 import { expectClean, watch } from './helpers.ts';
 
@@ -12,6 +16,7 @@ import { expectClean, watch } from './helpers.ts';
 // size in pixels for the resolution, and the colour drawn on each page. Every file is made up here (rule 3).
 
 test.beforeAll(initDecoders);
+fontkit.registerFormat(TTFFont);
 
 /** Pages of 300 × 400 points; page n has a big square in its own colour in the middle. */
 async function pdf(name: string, colours: [number, number, number][]): Promise<{ name: string; mimeType: string; buffer: Buffer }> {
@@ -75,5 +80,44 @@ test('a password-protected PDF gets a plain error', async ({ page }) => {
   await page.locator('[data-file-input]').setInputFiles([{ name: 'secret.pdf', mimeType: 'application/pdf', buffer: Buffer.from(makeLockedPdf()) }]);
   await run(page);
   await expect(page.locator('[data-error]')).toHaveText(/^secret\.pdf is password-protected/, { timeout: 30_000 });
+  await expectClean(page, w);
+});
+
+test('Hindi and ₹ text drawn with an embedded font shows up on the page picture', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  // A real Devanagari font (Noto Sans Devanagari, OFL-1.1, which also has ₹), embedded the way a PDF maker would.
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  const font = await doc.embedFont(woffToSfnt(new Uint8Array(readFileSync('node_modules/@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-400-normal.woff'))), { subset: true });
+  doc.addPage([300, 400]).drawText('वेतन ₹', { x: 40, y: 300, size: 48, font, color: rgb(0, 0, 0) });
+  await page.locator('[data-file-input]').setInputFiles([{ name: 'वेतन ₹.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await doc.save()) }]);
+  await page.getByLabel('Resolution').selectOption('72');
+  await page.getByLabel('Save as').selectOption('png');
+  await run(page);
+  const png = await decodePng((await download(page, 'वेतन ₹-page-1-converted-by-desk.png')).slice().buffer);
+  expect([png.width, png.height]).toEqual([300, 400]);
+  // The words sit between 40 and 260 points across and about 300 to 360 points up (40 to 100 pixels from the top).
+  let dark = 0;
+  for (let y = 30; y < 110; y++) for (let x = 30; x < 280; x++) if (rgbAt(png, x, y).every((v) => v < 100)) dark++;
+  expect(dark).toBeGreaterThan(800);
+  // Nothing else on the page is drawn.
+  let stray = 0;
+  for (let y = 150; y < 400; y++) for (let x = 0; x < 300; x++) if (rgbAt(png, x, y).some((v) => v < 245)) stray++;
+  expect(stray).toBe(0);
+  await expectClean(page, w);
+});
+
+test('damaged and fake PDFs get a plain error and no download', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  for (const name of ['truncated.pdf', 'notes.pdf']) {
+    const f = hostileFiles().find((x) => x.name === name)!;
+    await page.locator('[data-file-input]').setInputFiles([{ name, mimeType: 'application/pdf', buffer: Buffer.from(f.bytes) }]);
+    await run(page);
+    await expect(page.locator('[data-error]')).toContainText(name, { timeout: 30_000 });
+    await expect(page.getByRole('link', { name: /^Download/ })).toHaveCount(0);
+    await page.locator('[data-file-list] button').first().click();
+  }
   await expectClean(page, w);
 });

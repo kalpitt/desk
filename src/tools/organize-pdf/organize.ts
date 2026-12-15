@@ -14,9 +14,13 @@ export interface Organized {
   unchanged: boolean;
 }
 
+/** Checks the file and counts its pages, without keeping the parsed file while Merge PDF's copier parses it again. */
+async function pageCount(file: MergeInput): Promise<number> {
+  return (await openPdf(file, 0)).getPageCount();
+}
+
 export async function organizePdf(file: MergeInput, value: string, onProgress?: (v: number) => void): Promise<Organized> {
-  const doc = await openPdf(file, 0);
-  const count = doc.getPageCount();
+  const count = await pageCount(file);
   if (value === '') return { bytes: new Uint8Array(file.bytes), kept: count, deleted: 0, unchanged: true };
   const order = parseOrder(value, count);
   if (!order) throw new ToolError('bad-pages', 0);

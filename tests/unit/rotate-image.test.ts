@@ -66,6 +66,8 @@ describe('JPG photos at full quality', () => {
     let changed = 0;
     for (let i = 0; i < jpg.length; i++) if (out[i] !== jpg[i]) changed++;
     expect(changed).toBe(1); // the low byte of the number (6 -> 3)
+    // No size comparison, so ToolShell does not call the turned photo "unchanged".
+    expect(r.file.before).toBeUndefined();
   });
 
   it('adds a small EXIF block to a JPG without one, and the picture data stays the same', async () => {

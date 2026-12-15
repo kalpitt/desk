@@ -38,12 +38,13 @@ export async function rotateImage(
   const header = readHeader(file.bytes, fileIndex);
   if (header.width * header.height > LIMITS.maxPixels) throw new ToolError('too-complex', fileIndex);
   const original = new Uint8Array(file.bytes);
+  // No `before`: rotating is not about size, and a turn by orientation number keeps the size, which ToolShell
+  // would show as "unchanged, it could not be made smaller". The file shows its own size only.
   const out = (bytes: Uint8Array): OutputFile => ({
     ext: EXT[header.kind],
     from: fileIndex,
     type: MIME[header.kind],
     bytes: bytes.byteLength === bytes.buffer.byteLength ? (bytes.buffer as ArrayBuffer) : bytes.slice().buffer,
-    before: file.bytes.byteLength,
   });
 
   if (header.kind === 'jpeg' && opts.keepQuality && opts.turn !== 'upright') {

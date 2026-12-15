@@ -3,9 +3,12 @@
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { extractText, pageText, type TextSource } from '../../src/tools/pdf-to-text/extract.ts';
+import { extractText, pageText, textOfPdf, trimLineEnd, type TextSource } from '../../src/tools/pdf-to-text/extract.ts';
 import { parsePages } from '../../src/tools/rotate-pdf/pages.ts';
 import { pdfWithText } from '../support/pdf-text.ts';
+import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
+import { hostileFiles } from '../fixtures/hostile.ts';
+import { ToolError } from '../../src/shell/errors.ts';
 
 const opened: { destroy(): Promise<void> }[] = [];
 afterEach(async () => {
@@ -19,6 +22,16 @@ async function open(bytes: Uint8Array): Promise<TextSource> {
 }
 
 describe('PDF to text', () => {
+  it('drops trailing spaces fast, even 100,000 of them on one line', () => {
+    expect(trimLineEnd('a b \t ')).toBe('a b');
+    expect(trimLineEnd('   ')).toBe('');
+    expect(trimLineEnd('₹ हिंदी')).toBe('₹ हिंदी');
+    const line = 'x' + ' '.repeat(50_000) + 'y' + ' \t'.repeat(50_000);
+    const start = performance.now();
+    expect(pageText([{ str: line, hasEOL: true }, { str: ' '.repeat(100_000) + 'z' }])).toBe('x' + ' '.repeat(50_000) + 'y\n' + ' '.repeat(100_000) + 'z');
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   it('Hindi and ₹ come out as typed, each line on its own line, pages marked', async () => {
     const doc = await open(pdfWithText([['वेतन पर्ची ₹1,00,000.50', 'Second line'], ['Page two text']]));
     expect(await extractText(doc, parsePages(''), true)).toBe('Page 1\n\nवेतन पर्ची ₹1,00,000.50\nSecond line\n\n\nPage 2\n\nPage two text');
@@ -54,6 +67,18 @@ describe('PDF to text', () => {
         { str: '₹500', transform: [1, 0, 0, 1, 50, 80], width: 20, hasEOL: true },
       ]),
     ).toBe('Name: Asha\nAmount  ₹500');
+  });
+
+  it('every hostile file gets its exact plain error through pdf.js, never a crash or a result', async () => {
+    for (const f of hostileFiles()) {
+      const task = getDocument({ data: Uint8Array.from(f.bytes), verbosity: 0 });
+      opened.push(task);
+      const code = await textOfPdf(task, parsePages(''), true).then(
+        () => 'ok',
+        (e: unknown) => (e instanceof ToolError ? `${e.code}@${e.fileIndex}` : `unexpected: ${String(e)}`),
+      );
+      expect(code, f.name).toBe(pdfToolOutcome(f.name));
+    }
   });
 
   it('a page that cannot be read is reported as damaged', async () => {

@@ -32,6 +32,9 @@ test('a JPG keeps full quality: only its turn setting changes', async ({ page })
   await page.locator('[data-file-input]').setInputFiles([{ name: 'phone.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(await sideways()) }]);
   await page.getByRole('button', { name: 'Rotate', exact: true }).click();
   await expect(page.locator('[data-notice]')).toHaveText(/^JPG photos were turned by changing their turn setting/, { timeout: 30_000 });
+  // The size stays the same on purpose, and the page must not call the turned photo "unchanged".
+  await expect(page.locator('[data-tool-shell]')).not.toContainText('unchanged');
+  await expect(page.locator('[data-tool-shell]')).not.toContainText('could not be made smaller');
   const out = await download(page, 'phone-rotated-by-desk.jpg');
   expect(jpegOrientation(out)).toBe(3);
   expect(out.byteLength).toBe((await sideways()).length);
