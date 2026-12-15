@@ -17,6 +17,8 @@ const tool: ToolDefinition = {
     maxFiles: 1,
     maxFileBytes: 300_000_000,
     maxTotalBytes: 300_000_000,
+    // Not read on the page: the worker reads the ZIP piece by piece, so it never sits whole in memory.
+    lazy: true,
   },
   options: [],
   timeoutMs: 300_000,
