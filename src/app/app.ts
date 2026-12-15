@@ -6,6 +6,9 @@
 // - On a tool page, after the tool has worked once, it offers to install the tool in a sheet: the browser's own
 //   install prompt where there is one, the steps on iPhone, iPad and Safari on a Mac, and "open this in your
 //   browser" inside apps such as Instagram. "Not now" keeps it away for that tool for 30 days (localStorage).
+// - It counts each app once per device when it is installed, or first opened as an app (iPhone and iPad never
+//   say when one is installed): it sends only the app's name to /api/installed (src/worker/index.ts) and keeps a
+//   note in localStorage so the same device is not counted again.
 import { copy } from '../site/copy.ts';
 import { serviceWorkerUrl } from '../shell/trusted.ts';
 
@@ -216,12 +219,33 @@ function saveQuietly(tool: string): void {
   else addEventListener('load', () => idle(go), { once: true });
 }
 
+const COUNTED_KEY = 'desk-counted-';
+
+/** Counts this app as installed, once per device. Only the app's name is sent. */
+export function countInstall(name: string): void {
+  if (!navigator.onLine || typeof navigator.sendBeacon !== 'function') return;
+  try {
+    if (localStorage.getItem(COUNTED_KEY + name)) return;
+    localStorage.setItem(COUNTED_KEY + name, '1');
+  } catch {
+    // Storage refused (some private windows): skip, so the same device is never counted on every launch.
+    return;
+  }
+  navigator.sendBeacon('/api/installed', name);
+}
+
 if (app) {
-  if (standalone()) void saveAndTell(app, false);
+  if (standalone()) {
+    countInstall(app);
+    void saveAndTell(app, false);
+  }
   else if (app !== 'desk') saveQuietly(app);
   // Installed from this page, with our button or the browser's own menu: save it now, while there is internet,
   // and say so even if the tab had saved it already.
-  addEventListener('appinstalled', () => void saveAndTell(app, true));
+  addEventListener('appinstalled', () => {
+    countInstall(app);
+    void saveAndTell(app, true);
+  });
 }
 const installRoot = document.querySelector<HTMLElement>('[data-install]');
 if (installRoot && app && app !== 'desk') mountInstall(installRoot, app);

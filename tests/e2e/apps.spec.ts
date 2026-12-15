@@ -166,6 +166,40 @@ test.describe('the install offer', () => {
   });
 });
 
+test.describe('the install count', () => {
+  test('sends only the app name, once per device, and the site answers it', async ({ page }) => {
+    const w = await watch(page);
+    const sent: { url: string; body: string | null }[] = [];
+    page.on('request', (r) => {
+      if (new URL(r.url()).pathname.startsWith('/api/')) sent.push({ url: new URL(r.url()).pathname, body: r.postData() });
+    });
+    await page.goto('/merge-pdf');
+    await ready(page);
+    const answered = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/installed');
+    await page.evaluate(() => dispatchEvent(new Event('appinstalled')));
+    expect((await answered).status()).toBe(204);
+    expect(sent).toEqual([{ url: '/api/installed', body: 'merge-pdf' }]);
+    expect(await page.evaluate(() => localStorage.getItem('desk-counted-merge-pdf'))).toBe('1');
+
+    // Installed again on the same device, or opened as an app later: not counted again.
+    await page.reload();
+    await ready(page);
+    await page.evaluate(() => dispatchEvent(new Event('appinstalled')));
+    await page.waitForTimeout(500);
+    expect(sent).toHaveLength(1);
+    await expectClean(page, w);
+  });
+
+  test('the counter takes only a Desk app name, and only from this site', async ({ request }) => {
+    expect((await request.post('/api/installed', { data: 'desk' })).status()).toBe(204);
+    expect((await request.post('/api/installed', { data: 'no-such-tool' })).status()).toBe(400);
+    expect((await request.post('/api/installed', { data: 'payslip.pdf' })).status()).toBe(400);
+    expect((await request.post('/api/installed', { data: 'merge-pdf', headers: { 'sec-fetch-site': 'cross-site' } })).status()).toBe(403);
+    expect((await request.get('/api/installed')).status()).toBe(405);
+    expect((await request.get('/api/anything')).status()).toBe(404);
+  });
+});
+
 test.describe('on an iPhone', () => {
   test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
 
