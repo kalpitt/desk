@@ -1442,6 +1442,72 @@ main {
   max-width: 60ch;
 }
 
+/* Pages for one limit on an exam or job form (src/site/forms.ts): the limit on a plain white sheet, then the button. */
+.form-target {
+  max-width: 36rem;
+  margin: 1.25rem 0 1.5rem;
+  padding: 1rem 1.25rem 1.25rem;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.form-target h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+.form-target dl {
+  margin: 0;
+}
+
+.form-target dl div {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  gap: 1rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.form-target dt {
+  color: var(--ink-soft);
+}
+
+.form-target dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.form-source {
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+}
+
+.form-go {
+  margin: 1rem 0 0;
+}
+
+.form-go .button {
+  width: 100%;
+  text-align: center;
+}
+
+.form-more {
+  margin: 0.75rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.form-more li,
+.form-list li {
+  margin: 0.4rem 0;
+}
+
+.form-list {
+  max-width: 40rem;
+  padding-left: 1.25rem;
+  font-size: 1.1rem;
+}
+
 /* Offer to install the tool as an app (src/app/app.ts), shown under the tool once it has been used. */
 /* Install offer (src/app/app.ts): a sheet at the bottom of a phone, a panel in the corner of a computer screen. */
 .install {
@@ -2087,4 +2153,9 @@ main {
 
 .mark-end[hidden] {
   display: none;
+}
+
+/* Home: the way to the exam and job form pages (src/site/forms.ts). */
+.forms-note {
+  margin: 1.25rem 0 0;
 }
