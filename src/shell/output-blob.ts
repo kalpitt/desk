@@ -13,3 +13,11 @@ export function asBlob(file: OutputFile): OutputFile {
 export function outputSize(file: OutputFile): number {
   return file.blob?.size ?? file.bytes.byteLength;
 }
+
+/**
+ * The bytes of a result as an ArrayBuffer of their own, without a copy when the array already fills its buffer
+ * (as a freshly saved PDF or encoded picture does). A view into a bigger buffer, such as WASM memory, is copied.
+ */
+export function ownBuffer(bytes: Uint8Array): ArrayBuffer {
+  return bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength && bytes.buffer instanceof ArrayBuffer ? bytes.buffer : bytes.slice().buffer;
+}

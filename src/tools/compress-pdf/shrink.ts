@@ -22,7 +22,7 @@ import {
 import type { Pixels } from '../compress-image/codecs.ts';
 import { openPdf } from '../merge-pdf/merge.ts';
 // A PDF ignores the JPEG orientation tag, so a turned photo is left alone (the tag would be lost when re-encoded).
-import { jpegOrientation } from '../jpg-to-pdf/orientation.ts';
+import { jpegOrientation } from '../../shell/jpeg-orientation.ts';
 import { readHeader } from '../../shell/image-header.ts';
 import { ascii85, asciiHex, runLength } from './unwrap.ts';
 

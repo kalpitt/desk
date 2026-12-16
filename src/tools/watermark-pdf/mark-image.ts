@@ -1,9 +1,8 @@
 // The watermark as one picture, made in the worker with OffscreenCanvas: typed text drawn by the browser (so Hindi
 // joins correctly, in fonts from this site), or the chosen logo turned upright. PDF readers then only show a picture.
 import { ToolError } from '../../shell/errors.ts';
-import { sniff } from '../../shell/sniff.ts';
+import { decodeLogo } from '../../shell/decode-small.ts';
 import type { OptionImage } from '../../shell/types.ts';
-import { readHeader } from '../../shell/image-header.ts';
 import { LIMITS } from '../compress-image/pixels.ts';
 import { loadFonts, outlineFor } from '../watermark-image/render.ts';
 import type { MarkImage } from './stamp.ts';
@@ -18,9 +17,15 @@ function canvas2d(width: number, height: number): OffscreenCanvasRenderingContex
   return ctx;
 }
 
+/** Saves the canvas, then frees its pixels, also when saving fails. */
 async function toBytes(ctx: OffscreenCanvasRenderingContext2D, type: 'image/png' | 'image/jpeg'): Promise<Uint8Array> {
-  const blob = await (ctx.canvas as OffscreenCanvas).convertToBlob(type === 'image/jpeg' ? { type, quality: 0.92 } : { type });
-  return new Uint8Array(await blob.arrayBuffer());
+  const canvas = ctx.canvas as OffscreenCanvas;
+  try {
+    const blob = await canvas.convertToBlob(type === 'image/jpeg' ? { type, quality: 0.92 } : { type });
+    return new Uint8Array(await blob.arrayBuffer());
+  } finally {
+    canvas.width = canvas.height = 0;
+  }
 }
 
 export async function textMark(text: string, colour: string): Promise<MarkImage> {
@@ -48,29 +53,7 @@ export async function textMark(text: string, colour: string): Promise<MarkImage>
 }
 
 export async function logoMark(logo: OptionImage): Promise<MarkImage> {
-  if (!logo || logo.bytes.byteLength === 0) throw new ToolError('bad-logo');
-  const kind = sniff(new Uint8Array(logo.bytes, 0, Math.min(1024, logo.bytes.byteLength)));
-  if (kind !== 'png' && kind !== 'jpeg' && kind !== 'webp') throw new ToolError('bad-logo');
-  let header;
-  try {
-    header = readHeader(logo.bytes, 0);
-  } catch {
-    throw new ToolError('bad-logo');
-  }
-  // A small file can claim 50,000 x 50,000 pixels: refuse it before anything decodes it.
-  if (header.width * header.height > LIMITS.maxPixels) throw new ToolError('bad-logo');
-  const scale = Math.min(1, MAX_WIDTH / Math.max(header.width, header.height));
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await createImageBitmap(new Blob([logo.bytes]), {
-      imageOrientation: 'from-image',
-      resizeWidth: Math.max(1, Math.round(header.width * scale)),
-      resizeHeight: Math.max(1, Math.round(header.height * scale)),
-      resizeQuality: 'high',
-    });
-  } catch {
-    throw new ToolError('bad-logo');
-  }
+  const { bitmap, kind } = await decodeLogo(logo, MAX_WIDTH, LIMITS.maxPixels);
   try {
     const ctx = canvas2d(bitmap.width, bitmap.height);
     ctx.drawImage(bitmap, 0, 0);

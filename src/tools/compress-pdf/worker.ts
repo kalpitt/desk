@@ -5,7 +5,7 @@ import { codecs } from '../compress-image/browser.ts';
 import { resizePixels } from '../compress-image/compress.ts';
 import { previewPdf } from '../merge-pdf/preview.ts';
 import { compressPdf, compressPdfToSize, type Codec, type Level } from './shrink.ts';
-import { asBlob, outputSize } from '../../shell/output-blob.ts';
+import { asBlob, outputSize, ownBuffer } from '../../shell/output-blob.ts';
 
 const codec: Codec = {
   decodeJpeg: (b) => codecs.decodeJpeg(b),
@@ -31,7 +31,7 @@ defineWorker(async (input, options, ctx) => {
     if ('missed' in r && r.missed) missed = true;
     photos += r.photos;
     skipped += r.skipped;
-    files.push(asBlob({ ext: 'pdf', from: i, type: 'application/pdf', bytes: r.bytes.slice().buffer, before }));
+    files.push(asBlob({ ext: 'pdf', from: i, type: 'application/pdf', bytes: ownBuffer(r.bytes), before }));
     ctx.progress((i + 1) / n, { file: i });
   }
   const before = input.files.reduce((s, f) => s + f.bytes.byteLength, 0);

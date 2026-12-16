@@ -8,6 +8,7 @@ import type { Codecs, Pixels } from '../compress-image/codecs.ts';
 import { readHeader } from '../../shell/image-header.ts';
 import { LIMITS, type Decoder } from '../compress-image/pixels.ts';
 import { EXT, MIME, saveLike } from '../compress-image/save.ts';
+import { ownBuffer } from '../../shell/output-blob.ts';
 
 /** Copy one rectangle of pixels. */
 export function cropPixels(px: Pixels, x: number, y: number, w: number, h: number): Pixels {
@@ -43,7 +44,7 @@ export async function cropImage(
     ext: EXT[header.kind],
     from: fileIndex,
     type: MIME[header.kind],
-    bytes: bytes.byteLength === bytes.buffer.byteLength ? (bytes.buffer as ArrayBuffer) : bytes.slice().buffer,
+    bytes: ownBuffer(bytes),
   });
   const px = await deps.decoder.decode(file.bytes, header, fileIndex);
   onStep(0.4);

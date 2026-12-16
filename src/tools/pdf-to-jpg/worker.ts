@@ -6,7 +6,7 @@ import { defineWorker } from '../../shell/worker-host.ts';
 import { codecs } from '../compress-image/browser.ts';
 import { openPdfJs, previewPdf } from '../merge-pdf/preview.ts';
 import { parsePages } from '../rotate-pdf/pages.ts';
-import { asBlob } from '../../shell/output-blob.ts';
+import { asBlob, ownBuffer } from '../../shell/output-blob.ts';
 import { openTask } from './open.ts';
 import { addOutput, checkPage, pagesToDraw } from './plan.ts';
 
@@ -52,7 +52,7 @@ defineWorker(async (input, options, ctx) => {
         } else {
           const img = context.getImageData(0, 0, size.width, size.height);
           const jpg = await codecs.encodeJpeg({ data: img.data, width: img.width, height: img.height }, JPEG_QUALITY);
-          bytes = jpg.slice().buffer;
+          bytes = ownBuffer(jpg);
         }
       } finally {
         // Free the page's pixels even when drawing or saving fails.

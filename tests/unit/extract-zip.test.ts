@@ -4,7 +4,7 @@ import { strToU8, zipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
 import { crc32 } from '../../src/shell/crc32.ts';
-import { LIMITS, listZip, safeText, shortName, unpack, unpackBlob } from '../../src/tools/extract-zip/unzip.ts';
+import { LIMITS, listZip, safeText, shortName, unpack, unpackBlob, type ZipSource } from '../../src/tools/extract-zip/unzip.ts';
 import { hostileFiles, makeZipBomb } from '../fixtures/hostile.ts';
 import { makeZip } from '../support/zip.ts';
 
@@ -174,6 +174,47 @@ describe('unpacking', () => {
 
   it('an empty ZIP has no files and no folders', () => {
     expect(listZip(zipSync({}), 0)).toEqual({ files: [], folders: 0 });
+  });
+});
+
+describe('reading the ZIP in pieces', () => {
+  /** A source that keeps a log of every read, like the chosen file read with FileReaderSync in the worker. */
+  function logged(zip: Uint8Array): { src: ZipSource; reads: [number, number][] } {
+    const reads: [number, number][] = [];
+    return { reads, src: { size: zip.length, read: (at, len) => (reads.push([at, len]), zip.slice(at, at + len)) } };
+  }
+
+  it('lists a ZIP by reading only its end, its list of items and each item\'s header, not the packed data', () => {
+    // 3 MB of packed data (random bytes do not shrink) behind 3 small files.
+    const noise = Uint8Array.from({ length: 3_000_000 }, (_, i) => (i * 2654435761) >>> 24);
+    const zip = zipSync({ 'big.bin': [noise, { level: 0 }], 'a.txt': strToU8('₹ 500'), 'b/नमस्ते.txt': strToU8('नमस्ते') });
+    const { src, reads } = logged(zip);
+    const listing = listZip(src, 0);
+    expect(listing.files.map((f) => f.path)).toEqual(['big.bin', 'a.txt', 'b/नमस्ते.txt']);
+    const bytesRead = reads.reduce((n, [, len]) => n + len, 0);
+    expect(bytesRead).toBeLessThan(70_000 + 1_000);
+    // Unpacking reads the packed data in blocks of at most 1 MB, and gives every byte back.
+    reads.length = 0;
+    const big = listing.files[0]!;
+    expect(unpack(src, big, 0)).toEqual(noise);
+    expect(Math.max(...reads.map(([, len]) => len))).toBeLessThanOrEqual(1024 * 1024);
+    expect(reads.reduce((n, [, len]) => n + len, 0)).toBe(big.packedSize);
+    expect(dec(unpack(src, listing.files[2]!, 0))).toBe('नमस्ते');
+  });
+
+  it('refuses a list of items bigger than the limit before reading it', () => {
+    const zip = zipSync({ 'a.txt': strToU8('a') });
+    LIMITS.maxDirectoryBytes = 10;
+    const { src, reads } = logged(zip);
+    expect(errorOf(() => listZip(src, 0))).toBe('too-complex');
+    expect(reads).toHaveLength(1); // the end of the file only
+  });
+
+  it('a source that gives back fewer bytes than asked (the file changed on disk) is damaged', () => {
+    const zip = zipSync({ 'a.txt': strToU8('hello ₹') });
+    const e = listZip(zip, 0).files[0]!;
+    const short: ZipSource = { size: zip.length, read: (at, len) => zip.slice(at, at + len - 1) };
+    expect(errorOf(() => unpack(short, e, 0))).toBe('damaged');
   });
 });
 

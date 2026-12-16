@@ -6,6 +6,7 @@ import type { Codecs, Pixels } from '../compress-image/codecs.ts';
 import { fitByQuality, resizePixels } from '../compress-image/compress.ts';
 import { readHeader, type ImageKind } from '../../shell/image-header.ts';
 import { hasTransparency, LIMITS, onWhite, type Decoder } from '../compress-image/pixels.ts';
+import { ownBuffer } from '../../shell/output-blob.ts';
 
 export type Fit = 'contain' | 'cover' | 'stretch';
 
@@ -113,7 +114,7 @@ export async function resizeImage(
       missedTarget = !r.fits;
     } else bytes = await encode(opts.quality);
   }
-  const out = bytes.buffer.byteLength === bytes.byteLength ? (bytes.buffer as ArrayBuffer) : bytes.slice().buffer;
+  const out = ownBuffer(bytes);
   return {
     file: { ext: EXT[kind], from: fileIndex, type: MIME[kind], bytes: out, before: file.bytes.byteLength },
     firstFrameOnly: header.animated,
