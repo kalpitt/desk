@@ -10,6 +10,7 @@ Plain static pages, built by our own small script. No framework, few dependencie
 | `scripts/tools.ts` | Finds every tool in `src/tools/` and checks its definition (slug, stamp, limits, page text) |
 | `src/shell/` | **ToolShell**: the one tool frame (AGENTS.md rule 5). Validation, worker runner, Cancel, time limit, results, downloads |
 | `src/site/` | Page layout, the static half of ToolShell (`tool-page.ts`), other pages, and **all shared wording** (`copy.ts`). `facts.json`: each tool's test count for the wait screen, written by `scripts/facts.ts` |
+| `src/site/forms.ts` | Pages for one limit on an exam or job form ("photo under 20 KB") and their hub, `/exam-forms`. Each links to a tool with its options set by the address (`src/shell/preset.ts`). Only plain facts, or sizes checked on the exam's official notice and cited with the date (`source`) |
 | `src/app/` | Installable apps: `app.ts` (on every page: install offer, starts the service worker in installed apps), `sw.ts` (the service worker, built to `/sw.js`) |
 | `scripts/apps.ts`, `src/site/apps.ts` | App manifests (`/apps/<app>.webmanifest`), app names, the offline page and each app's list of files to save. `scripts/icons.ts` draws the icons into `public/icons/` |
 | `src/styles/` | The Paper desk styles and self-hosted fonts |

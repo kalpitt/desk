@@ -19,6 +19,7 @@ import {
   type LicenceEntry,
 } from '../src/site/pages.ts';
 import { toolBreadcrumbLd, toolPageBody } from '../src/site/tool-page.ts';
+import { FORM_PAGES, FORMS_HUB, formPageBody, formPageLd, formsHubBody, formsHubLd } from '../src/site/forms.ts';
 import { LICENCE_FILE, NODE_BUILTINS, packageOf, type ShippedRecord } from './checks/licence-rules.ts';
 import { findTools } from './tools.ts';
 import { DESK_APP, OFFLINE_PAGE, writeApps } from './apps.ts';
@@ -288,6 +289,43 @@ async function main() {
       }),
     );
     if (!def.testOnly) sitemap.push(`/${def.slug}`);
+  }
+
+  // Pages for one limit on an exam or job form, and their hub (src/site/forms.ts). Built only when their tools are.
+  const formPages = FORM_PAGES.filter((p) => p.links.every((l) => bySlug.has(l.tool)));
+  if (formPages.length > 0) {
+    await writePage(
+      `${FORMS_HUB.path.slice(1)}.html`,
+      renderDocument({
+        path: FORMS_HUB.path,
+        title: 'Photo, signature and PDF sizes for exam and job forms | Desk',
+        description: 'Make a photo, signature or PDF fit the size limit of an online exam or job application form. Free, in your browser. Your files never leave your device.',
+        body: formsHubBody(formPages),
+        jsonLd: [formsHubLd()],
+        scripts: [appScript],
+        app: DESK_APP,
+        assets,
+        buildId,
+      }),
+    );
+    sitemap.push(FORMS_HUB.path);
+    for (const p of formPages) {
+      await writePage(
+        `${p.slug}.html`,
+        renderDocument({
+          path: `/${p.slug}`,
+          title: p.title,
+          description: p.description,
+          body: formPageBody(p, bySlug, formPages.filter((o) => o !== p)),
+          jsonLd: [formPageLd(p)],
+          scripts: [appScript],
+          app: DESK_APP,
+          assets,
+          buildId,
+        }),
+      );
+      sitemap.push(`/${p.slug}`);
+    }
   }
 
   await writePage(

@@ -2,6 +2,7 @@ import type { Category, ToolDefinition } from '../shell/types.ts';
 import { CATEGORIES, CATEGORY_ORDER, POPULAR, REPO_URL } from './config.ts';
 import { canonical } from './layout.ts';
 import { copy } from './copy.ts';
+import { FORMS_HUB } from './forms.ts';
 import { html, type Safe } from './html.ts';
 
 export interface LicenceEntry {
@@ -83,7 +84,8 @@ ${
 <button type="button" class="button button-quiet" data-card-all hidden aria-expanded="false"></button>
 </div>
 </section>
-<p class="visually-hidden" role="status" data-home-status></p>`
+<p class="visually-hidden" role="status" data-home-status></p>
+<p class="forms-note">Filling in an exam or job form? <a href="${FORMS_HUB.path}">Photo, signature and PDF sizes for forms</a></p>`
     : ''
 }
 </div>
