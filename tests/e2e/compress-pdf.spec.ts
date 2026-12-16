@@ -113,3 +113,39 @@ test('a scan whose photos are stored as ASCII85 text shrinks too, and a photo De
   await expect(page.locator('[data-metrics]')).toContainText('Photos made smaller0');
   await expectClean(page, w);
 });
+
+test('To a size in KB: a one-page scan comes out under the size typed, with its page and text', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  await expect(page.getByLabel('Largest size per file')).toBeHidden();
+  await page.getByLabel('How much').selectOption('size');
+  await page.getByLabel('Largest size per file').fill('150');
+  const doc = await PDFDocument.load(pdfWithText([['प्रमाण पत्र ₹500']]));
+  const scan = await doc.embedJpg(await codecs.encodeJpeg(photo(2480, 3508), 92));
+  doc.getPage(0).drawImage(scan, { x: 0, y: 0, width: 595, height: 842 });
+  const before = await doc.save({ useObjectStreams: false });
+  expect(before.length).toBeGreaterThan(1_000_000);
+  await page.locator('[data-file-input]').setInputFiles([upload('certificate.pdf', before)]);
+  await run(page);
+  await expect(page.locator('.stamp')).toBeVisible({ timeout: 120_000 });
+  await expect(page.locator('[data-notice]')).toBeHidden();
+  const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download certificate-compressed-by-desk.pdf' }).click()]);
+  const after = new Uint8Array(await readFile((await d.path())!));
+  expect(after.length).toBeLessThanOrEqual(150_000);
+  const read = await textAndPages(after);
+  expect(read.pages).toBe(1);
+  expect(read.text).toContain('₹500');
+  await expectClean(page, w);
+});
+
+test('To a size in KB that no setting reaches: the smallest version, and a note saying so', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  await page.getByLabel('How much').selectOption('size');
+  await page.getByLabel('Largest size per file').fill('10');
+  await page.locator('[data-file-input]').setInputFiles([upload('payslip.pdf', await photoPdf())]);
+  await run(page);
+  await expect(page.locator('.stamp')).toBeVisible({ timeout: 120_000 });
+  await expect(page.locator('[data-notice]')).toHaveText(/could not get down to the size you asked for/);
+  await expectClean(page, w);
+});

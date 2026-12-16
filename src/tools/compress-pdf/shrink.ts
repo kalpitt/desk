@@ -28,8 +28,14 @@ import { ascii85, asciiHex, runLength } from './unwrap.ts';
 
 export type Level = 'lossless' | 'balanced' | 'strong';
 
-/** Longest side, in pixels, a photo keeps, and the JPEG quality it is saved at. Lossless leaves photos alone. */
-export const LEVELS: Record<Level, { maxSide: number; quality: number } | null> = {
+/** Longest side, in pixels, a photo keeps, and the JPEG quality it is saved at. */
+export interface PhotoSetting {
+  maxSide: number;
+  quality: number;
+}
+
+/** Lossless leaves photos alone. */
+export const LEVELS: Record<Level, PhotoSetting | null> = {
   lossless: null,
   // About 150 dots per inch across an A4 page: sharp on screen and fine for ordinary printing.
   balanced: { maxSide: 1800, quality: 72 },
@@ -62,6 +68,8 @@ export interface ShrinkResult {
   photos: number;
   /** Photos big enough to shrink but stored in a way Desk cannot change (CMYK, JPEG 2000, unknown layers...). */
   skipped: number;
+  /** Photos Desk tried to make smaller, whether or not the new one was kept. None means a stronger setting cannot help. */
+  tried: number;
 }
 
 const N = PDFName.of;
@@ -256,7 +264,7 @@ async function shrinkPhoto(
   jpeg: Uint8Array,
   ref: PDFRef,
   masks: Set<PDFRef>,
-  setting: { maxSide: number; quality: number },
+  setting: PhotoSetting,
   codec: Codec,
 ): Promise<PDFRawStream | 'cannot' | null> {
   const d = stream.dict;
@@ -336,12 +344,12 @@ function repack(stream: PDFRawStream): PDFRawStream | null {
 export async function compressPdf(
   file: { name: string; bytes: ArrayBuffer },
   index: number,
-  level: Level,
+  level: Level | PhotoSetting,
   codec: Codec,
   onProgress: (share: number) => void = () => {},
 ): Promise<ShrinkResult> {
   const doc = await openPdf(file, index);
-  const setting = LEVELS[level];
+  const setting = typeof level === 'string' ? LEVELS[level] : level;
 
   const keep = reachable(doc);
   for (const [ref] of doc.context.enumerateIndirectObjects()) if (!keep.has(ref)) doc.context.delete(ref);
@@ -350,6 +358,7 @@ export async function compressPdf(
   const streams = doc.context.enumerateIndirectObjects().filter(([, o]) => o instanceof PDFRawStream) as [PDFRef, PDFRawStream][];
   let photos = 0;
   let skipped = 0;
+  let tried = 0;
   for (const [i, [ref, stream]] of streams.entries()) {
     let next: PDFRawStream | null = null;
     const jpeg = jpegInside(stream);
@@ -357,6 +366,7 @@ export async function compressPdf(
       if (setting && stream.contents.length >= MIN_PHOTO_BYTES) skipped++;
     } else if (jpeg) {
       const smaller = setting ? await shrinkPhoto(stream, jpeg.bytes, ref, masks, setting, codec) : null;
+      if (setting && jpeg.bytes.length >= MIN_PHOTO_BYTES && smaller !== 'cannot') tried++;
       if (smaller === 'cannot') skipped++;
       else if (smaller) {
         next = smaller;
@@ -371,6 +381,39 @@ export async function compressPdf(
 
   const out = await doc.save({ useObjectStreams: true, addDefaultPage: false, updateFieldAppearances: false });
   onProgress(1);
-  if (out.length >= file.bytes.byteLength) return { bytes: new Uint8Array(file.bytes), photos: 0, skipped };
-  return { bytes: out, photos, skipped };
+  if (out.length >= file.bytes.byteLength) return { bytes: new Uint8Array(file.bytes), photos: 0, skipped, tried };
+  return { bytes: out, photos, skipped, tried };
+}
+
+/**
+ * Settings tried in turn for "To a size in KB", from the gentlest. The last keeps about 70 dots per inch across an A4
+ * page: still readable on screen. Going lower would make scanned text hard to read.
+ */
+export const SIZE_STEPS: readonly PhotoSetting[] = [
+  LEVELS.balanced!,
+  LEVELS.strong!,
+  { maxSide: 1000, quality: 45 },
+  { maxSide: 800, quality: 40 },
+];
+
+/**
+ * The gentlest setting whose result fits in `targetBytes`, or the smallest result when none fits (`missed`).
+ * Stops early when the file has no photo a stronger setting could change.
+ */
+export async function compressPdfToSize(
+  file: { name: string; bytes: ArrayBuffer },
+  index: number,
+  targetBytes: number,
+  codec: Codec,
+  onProgress: (share: number) => void = () => {},
+): Promise<ShrinkResult & { missed: boolean }> {
+  let best: ShrinkResult | null = null;
+  for (const [i, step] of SIZE_STEPS.entries()) {
+    const r = await compressPdf(file, index, step, codec, (part) => onProgress((i + part) / SIZE_STEPS.length));
+    if (!best || r.bytes.length < best.bytes.length) best = r;
+    if (r.bytes.length <= targetBytes) return { ...r, missed: false };
+    if (r.tried === 0) break;
+  }
+  onProgress(1);
+  return { ...best!, missed: true };
 }

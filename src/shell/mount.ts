@@ -18,6 +18,7 @@ import { SIGNATURE_FONT } from './signature-fonts.ts';
 import { fileName, plainName, topFolder } from './names.ts';
 import { HANDOFF_HASH, takeFiles } from './handoff.ts';
 import { onLaunchFiles } from './launch.ts';
+import { presetFromSearch } from './preset.ts';
 import { sniff, SNIFF_BYTES } from './sniff.ts';
 import { mountWait } from './wait.ts';
 import type { ErrorCode, JobInput, OptionValues, ToolDefinition, ToolResult } from './types.ts';
@@ -983,6 +984,14 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
       previews?.clear();
     }
   });
+
+  // Options set by the address (src/shell/preset.ts), before sliders and showIf read them.
+  for (const [id, v] of presetFromSearch(def.options, location.search)) {
+    const el = optionEl<HTMLInputElement | HTMLSelectElement>(id);
+    if (!el) continue;
+    if (typeof v === 'boolean') (el as HTMLInputElement).checked = v;
+    else el.value = String(v);
+  }
 
   // Sliders show their value next to them.
   for (const o of def.options) {
