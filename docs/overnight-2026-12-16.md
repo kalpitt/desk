@@ -22,9 +22,9 @@ Working notes so a restarted session can pick up. Lives only on branch
 ## PRs
 - #130 Compress PDF: To a size in KB. **Merged** 06:56 IST (replaced draft #129). Claude review: pass, no findings.
 - #132 Tools take their options from the address. **Merged** ~07:25 IST (replaced draft #128). Claude review: pass, no findings.
-- #135 Exam and job form pages, and their hub (claude/exam-pages; replaced green draft #133): 6 generic pages + /exam-forms + home link. Ready, Claude review running. Touches scripts/build.ts and the home page file in src/site (Code Owners): **needs Kalpit's approval to merge**.
+- #135 Exam and job form pages, and their hub (claude/exam-pages; replaced green draft #133): 6 generic pages + /exam-forms + home link. CI green, Claude review pass (no findings). **Waiting for Kalpit's Code Owners approval**, then merge (squash). Touches scripts/build.ts and the home page file in src/site (Code Owners): **needs Kalpit's approval to merge**.
 - 06:55 IST: resumed after the usage limit. #131 is the audit agent's; not touched.
-- #134 On phones the result stamp sits above "Your result" (claude/exam-mobile-stamp). Mobile pass at 360 px on the 4 Popular tools: no sideways scroll, no small tap targets; the only clear problem was the stamp covering the result heading. Ready as #136 (replaced green draft #134).
+- #134 On phones the result stamp sits above "Your result" (claude/exam-mobile-stamp). Mobile pass at 360 px on the 4 Popular tools: no sideways scroll, no small tap targets; the only clear problem was the stamp covering the result heading. **Merged** as #136 (~07:55 IST; replaced green draft #134). Claude review pass.
 
 ## How "ready" works here
 REST can't turn a draft into a ready PR (that is GraphQL, which this session can't use). So: draft PR until CI is green, then close it and open the same branch again as a ready PR. The Claude review runs once, on the ready one.
@@ -32,3 +32,8 @@ REST can't turn a draft into a ready PR (that is GraphQL, which this session can
 ## Needs Kalpit
 - Approve the exam pages PR (scripts/build.ts adds the pages; the home page file adds the home link). Both are Code Owners files.
 - To add SSC/UPSC/IBPS/NEET pages: allow their official sites in a session's network settings so the sizes can be checked on the notices.
+
+## Left / ideas (08:00 IST)
+- Exam-specific pages (SSC, UPSC, IBPS, NEET): need their official sites reachable to verify; add as FormPage entries with `source` in src/site/forms.ts once checked. No other file needs to change.
+- Per-page social pictures: each form page now uses the shared og.png. A picture per page needs layout.ts (Code Owners) to take an image path.
+- A "minimum size" option for Compress image (forms with 10 to 20 KB ranges): the signature page explains the manual fix for now.
