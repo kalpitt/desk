@@ -37,3 +37,8 @@ REST can't turn a draft into a ready PR (that is GraphQL, which this session can
 - Exam-specific pages (SSC, UPSC, IBPS, NEET): need their official sites reachable to verify; add as FormPage entries with `source` in src/site/forms.ts once checked. No other file needs to change.
 - Per-page social pictures: each form page now uses the shared og.png. A picture per page needs layout.ts (Code Owners) to take an image path.
 - A "minimum size" option for Compress image (forms with 10 to 20 KB ranges): the signature page explains the manual fix for now.
+
+## Morning (16 Dec, with Kalpit)
+- #135 merged into develop (Kalpit approved).
+- Checkpoint PR #137 (develop -> main) opened. RED until the Mac audit and a phone check; waits on Kalpit.
+- Switch Karle: #196 merged; #198 conflict fixed (kept both e2e tests), merged, deploy and smoke passed.
