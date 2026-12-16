@@ -1598,6 +1598,16 @@ main {
   align-items: center;
 }
 
+/* On a phone the result stamp sits above the heading instead of on it, so a long word (COMPRESSED) never covers
+   "Your result". */
+@media (max-width: 479px) {
+  .stamp {
+    position: relative;
+    display: table;
+    margin: 0.75rem 0 1.25rem auto;
+  }
+}
+
 @media (max-width: 699px) {
   .install {
     left: 0.75rem;
