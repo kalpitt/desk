@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFName, PDFNumber, PDFRawStream, StandardFonts } from '@cantoo/pdf-lib';
 import { readFile } from 'node:fs/promises';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { makePng } from '../fixtures/hostile.ts';
+import { jpegWithMetadata, makeExif } from '../support/exif.ts';
+import { codecs } from '../support/image-codecs.ts';
 import { photo, storedPng } from '../support/images.ts';
 import { expectClean, watch } from './helpers.ts';
 
@@ -95,6 +97,33 @@ test('a typed name (Hindi too) and a photo of a signature both work', async ({ p
   await page.getByLabel('A photo or scan of your signature (PNG or JPG)').setInputFiles({ name: 'sig.png', mimeType: 'image/png', buffer: Buffer.from(storedPng(photo(240, 80))) });
   await sign(page);
   expect((await pages(await download(page, 'photo-signed-by-desk.pdf')))[0]!.images).toBe(1);
+  await expectClean(page, w);
+});
+
+/** Width and height of every picture embedded in a PDF. */
+async function imageSizes(bytes: Uint8Array): Promise<[number, number][]> {
+  const doc = await PDFDocument.load(bytes);
+  const out: [number, number][] = [];
+  for (const [, obj] of doc.context.enumerateIndirectObjects()) {
+    if (!(obj instanceof PDFRawStream) || obj.dict.get(PDFName.of('Subtype')) !== PDFName.of('Image')) continue;
+    out.push([(obj.dict.get(PDFName.of('Width')) as PDFNumber).asNumber(), (obj.dict.get(PDFName.of('Height')) as PDFNumber).asNumber()]);
+  }
+  return out;
+}
+
+test('a big sideways photo of a signature is shrunk to 1,600 pixels and kept upright', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  await page.locator('[data-file-input]').setInputFiles([await pdf('big-sig.pdf', 1)]);
+  await expect(page.locator('[data-region-stage]')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('radio', { name: 'Picture' }).check();
+  // Stored 3,000 x 1,000 with orientation 6, so it is seen 1,000 wide and 3,000 tall.
+  const jpg = jpegWithMetadata(await codecs.encodeJpeg(photo(3000, 1000), 85), makeExif({ orientation: 6 }));
+  await page.getByLabel('A photo or scan of your signature (PNG or JPG)').setInputFiles({ name: 'sig.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpg) });
+  await sign(page);
+  const sizes = await imageSizes(await download(page, 'big-sig-signed-by-desk.pdf'));
+  // Decoded at 533 x 1,600 (upright, the same shape), then 8 pixels of margin on each side and shrunk back to 1,600.
+  expect(sizes).toContainEqual([544, 1600]);
   await expectClean(page, w);
 });
 

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
 import { checkPasswords, protectPdf } from '../../src/tools/protect-pdf/protect.ts';
 import { candidates, unlockPdf } from '../../src/tools/unlock-pdf/unlock.ts';
+import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
 import { hostileFiles } from '../fixtures/hostile.ts';
 
 async function makeDoc(): Promise<Uint8Array> {
@@ -92,16 +93,15 @@ describe('refusing', () => {
   });
 
   it('broken files are damaged or refused, never a crash', async () => {
-    // Every PDF in the hostile set has a fixed, expected outcome. A cut-off PDF is damaged even without a password.
-    const expected: Record<string, string> = { 'empty.pdf': 'damaged', 'truncated.pdf': 'damaged', 'locked.pdf': 'wrong-password', 'notes.pdf': 'damaged' };
-    const pdfs = hostileFiles().filter((f) => f.name.endsWith('.pdf'));
-    expect(pdfs.map((f) => f.name).sort()).toEqual(Object.keys(expected).sort());
-    for (const f of pdfs) {
+    // Every file in the hostile set has a fixed, expected outcome. A cut-off PDF is damaged even without a password;
+    // the locked one is opened with a wrong password, and photo.png (a real PDF without a password) has nothing to unlock.
+    const expected = (name: string) => (name === 'locked.pdf' ? 'wrong-password' : pdfToolOutcome(name).split('@')[0]);
+    for (const f of hostileFiles()) {
       const outcome = await unlock(f.bytes, 'x').then(
         () => 'ok',
         (e: unknown) => (e instanceof ToolError ? e.code : String(e)),
       );
-      expect(outcome, f.name).toBe(expected[f.name]);
+      expect(outcome, f.name).toBe(expected(f.name));
     }
   });
 });

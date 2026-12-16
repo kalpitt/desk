@@ -605,6 +605,35 @@ test('a long stamp word fits the wait screen on a 320px phone', async ({ page })
   await page.getByRole('button', { name: 'Cancel' }).click();
 });
 
+test('on a 320px and a 360px phone the result stamp never covers "Your result", even with a long word', async ({ page }) => {
+  const w = await watch(page);
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 640 });
+    await open(page);
+    await choose(page, [pdf()]);
+    await run(page);
+    await expect(page.locator('.stamp')).toBeVisible();
+    // Measured where the stamp lands, after it has been pressed down.
+    await page.locator('.stamp').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    for (const word of ['ECHOED', 'COMPRESSED', 'WATERMARKED', 'ABCDEFGHIJKLMN']) {
+      const clear = await page.locator('[data-stage="result"]').evaluate((stage, word) => {
+        const stamp = stage.querySelector<HTMLElement>('.stamp')!;
+        stamp.textContent = word;
+        const heading = stage.querySelector<HTMLElement>('[data-result-heading]')!;
+        // The text itself, not the heading's full-width box.
+        const range = document.createRange();
+        range.selectNodeContents(heading);
+        const text = range.getBoundingClientRect();
+        const s = stamp.getBoundingClientRect();
+        const apart = s.bottom <= text.top || s.top >= text.bottom || s.left >= text.right || s.right <= text.left;
+        return apart && s.left >= 0 && s.right <= window.innerWidth && document.documentElement.scrollWidth <= window.innerWidth;
+      }, word);
+      expect(clear, `${width}px ${word}`).toBe(true);
+    }
+  }
+  await expectClean(page, w);
+});
+
 test('a picture result gets a preview that the browser can show; other files get none', async ({ page }) => {
   const w = await watch(page);
   await open(page);

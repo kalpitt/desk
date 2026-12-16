@@ -1,6 +1,6 @@
 {
   "add-page-numbers": {
-    "tests": 14
+    "tests": 16
   },
   "annotate-pdf": {
     "tests": 19
@@ -9,7 +9,7 @@
     "tests": 9
   },
   "blur-image": {
-    "tests": 14
+    "tests": 15
   },
   "case-converter": {
     "tests": 10
@@ -18,7 +18,7 @@
     "tests": 32
   },
   "compress-pdf": {
-    "tests": 18
+    "tests": 20
   },
   "convert-to-webp": {
     "tests": 5
@@ -30,13 +30,13 @@
     "tests": 19
   },
   "crop-pdf": {
-    "tests": 13
+    "tests": 14
   },
   "csv-json": {
     "tests": 16
   },
   "extract-zip": {
-    "tests": 25
+    "tests": 28
   },
   "fill-pdf-form": {
     "tests": 10
@@ -60,7 +60,7 @@
     "tests": 5
   },
   "merge-pdf": {
-    "tests": 19
+    "tests": 20
   },
   "organize-pdf": {
     "tests": 11
@@ -69,10 +69,10 @@
     "tests": 9
   },
   "pdf-to-jpg": {
-    "tests": 7
+    "tests": 11
   },
   "pdf-to-text": {
-    "tests": 9
+    "tests": 11
   },
   "png-to-jpg": {
     "tests": 6
@@ -84,7 +84,7 @@
     "tests": 8
   },
   "qr-code-scanner": {
-    "tests": 6
+    "tests": 9
   },
   "regex-tester": {
     "tests": 10
@@ -105,10 +105,10 @@
     "tests": 10
   },
   "rotate-pdf": {
-    "tests": 11
+    "tests": 12
   },
   "sign-pdf": {
-    "tests": 9
+    "tests": 10
   },
   "sort-lines": {
     "tests": 9
@@ -135,7 +135,7 @@
     "tests": 6
   },
   "watermark-image": {
-    "tests": 8
+    "tests": 15
   },
   "watermark-pdf": {
     "tests": 7

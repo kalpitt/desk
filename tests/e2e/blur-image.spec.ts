@@ -78,6 +78,41 @@ test('a sideways phone photo is pixelated where it is seen, and its photo detail
   await expectClean(page, w);
 });
 
+/** One-pixel black and white stripes: as much detail as a picture can have. */
+function stripes(width: number, height: number): Pixels {
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    const v = i % 2 === 0 ? 0 : 255;
+    data.set([v, v, v, 255], i * 4);
+  }
+  return { data, width, height };
+}
+
+test('blur turns fine detail inside the box into flat grey, and every pixel outside stays the same', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  const src = stripes(161, 100);
+  await page.locator('[data-file-input]').setInputFiles([{ name: 'stripes.png', mimeType: 'image/png', buffer: Buffer.from(storedPng(src)) }]);
+  await expect(page.locator('[data-region-empty]')).toHaveText('Picture size: 161 × 100 pixels.');
+  await page.getByLabel('How to hide it').selectOption('blur');
+  await setBox(page, 40, 30, 60, 40);
+  await hide(page);
+  await expect(page.locator('.stamp')).toHaveText('HIDDEN', { timeout: 30_000 });
+  const out = (await decodePng(await download(page, 'stripes-hidden-by-desk.png'))) as unknown as Pixels;
+  expect([out.width, out.height]).toEqual([161, 100]);
+  expect(cropPixels(out, 0, 0, 161, 30).data).toEqual(cropPixels(src, 0, 0, 161, 30).data);
+  expect(cropPixels(out, 0, 70, 161, 30).data).toEqual(cropPixels(src, 0, 70, 161, 30).data);
+  expect(cropPixels(out, 100, 30, 61, 40).data).toEqual(cropPixels(src, 100, 30, 61, 40).data);
+  // The middle of the box was black and white stripes; blurred, neighbouring pixels are nearly the same grey.
+  const mid = cropPixels(out, 55, 40, 30, 20).data;
+  let jump = 0;
+  for (let k = 4; k < mid.length; k += 4) jump = Math.max(jump, Math.abs(mid[k]! - mid[k - 4]!));
+  expect(jump).toBeLessThan(20);
+  expect(mid[0]).toBeGreaterThan(80);
+  expect(mid[0]).toBeLessThan(180);
+  await expectClean(page, w);
+});
+
 test('an untouched box covering the whole picture gets a plain error and no download', async ({ page }) => {
   const w = await watch(page);
   await open(page);

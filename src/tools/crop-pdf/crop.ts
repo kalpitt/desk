@@ -27,6 +27,17 @@ export function visibleBox(media: PdfBox, crop: PdfBox): PdfBox {
   return box.x1 > box.x0 && box.y1 > box.y0 ? box : media;
 }
 
+/**
+ * The seen part of a page as x, y, width and height, for tools that place marks on it. Crop boxes may be written
+ * backwards (negative width) or reach outside the media box; viewers show the overlap, and so does this.
+ */
+export function seenRect(page: { getMediaBox(): PageRect; getCropBox(): PageRect }): PageRect {
+  const b = visibleBox(toBox(page.getMediaBox()), toBox(page.getCropBox()));
+  return { x: b.x0, y: b.y0, width: b.x1 - b.x0, height: b.y1 - b.y0 };
+}
+
+type PageRect = { x: number; y: number; width: number; height: number };
+
 /** One point (u, v) of the page as seen, in fractions from its top left, to PDF points (the page turned by `rotate`). */
 export function seenPoint(u: number, v: number, box: PdfBox, rotate: number): [number, number] {
   const W = box.x1 - box.x0;

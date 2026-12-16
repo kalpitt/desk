@@ -3,7 +3,7 @@ import { formatBytes } from '../../shell/format.ts';
 import { sniff } from '../../shell/sniff.ts';
 import type { OutputFile, ToolResult } from '../../shell/types.ts';
 import { defineWorker } from '../../shell/worker-host.ts';
-import { listZip, unpackBlob, type LeftOut } from './unzip.ts';
+import { blobSource, listZip, unpackBlob, type LeftOut } from './unzip.ts';
 
 // Pictures get their real type, so ToolShell can show a small preview; everything else downloads as plain bytes.
 const PICTURES = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' } as const;
@@ -14,8 +14,9 @@ const WHY: Record<LeftOut, string> = {
 };
 
 defineWorker(async (input, _options, ctx) => {
-  if (input.kind !== 'files' || input.files.length === 0) throw new ToolError('no-input');
-  const zip = new Uint8Array(input.files[0]!.bytes);
+  if (input.kind !== 'blobs' || input.files.length === 0) throw new ToolError('no-input');
+  // Read piece by piece from the chosen file: the list first, then each item's data as it is unpacked.
+  const zip = blobSource(input.files[0]!.blob, 0);
   const { files: entries, folders } = listZip(zip, 0);
   const packedTotal = entries.reduce((n, e) => n + (e.leftOut ? 0 : e.packedSize), 0) || 1;
   let packedDone = 0;

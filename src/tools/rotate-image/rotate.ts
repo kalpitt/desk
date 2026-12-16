@@ -7,9 +7,10 @@ import type { Codecs } from '../compress-image/codecs.ts';
 import { readHeader } from '../../shell/image-header.ts';
 import { LIMITS, type Decoder } from '../compress-image/pixels.ts';
 import { EXT, MIME, saveLike } from '../compress-image/save.ts';
-import { jpegOrientation } from '../jpg-to-pdf/orientation.ts';
+import { jpegOrientation } from '../../shell/jpeg-orientation.ts';
 import { setJpegOrientation } from './jpeg-tag.ts';
 import { combine, turnPixels, type Turn } from './orient.ts';
+import { ownBuffer } from '../../shell/output-blob.ts';
 
 
 export interface RotateOptions {
@@ -38,12 +39,13 @@ export async function rotateImage(
   const header = readHeader(file.bytes, fileIndex);
   if (header.width * header.height > LIMITS.maxPixels) throw new ToolError('too-complex', fileIndex);
   const original = new Uint8Array(file.bytes);
+  // No `before`: rotating is not about size, and a turn by orientation number keeps the size, which ToolShell
+  // would show as "unchanged, it could not be made smaller". The file shows its own size only.
   const out = (bytes: Uint8Array): OutputFile => ({
     ext: EXT[header.kind],
     from: fileIndex,
     type: MIME[header.kind],
-    bytes: bytes.byteLength === bytes.buffer.byteLength ? (bytes.buffer as ArrayBuffer) : bytes.slice().buffer,
-    before: file.bytes.byteLength,
+    bytes: ownBuffer(bytes),
   });
 
   if (header.kind === 'jpeg' && opts.keepQuality && opts.turn !== 'upright') {

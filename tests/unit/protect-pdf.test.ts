@@ -5,6 +5,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
 import { checkPasswords, protectPdf } from '../../src/tools/protect-pdf/protect.ts';
+import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
 import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
 
 async function makeDoc(): Promise<Uint8Array> {
@@ -76,15 +77,12 @@ describe('protecting', () => {
     const err = await protectPdf({ name: 'x.pdf', bytes: makeLockedPdf() }, 0, 'p').catch((e) => e);
     expect(err).toBeInstanceOf(ToolError);
     expect(err.code).toBe('locked');
-    const pdfs = hostileFiles().filter((f) => f.name.endsWith('.pdf') && !f.name.includes('locked'));
-    expect(pdfs.length).toBeGreaterThan(0);
-    for (const f of pdfs) {
-      const e = await protectPdf({ name: f.name, bytes: f.bytes }, 0, 'p').then(
-        () => null,
-        (err: unknown) => err,
+    for (const f of hostileFiles()) {
+      const outcome = await protectPdf({ name: f.name, bytes: f.bytes }, 0, 'p').then(
+        () => 'ok',
+        (err: unknown) => (err instanceof ToolError ? `${err.code}@${err.fileIndex}` : `unexpected: ${String(err)}`),
       );
-      expect(e, f.name).toBeInstanceOf(ToolError);
-      expect((e as ToolError).code, f.name).toBe('damaged');
+      expect(outcome, f.name).toBe(pdfToolOutcome(f.name));
     }
   });
 });

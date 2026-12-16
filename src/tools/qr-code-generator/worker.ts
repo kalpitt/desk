@@ -1,6 +1,7 @@
 import { ToolError } from '../../shell/errors.ts';
 import { defineWorker } from '../../shell/worker-host.ts';
 import { makeGrid, toPng, toSvg, vcardPayload, wifiPayload, type Level } from './qr.ts';
+import { ownBuffer } from '../../shell/output-blob.ts';
 
 const SCALE: Record<string, number> = { small: 6, medium: 10, large: 20 };
 
@@ -26,8 +27,8 @@ defineWorker(async (input, options) => {
   const svg = new TextEncoder().encode(toSvg(grid));
   return {
     files: [
-      { ext: 'png', type: 'image/png', bytes: png.slice().buffer },
-      { ext: 'svg', type: 'image/svg+xml', bytes: svg.slice().buffer },
+      { ext: 'png', type: 'image/png', bytes: ownBuffer(png) },
+      { ext: 'svg', type: 'image/svg+xml', bytes: ownBuffer(svg) },
     ],
     metrics: [
       { label: 'Version', value: grid.version },

@@ -13,7 +13,24 @@ export const LIMITS = {
   /** A file this big or bigger that unpacks to more than `maxRatio` times its packed size is treated as a ZIP bomb. */
   ratioFloor: 1_000_000,
   maxRatio: 500,
+  /** Most bytes the list of items may take. 10,000 items with long names fit in a few MB; more is a hostile file. */
+  maxDirectoryBytes: 32_000_000,
 };
+
+/**
+ * Where the ZIP's bytes come from: an array (tests, small files), or the chosen file read piece by piece in the
+ * worker (blobSource), so a 300 MB ZIP is never in memory whole. `read` gives exactly `len` bytes at `at`.
+ */
+export interface ZipSource {
+  size: number;
+  read(at: number, len: number): Uint8Array;
+}
+
+const asSource = (s: Uint8Array | ZipSource): ZipSource =>
+  s instanceof Uint8Array ? { size: s.length, read: (at, len) => s.subarray(at, at + len) } : s;
+
+/** Packed bytes read from the source at a time, then fed to the inflater in CHUNK pieces. */
+const READ = 1024 * 1024;
 
 /** Compressed bytes pushed into the inflater at a time. Deflate grows at most about 1,032 times, so one push makes at most about 17 MB. */
 const CHUNK = 16 * 1024;
@@ -99,26 +116,37 @@ function u64(dv: DataView, at: number): number {
 }
 
 /** Reads the list of items in the ZIP. Throws before unpacking anything when the ZIP is damaged, locked or a bomb. */
-export function listZip(bytes: Uint8Array, file: number): Listing {
+export function listZip(input: Uint8Array | ZipSource, file: number): Listing {
   const damaged = () => new ToolError('damaged', file);
-  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const end = findEnd(dv);
+  const src = asSource(input);
+  // The end record sits in the last 22 bytes plus a comment of up to 65,535; the ZIP64 locator 20 bytes before it.
+  const tailLen = Math.min(src.size, 22 + 0xffff + 20);
+  const tailStart = src.size - tailLen;
+  const tail = src.read(tailStart, tailLen);
+  const tdv = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
+  const end = findEnd(tdv);
   if (end < 0) throw damaged();
-  if (dv.getUint16(end + 4, true) !== 0 || dv.getUint16(end + 6, true) !== 0) throw damaged(); // split over several disks
-  let count = dv.getUint16(end + 10, true);
-  let cdSize = dv.getUint32(end + 12, true);
-  let cdStart = dv.getUint32(end + 16, true);
+  if (tdv.getUint16(end + 4, true) !== 0 || tdv.getUint16(end + 6, true) !== 0) throw damaged(); // split over several disks
+  let count = tdv.getUint16(end + 10, true);
+  let cdSize = tdv.getUint32(end + 12, true);
+  let cdStart = tdv.getUint32(end + 16, true);
   if (count === 0xffff || cdSize === 0xffffffff || cdStart === 0xffffffff) {
     const loc = end - 20;
-    if (loc < 0 || dv.getUint32(loc, true) !== SIG_LOCATOR64) throw damaged();
-    const at = u64(dv, loc + 8);
-    if (at + 56 > end || dv.getUint32(at, true) !== SIG_END64) throw damaged();
-    count = u64(dv, at + 32);
-    cdSize = u64(dv, at + 40);
-    cdStart = u64(dv, at + 48);
+    if (loc < 0 || tdv.getUint32(loc, true) !== SIG_LOCATOR64) throw damaged();
+    const at = u64(tdv, loc + 8);
+    if (at + 56 > tailStart + end) throw damaged();
+    const rec = src.read(at, 56);
+    const rdv = new DataView(rec.buffer, rec.byteOffset, rec.byteLength);
+    if (rdv.getUint32(0, true) !== SIG_END64) throw damaged();
+    count = u64(rdv, 32);
+    cdSize = u64(rdv, 40);
+    cdStart = u64(rdv, 48);
   }
-  if (count > LIMITS.maxEntries) throw new ToolError('too-complex', file);
-  if (cdStart + cdSize > bytes.length) throw damaged();
+  if (count > LIMITS.maxEntries || cdSize > LIMITS.maxDirectoryBytes) throw new ToolError('too-complex', file);
+  if (cdStart + cdSize > src.size) throw damaged();
+  // Only the list of items is read whole; each item's local header and data are read when needed.
+  const bytes = src.read(cdStart, cdSize);
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
   const files: Entry[] = [];
   const ranges: [number, number][] = [];
@@ -129,7 +157,7 @@ export function listZip(bytes: Uint8Array, file: number): Listing {
   };
   let total = 0;
   let packedTotal = 0;
-  let p = cdStart;
+  let p = 0;
   for (let n = 0; n < count; n++) {
     if (p + 46 > bytes.length || dv.getUint32(p, true) !== SIG_CENTRAL) throw damaged();
     const madeBy = dv.getUint16(p + 4, true) >>> 8;
@@ -191,9 +219,12 @@ export function listZip(bytes: Uint8Array, file: number): Listing {
     if (flags & 0x1) throw new ToolError('locked', file);
 
     // Where the data really starts: after the local header, whose name and extra field can differ from the central copy.
-    if (local + 30 > bytes.length || dv.getUint32(local, true) !== SIG_LOCAL) throw damaged();
-    const dataStart = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
-    if (dataStart + packedSize > bytes.length) throw damaged();
+    if (local + 30 > src.size) throw damaged();
+    const head = src.read(local, 30);
+    const hdv = new DataView(head.buffer, head.byteOffset, head.byteLength);
+    if (hdv.getUint32(0, true) !== SIG_LOCAL) throw damaged();
+    const dataStart = local + 30 + hdv.getUint16(26, true) + hdv.getUint16(28, true);
+    if (dataStart + packedSize > src.size) throw damaged();
     // Overlapping items are how the worst ZIP bombs pack billions of bytes into a few kilobytes.
     ranges.push([local, dataStart + packedSize]);
 
@@ -224,9 +255,10 @@ export function listZip(bytes: Uint8Array, file: number): Listing {
  * Its stated size is a hard limit: a file that unpacks to more, or less, or fails its CRC check, is damaged.
  * The checksum is worked out as the pieces go by; `sink` must copy what it keeps, before the end is checked.
  */
-export function unpackTo(bytes: Uint8Array, e: Entry, file: number, sink: (piece: Uint8Array) => void, onBytes?: (packedDone: number) => void): void {
+export function unpackTo(input: Uint8Array | ZipSource, e: Entry, file: number, sink: (piece: Uint8Array) => void, onBytes?: (packedDone: number) => void): void {
   const damaged = () => new ToolError('damaged', file);
-  const packed = bytes.subarray(e.dataStart, e.dataStart + e.packedSize);
+  const src = asSource(input);
+  const total = e.packedSize;
   let crc = 0;
   let written = 0;
   const take = (piece: Uint8Array) => {
@@ -235,11 +267,19 @@ export function unpackTo(bytes: Uint8Array, e: Entry, file: number, sink: (piece
     written += piece.length;
     sink(piece);
   };
-  if (e.method === 0) {
-    for (let at = 0; at < packed.length; at += CHUNK) {
-      take(packed.subarray(at, at + CHUNK));
-      onBytes?.(Math.min(packed.length, at + CHUNK));
+  /** Each CHUNK of the packed data in order, read from the source a READ block at a time. */
+  const eachChunk = (use: (chunk: Uint8Array, last: boolean) => void) => {
+    for (let block = 0; block < total; block += READ) {
+      const data = src.read(e.dataStart + block, Math.min(READ, total - block));
+      for (let at = 0; at < data.length; at += CHUNK) {
+        const done = block + Math.min(data.length, at + CHUNK);
+        use(data.subarray(at, at + CHUNK), done >= total);
+        onBytes?.(done);
+      }
     }
+  };
+  if (e.method === 0) {
+    eachChunk((chunk) => take(chunk));
   } else {
     let finished = false;
     const inflater = new Inflate((chunk, final) => {
@@ -247,11 +287,8 @@ export function unpackTo(bytes: Uint8Array, e: Entry, file: number, sink: (piece
       if (final) finished = true;
     });
     try {
-      if (packed.length === 0) inflater.push(packed, true);
-      for (let at = 0; at < packed.length; at += CHUNK) {
-        inflater.push(packed.subarray(at, at + CHUNK), at + CHUNK >= packed.length);
-        onBytes?.(Math.min(packed.length, at + CHUNK));
-      }
+      if (total === 0) inflater.push(new Uint8Array(0), true);
+      eachChunk((chunk, last) => inflater.push(chunk, last));
     } catch (err) {
       if (err instanceof ToolError) throw err;
       throw damaged();
@@ -262,7 +299,7 @@ export function unpackTo(bytes: Uint8Array, e: Entry, file: number, sink: (piece
 }
 
 /** Unpacks one file into one array (for small files and tests). Same checks as `unpackTo`. */
-export function unpack(bytes: Uint8Array, e: Entry, file: number, onBytes?: (packedDone: number) => void): Uint8Array {
+export function unpack(bytes: Uint8Array | ZipSource, e: Entry, file: number, onBytes?: (packedDone: number) => void): Uint8Array {
   const out = new Uint8Array(e.size);
   let at = 0;
   unpackTo(bytes, e, file, (piece) => {
@@ -279,7 +316,7 @@ const PIECE = 8 * 1024 * 1024;
  * Unpacks one file straight into a Blob, 8 MB at a time, so a 600 MB file never sits whole in the worker's memory.
  * Also gives back the file's first bytes, to tell what kind of file it is.
  */
-export function unpackBlob(bytes: Uint8Array, e: Entry, file: number, type: (head: Uint8Array) => string, onBytes?: (packedDone: number) => void): Blob {
+export function unpackBlob(bytes: Uint8Array | ZipSource, e: Entry, file: number, type: (head: Uint8Array) => string, onBytes?: (packedDone: number) => void): Blob {
   const pieces: Blob[] = [];
   let buf = new Uint8Array(Math.min(PIECE, e.size));
   let fill = 0;
@@ -306,4 +343,25 @@ export function unpackBlob(bytes: Uint8Array, e: Entry, file: number, type: (hea
     pieces.push(new Blob([buf.subarray(0, fill)]));
   }
   return new Blob(pieces, { type: type(head ?? new Uint8Array(0)) });
+}
+
+/** The chosen file, read piece by piece with FileReaderSync (workers only), so the ZIP never sits whole in memory. */
+export function blobSource(blob: Blob, file: number): ZipSource {
+  const Reader = (globalThis as unknown as { FileReaderSync?: new () => { readAsArrayBuffer(b: Blob): ArrayBuffer } }).FileReaderSync;
+  if (!Reader) throw new ToolError('failed', file);
+  const reader = new Reader();
+  return {
+    size: blob.size,
+    read(at, len) {
+      let out: Uint8Array;
+      try {
+        out = new Uint8Array(reader.readAsArrayBuffer(blob.slice(at, at + len)));
+      } catch {
+        // The file changed or went away on the disk after it was chosen.
+        throw new ToolError('damaged', file);
+      }
+      if (out.length !== len) throw new ToolError('damaged', file);
+      return out;
+    },
+  };
 }

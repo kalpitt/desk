@@ -5,7 +5,7 @@ import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, Standard
 import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
-import { LIMITS, mergePdfs } from '../../src/tools/merge-pdf/merge.ts';
+import { LIMITS, mergePdfs, openPdf } from '../../src/tools/merge-pdf/merge.ts';
 import { hostileFiles, makeLockedPdf, makePdf } from '../fixtures/hostile.ts';
 import { pdfWithText } from '../support/pdf-text.ts';
 
@@ -110,6 +110,17 @@ function errorOf(p: Promise<unknown>): Promise<string> {
     (e: unknown) => (e instanceof ToolError ? (e.fileIndex === undefined ? e.code : `${e.code}@${e.fileIndex}`) : `crash: ${String(e)}`),
   );
 }
+
+describe('openPdf', () => {
+  it('refuses a PDF with more than 10,000 pages, for every PDF tool that opens files with it', async () => {
+    const doc = await PDFDocument.create();
+    for (let i = 0; i <= 10_000; i++) doc.addPage([10, 10]);
+    const bytes = await doc.save();
+    await expect(openPdf({ name: 'many.pdf', bytes }, 2)).rejects.toMatchObject({ code: 'too-complex', fileIndex: 2 });
+    doc.removePage(0);
+    expect((await openPdf({ name: 'max.pdf', bytes: await doc.save() }, 0)).getPageCount()).toBe(10_000);
+  }, 60_000);
+});
 
 describe('mergePdfs', () => {
   it('puts every page in the chosen order, and the text stays selectable', async () => {

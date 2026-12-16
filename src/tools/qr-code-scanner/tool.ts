@@ -17,6 +17,8 @@ const tool: ToolDefinition = {
     maxFiles: 20,
     maxFileBytes: 30_000_000,
     maxTotalBytes: 200_000_000,
+    // Not read on the page: the worker reads and decodes one picture at a time.
+    lazy: true,
     camera: true,
   },
   options: [],

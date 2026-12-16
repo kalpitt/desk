@@ -106,15 +106,21 @@ export async function previewPdf(file: InputFile, size?: number, pageNumber = 1)
     if (!(longest > 0)) return { pages };
     const viewport = page.getViewport({ scale: px / longest });
     const canvas = new OffscreenCanvas(Math.max(1, Math.round(viewport.width)), Math.max(1, Math.round(viewport.height)));
-    const context = canvas.getContext('2d');
-    if (!context) return { pages };
-    context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    await page.render({ canvasContext: context as unknown as CanvasRenderingContext2D, canvas: null, viewport, annotationMode: 0 } as unknown as Parameters<typeof page.render>[0]).promise;
-    // A large preview is a JPEG: a page full of photos as a PNG this size could be several megabytes.
-    const type = size === undefined ? 'image/png' : 'image/jpeg';
-    const blob = await canvas.convertToBlob(type === 'image/jpeg' ? { type, quality: 0.85 } : { type });
-    return { pages, image: { bytes: await blob.arrayBuffer(), type } };
+    try {
+      const context = canvas.getContext('2d');
+      if (!context) return { pages };
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: context as unknown as CanvasRenderingContext2D, canvas: null, viewport, annotationMode: 0 } as unknown as Parameters<typeof page.render>[0]).promise;
+      // A large preview is a JPEG: a page full of photos as a PNG this size could be several megabytes.
+      const type = size === undefined ? 'image/png' : 'image/jpeg';
+      const blob = await canvas.convertToBlob(type === 'image/jpeg' ? { type, quality: 0.85 } : { type });
+      return { pages, image: { bytes: await blob.arrayBuffer(), type } };
+    } finally {
+      // Free the page's pixels and pdf.js's copy of the page, also when drawing fails.
+      canvas.width = canvas.height = 0;
+      page.cleanup();
+    }
   } finally {
     await task.destroy();
   }
@@ -141,14 +147,20 @@ export async function thumbsPdf(file: InputFile, emit: (t: PageThumb) => void): 
         if (!(longest > 0)) throw new Error('empty page');
         const viewport = page.getViewport({ scale: THUMB_PX / longest });
         const canvas = new OffscreenCanvas(Math.max(1, Math.round(viewport.width)), Math.max(1, Math.round(viewport.height)));
-        const context = canvas.getContext('2d');
-        if (!context) throw new Error('no canvas');
-        context.fillStyle = '#ffffff';
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        await page.render({ canvasContext: context as unknown as CanvasRenderingContext2D, canvas: null, viewport, annotationMode: 0 } as unknown as Parameters<typeof page.render>[0]).promise;
-        page.cleanup();
-        const blob = await canvas.convertToBlob({ type: 'image/png' });
-        emit({ page: n, pages, image: { bytes: await blob.arrayBuffer(), type: 'image/png' } });
+        let bytes: ArrayBuffer;
+        try {
+          const context = canvas.getContext('2d');
+          if (!context) throw new Error('no canvas');
+          context.fillStyle = '#ffffff';
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          await page.render({ canvasContext: context as unknown as CanvasRenderingContext2D, canvas: null, viewport, annotationMode: 0 } as unknown as Parameters<typeof page.render>[0]).promise;
+          bytes = await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer();
+        } finally {
+          // Up to 2,000 pages in a row: each page's pixels are freed before the next, also when one fails.
+          canvas.width = canvas.height = 0;
+          page.cleanup();
+        }
+        emit({ page: n, pages, image: { bytes, type: 'image/png' } });
       } catch {
         // One page that cannot be drawn shows as a numbered box; the others still come.
         emit({ page: n, pages });

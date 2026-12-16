@@ -3,7 +3,7 @@
 // Every picture is made up here (AGENTS.md rule 3).
 import { beforeAll, describe, expect, it } from 'vitest';
 import { hostileFiles } from '../fixtures/hostile.ts';
-import { jpegOrientation } from '../../src/tools/jpg-to-pdf/orientation.ts';
+import { jpegOrientation } from '../../src/shell/jpeg-orientation.ts';
 import { setJpegOrientation } from '../../src/tools/rotate-image/jpeg-tag.ts';
 import { combine, orientPixels, turnPixels, type Turn } from '../../src/tools/rotate-image/orient.ts';
 import { isLosslessWebp } from '../../src/tools/compress-image/save.ts';
@@ -66,6 +66,8 @@ describe('JPG photos at full quality', () => {
     let changed = 0;
     for (let i = 0; i < jpg.length; i++) if (out[i] !== jpg[i]) changed++;
     expect(changed).toBe(1); // the low byte of the number (6 -> 3)
+    // No size comparison, so ToolShell does not call the turned photo "unchanged".
+    expect(r.file.before).toBeUndefined();
   });
 
   it('adds a small EXIF block to a JPG without one, and the picture data stays the same', async () => {

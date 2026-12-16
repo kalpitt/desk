@@ -7,6 +7,7 @@ import type { Codecs, Pixels } from './codecs.ts';
 import { readHeader, type ImageKind } from '../../shell/image-header.ts';
 import { hasTransparency, LIMITS, onWhite, type Decoder } from './pixels.ts';
 import { stripMetadata } from '../remove-photo-metadata/strip.ts';
+import { ownBuffer } from '../../shell/output-blob.ts';
 
 export { hasTransparency, LIMITS, onColour, onWhite, type Decoder, type Rgb } from './pixels.ts';
 
@@ -88,7 +89,7 @@ export async function compressImage(
   // losslessly (the page promises that), keeping only the orientation tag. Without any, the very same bytes come back.
   const original = (missedTarget: boolean): Compressed => {
     const stripped = stripMetadata(file.bytes, fileIndex).bytes;
-    const bytes = stripped.byteLength < file.bytes.byteLength ? (stripped.slice().buffer as ArrayBuffer) : file.bytes;
+    const bytes = stripped.byteLength < file.bytes.byteLength ? ownBuffer(stripped) : file.bytes;
     return { file: { ext: EXT[header.kind], from: fileIndex, type: MIME[header.kind], bytes, before: file.bytes.byteLength }, missedTarget };
   };
   // Checked before decoding, so a hostile header cannot make the browser allocate gigabytes.
@@ -102,7 +103,7 @@ export async function compressImage(
     // Never give back a bigger file than the user started with, unless they asked for another format: then they get
     // that format, since a form that takes only JPG has no use for the PNG.
     if (outKind === header.kind && bytes.byteLength >= file.bytes.byteLength) return original(missedTarget && file.bytes.byteLength > opts.targetBytes);
-    const out = bytes.buffer.byteLength === bytes.byteLength ? (bytes.buffer as ArrayBuffer) : bytes.slice().buffer;
+    const out = ownBuffer(bytes);
     return { file: { ext: EXT[outKind], from: fileIndex, type: MIME[outKind], bytes: out, before: file.bytes.byteLength }, missedTarget };
   };
 

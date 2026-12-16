@@ -7,7 +7,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
 import { regionFractions, regionValue } from '../../src/shell/region.ts';
 import { areaToBox, cropPdf, toBox, visibleBox } from '../../src/tools/crop-pdf/crop.ts';
+import { extractText } from '../../src/tools/pdf-to-text/extract.ts';
 import { parsePages } from '../../src/tools/rotate-pdf/pages.ts';
+import { pdfWithText } from '../support/pdf-text.ts';
 import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
 import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
 
@@ -25,7 +27,8 @@ async function makeDoc(specs: PageSpec[]): Promise<Uint8Array> {
     const page = doc.addPage([x1 - x0, y1 - y0]);
     page.setMediaBox(x0, y0, x1 - x0, y1 - y0);
     if (s.crop) page.setCropBox(s.crop[0], s.crop[1], s.crop[2] - s.crop[0], s.crop[3] - s.crop[1]);
-    page.drawText(`Page ${i + 1} ₹`.replace('₹', 'Rs'), { x: x0 + 20, y: y1 - 50, size: 14, font });
+    // Helvetica cannot draw ₹ or Hindi; the Hindi and ₹ test below uses pdfWithText instead.
+    page.drawText(`Page ${i + 1}`, { x: x0 + 20, y: y1 - 50, size: 14, font });
     if (s.rotate) page.setRotation(degrees(s.rotate));
   }
   return doc.save();
@@ -109,7 +112,21 @@ describe('Crop PDF', () => {
     ]);
     const doc = await open(r.bytes);
     const text = await (await doc.getPage(2)).getTextContent();
-    expect(text.items.map((it) => ('str' in it ? it.str : '')).join('')).toBe('Page 2 Rs');
+    expect(text.items.map((it) => ('str' in it ? it.str : '')).join('')).toBe('Page 2');
+  });
+
+  it('keeps Hindi and ₹ text exactly as typed after cropping', async () => {
+    const lines = ['वेतन पर्ची ₹1,00,000.50', 'खाता संख्या: नकली-0001', 'Rent ₹ 25,000'];
+    const before = pdfWithText([lines, ['दूसरा पृष्ठ ₹']]);
+    // Top half of each 595 by 842 page: the lines sit near the top, so they stay in the seen part.
+    const r = await cropPdf({ name: 'वेतन ₹.pdf', bytes: before }, 0, area(0, 0, 595, 421, 595, 842), parsePages(''));
+    expect(r.cropped).toBe(2);
+    expect(await views(r.bytes)).toEqual([
+      [0, 421, 595, 842],
+      [0, 421, 595, 842],
+    ]);
+    expect(await extractText(await open(r.bytes), parsePages(''), true)).toBe(await extractText(await open(before), parsePages(''), true));
+    expect(await extractText(await open(r.bytes), parsePages('1'), false)).toBe(lines.join('\n'));
   });
 
   it('crops only the listed pages, each by its own share, inside a crop box already there', async () => {

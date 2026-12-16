@@ -4,6 +4,7 @@ import type { FileKind, ToolResult } from '../../shell/types.ts';
 import { defineWorker } from '../../shell/worker-host.ts';
 import { asUtf8, decodeBase64, encodeBytes, encodeText } from './base64.ts';
 import { locate } from '../../shell/locate.ts';
+import { ownBuffer } from '../../shell/output-blob.ts';
 
 const EXT: Partial<Record<FileKind, [string, string]>> = {
   pdf: ['pdf', 'application/pdf'],
@@ -59,6 +60,6 @@ function decodeToResult(text: string): ToolResult {
   // Not text: give the bytes back as a file, named by what they really are.
   const kind = sniff(r.bytes.subarray(0, SNIFF_BYTES));
   const [ext, type] = (kind !== 'unknown' && EXT[kind]) || ['bin', 'application/octet-stream'];
-  const bytes = r.bytes.slice().buffer;
+  const bytes = ownBuffer(r.bytes);
   return { files: [{ ext, type, bytes }], metrics };
 }

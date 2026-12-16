@@ -1,12 +1,11 @@
 import { ToolError } from '../../shell/errors.ts';
-import { sniff } from '../../shell/sniff.ts';
 import type { OptionImage, OutputFile, ToolResult } from '../../shell/types.ts';
 import { defineWorker } from '../../shell/worker-host.ts';
+import { decodeLogo } from '../../shell/decode-small.ts';
 import { codecs, decoder, preview } from '../compress-image/browser.ts';
-import { readHeader } from '../../shell/image-header.ts';
 import { LIMITS, outputBudget } from '../compress-image/pixels.ts';
-import { asBlob } from '../../shell/output-blob.ts';
-import { EXT, MIME, saveLike } from '../compress-image/save.ts';
+import { markImage } from './mark.ts';
+import { asBlob, ownBuffer } from '../../shell/output-blob.ts';
 import { parseColour } from '../compress-image/convert.ts';
 import type { Place } from './layout.ts';
 import { drawWatermark, loadFonts } from './render.ts';
@@ -16,28 +15,7 @@ const PLACES: readonly Place[] = ['center', 'tiled', 'bottom-right', 'bottom-lef
 const LOGO_MAX_SIDE = 4_000;
 
 async function readLogo(logo: OptionImage): Promise<ImageBitmap> {
-  if (!logo || logo.bytes.byteLength === 0) throw new ToolError('bad-logo');
-  const kind = sniff(new Uint8Array(logo.bytes, 0, Math.min(1024, logo.bytes.byteLength)));
-  if (kind !== 'png' && kind !== 'jpeg' && kind !== 'webp') throw new ToolError('bad-logo');
-  let header;
-  try {
-    header = readHeader(logo.bytes, 0);
-  } catch {
-    throw new ToolError('bad-logo');
-  }
-  // A small file can claim 50,000 x 50,000 pixels: refuse it before anything decodes it.
-  if (header.width * header.height > LIMITS.maxPixels) throw new ToolError('bad-logo');
-  const scale = Math.min(1, LOGO_MAX_SIDE / Math.max(header.width, header.height));
-  try {
-    return await createImageBitmap(new Blob([logo.bytes]), {
-      imageOrientation: 'from-image',
-      resizeWidth: Math.max(1, Math.round(header.width * scale)),
-      resizeHeight: Math.max(1, Math.round(header.height * scale)),
-      resizeQuality: 'high',
-    });
-  } catch {
-    throw new ToolError('bad-logo');
-  }
+  return (await decodeLogo(logo, LOGO_MAX_SIDE, LIMITS.maxPixels)).bitmap;
 }
 
 defineWorker(async (input, options, ctx) => {
@@ -63,17 +41,11 @@ defineWorker(async (input, options, ctx) => {
   try {
     for (const [i, f] of input.files.entries()) {
       ctx.progress(i / n, { file: i });
-      const header = readHeader(f.bytes, i);
-      if (header.width * header.height > LIMITS.maxPixels) throw new ToolError('too-complex', i);
-      const px = await decoder.decode(f.bytes, header, i);
-      ctx.progress((i + 0.4) / n, { file: i });
-      const marked = drawWatermark(px, opts);
-      ctx.progress((i + 0.6) / n, { file: i });
-      const bytes = await saveLike(header.kind, new Uint8Array(f.bytes), marked, codecs);
-      spend(bytes.byteLength, i);
+      const out = await markImage(f, i, (px) => drawWatermark(px, opts), { codecs, decoder }, (step) => ctx.progress((i + step) / n, { file: i }));
+      spend(out.bytes.byteLength, i);
       // Into a Blob at once, so a batch of big photos never sits in this worker's memory together.
-      files.push(asBlob({ ext: EXT[header.kind], from: i, type: MIME[header.kind], bytes: bytes.slice().buffer }));
-      firstFrame ||= header.animated;
+      files.push(asBlob({ ext: out.ext, from: i, type: out.type, bytes: ownBuffer(out.bytes) }));
+      firstFrame ||= out.animated;
       ctx.progress((i + 1) / n, { file: i });
     }
   } finally {

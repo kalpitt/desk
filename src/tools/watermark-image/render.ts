@@ -45,6 +45,15 @@ export function outlineFor(hex: string): string {
 
 export function drawWatermark(px: Pixels, opts: WatermarkOptions): Pixels {
   const canvas = new OffscreenCanvas(px.width, px.height);
+  try {
+    return drawOn(canvas, px, opts);
+  } finally {
+    // Free the canvas's own copy of the pixels, also when drawing fails.
+    canvas.width = canvas.height = 0;
+  }
+}
+
+function drawOn(canvas: OffscreenCanvas, px: Pixels, opts: WatermarkOptions): Pixels {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new ToolError('out-of-memory');
   ctx.putImageData(new ImageData(px.data, px.width, px.height), 0, 0); // putImageData copies; no extra copy here
@@ -83,7 +92,5 @@ export function drawWatermark(px: Pixels, opts: WatermarkOptions): Pixels {
     ctx.restore();
   }
   const img = ctx.getImageData(0, 0, px.width, px.height);
-  // Free the canvas's own copy of the pixels now.
-  canvas.width = canvas.height = 0;
   return { data: img.data, width: img.width, height: img.height };
 }
