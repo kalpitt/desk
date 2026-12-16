@@ -21,9 +21,10 @@ Working notes so a restarted session can pick up. Lives only on branch
 
 ## PRs
 - #130 Compress PDF: To a size in KB. **Merged** 06:56 IST (replaced draft #129). Claude review: pass, no findings.
-- #132 Tools take their options from the address (claude/exam-prefill). Ready, CI running (replaced draft #128, which was green).
-- Next: claude/exam-pages (hub /exam-forms + 6 generic pages + home link), rebased on develop once #132 merges. Touches scripts/build.ts and the home page file in src/site, which are Code Owners files: **needs Kalpit's approval to merge**.
+- #132 Tools take their options from the address. **Merged** ~07:25 IST (replaced draft #128). Claude review: pass, no findings.
+- #133 Exam and job form pages, and their hub (claude/exam-pages): 6 generic pages + /exam-forms + home link. Draft while CI runs; then reopen as ready. Touches scripts/build.ts and the home page file in src/site (Code Owners): **needs Kalpit's approval to merge**.
 - 06:55 IST: resumed after the usage limit. #131 is the audit agent's; not touched.
+- Next: mobile pass on the Popular tools at 360 px (empty state looked fine; checking the loaded and result states).
 
 ## How "ready" works here
 REST can't turn a draft into a ready PR (that is GraphQL, which this session can't use). So: draft PR until CI is green, then close it and open the same branch again as a ready PR. The Claude review runs once, on the ready one.
