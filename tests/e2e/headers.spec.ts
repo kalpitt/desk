@@ -70,3 +70,15 @@ test('hashed assets are cached for a year, pages are revalidated', async ({ requ
   const html = await request.get('/');
   expect(html.headers()['cache-control'] ?? '').not.toContain('immutable');
 });
+
+test('licence texts are kept out of search, pages are not', async ({ request }) => {
+  // Plain-text licence files can't carry a canonical tag, so the server marks them noindex instead.
+  const text = await request.get('/licenses/desk.txt');
+  expect(text.status()).toBe(200);
+  expect(text.headers()['x-robots-tag'] ?? '').toContain('noindex');
+  for (const path of ['/', '/licenses', '/privacy']) {
+    const res = await request.get(path);
+    expect(res.status(), path).toBe(200);
+    expect(res.headers()['x-robots-tag'] ?? '', path).not.toContain('noindex');
+  }
+});
