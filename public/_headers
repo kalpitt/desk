@@ -24,6 +24,10 @@
 /fonts/*
   Cache-Control: public, max-age=604800
 
+# Licence texts (/licenses/*.txt) stay out of Google: plain text can't carry a canonical tag, and most are the same standard licence text, so Search Console listed them as "Duplicate without user-selected canonical" (17 Dec 2026). The /licenses page itself stays in search. Keep them crawlable (no robots.txt block), or Google never sees this header.
+/licenses/*
+  X-Robots-Tag: noindex
+
 # QR code scanner: the camera, on this one page only, so a QR code can be read live. Frames stay in the browser.
 # "! Permissions-Policy" drops the site-wide value before setting this one (Cloudflare _headers detach syntax).
 /qr-code-scanner
