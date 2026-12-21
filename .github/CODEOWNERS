@@ -9,6 +9,7 @@
 /.npmrc @kalpitt
 /scripts/checks/ @kalpitt
 /scripts/audit.sh @kalpitt
+/scripts/check.sh @kalpitt
 /scripts/audit-render.jq @kalpitt
 /scripts/build.ts @kalpitt
 /scripts/tools.ts @kalpitt
