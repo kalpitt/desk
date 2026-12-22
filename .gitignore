@@ -8,3 +8,5 @@ lhci/
 *.tmp.*
 .vale/bin/
 .vale/styles/ai-tells/
+.env
+.env.*

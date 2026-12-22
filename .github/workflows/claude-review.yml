@@ -66,7 +66,7 @@ jobs:
           if [ "$n" -gt 0 ]; then echo "approved=yes" >> "$GITHUB_OUTPUT"; else echo "approved=no" >> "$GITHUB_OUTPUT"; fi
       - name: Review
         id: review
-        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        uses: anthropics/claude-code-action@92108e372b32161ccd627db3f850fe4b36e58a10 # main, 21 Dec 2026, no tag yet: first to install Claude Code 2.1.354, which Sonnet 5.6 needs
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
@@ -94,7 +94,8 @@ jobs:
             a P0 or P1. Be brief.
 
           claude_args: |
-            --model claude-sonnet-5-5
+            --model claude-sonnet-5-6
+            --effort medium
             --permission-mode default
             --max-turns 30
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
