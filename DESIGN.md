@@ -76,7 +76,7 @@ The stamp and the big word on the wait screen size themselves to fit, so they ar
 ## Layout and corners
 
 - Side margin 1rem on a phone. The white sheet has 1.25rem to 2.5rem of padding, growing with the screen.
-- Corners are 4px everywhere (`--radius`). Only the stamp is rounder.
+- Boxes, buttons, fields and cards have 4px corners (`--radius`). The exceptions are the stamp (6px, and 8px on the wait screen), the picture of the app icon (13px), and full circles for dots, step numbers and round handles. A small picture or mark inside a card may use 2px.
 - Separate things with space first, then with a `--rule` hairline. A shadow is allowed only on something that floats over the page, such as the install sheet.
 - The file card, the picture frames and the wait screen keep their size before their content arrives, so nothing jumps.
 
