@@ -24,6 +24,13 @@ describe('PNG to JPG', () => {
     expect(difference(px, out)).toBeLessThan(6);
   });
 
+  it('a picture longer than the JPG encoder can store is refused by name; one that just fits is converted', async () => {
+    const fits = await convertImage({ name: 'long.png', bytes: storedPng(photo(8, 65_500)) }, 0, 'jpeg', opts(), deps);
+    const out = await decodeJpeg(fits.file.bytes);
+    expect([out.width, out.height]).toEqual([8, 65_500]);
+    expect(await errorOf(convertImage({ name: 'longer.png', bytes: storedPng(photo(8, 65_501)) }, 1, 'jpeg', opts(), deps))).toBe('too-complex@1');
+  });
+
   it('puts transparent parts on white by default, or on the colour picked', async () => {
     const input = storedPng(photo(200, 100, true));
     const white = await decodeJpeg((await convertImage({ name: 'logo.png', bytes: input }, 0, 'jpeg', opts(), deps)).file.bytes);
