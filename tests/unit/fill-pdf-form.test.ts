@@ -1,14 +1,23 @@
 // Fill PDF form: real outcomes. Fields are found with their kinds, choices and pages; answers land in the fields as
-// pdf.js reads them; locking puts the answers on the page and removes the fields; Hindi and ₹ answers are kept for the
-// viewer to draw, and locking those is refused plainly. Every test file is made up here (AGENTS.md rule 3).
+// pdf.js reads them; locking puts the answers on the page and removes the fields; answers with ₹ are drawn and can be
+// locked; Hindi words are kept for the viewer to draw, and locking those is refused plainly. Every test file is made up here (AGENTS.md rule 3).
+import { readFile } from 'node:fs/promises';
 import { PDFDocument, PDFName, PDFString } from '@cantoo/pdf-lib';
 import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
 import { cleanFields, formValue } from '../../src/shell/formfields.ts';
-import { fillForm, listFields, parseValues } from '../../src/tools/fill-pdf-form/form.ts';
+import { fillForm as fillWith, listFields, parseValues } from '../../src/tools/fill-pdf-form/form.ts';
 import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
 import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
+
+// The two fonts the worker fetches from this site, read from disk.
+const font = async (path: string) => new Uint8Array(await readFile(new URL(`../../node_modules/@fontsource/${path}`, import.meta.url)));
+const fonts = async () => ({
+  latin: await font('ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff'),
+  devanagari: await font('noto-sans-devanagari/files/noto-sans-devanagari-devanagari-400-normal.woff'),
+});
+const fillForm = (file: { name: string; bytes: Uint8Array }, json: string, flatten: boolean) => fillWith(file, json, flatten, fonts);
 
 async function makeForm(): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -106,7 +115,61 @@ describe('Fill PDF form', () => {
     expect(await values(r.bytes)).toEqual({});
   });
 
-  it('keeps Hindi and ₹ answers for the viewer to draw, and refuses to lock them', async () => {
+  it('draws ₹ and Hindi digits, in every kind of text field, and locks them as real text', async () => {
+    const make = async () => {
+      const doc = await PDFDocument.load(await makeForm());
+      const page = doc.getPage(0);
+      doc.getForm().getTextField('notes').setFontSize(12);
+      const code = doc.getForm().createTextField('code');
+      code.setMaxLength(6);
+      code.enableCombing();
+      code.addToPage(page, { x: 50, y: 150, width: 120, height: 24 });
+      const fee = doc.getForm().createDropdown('fee');
+      fee.addOptions(['Free', '₹250 a month']);
+      fee.addToPage(page, { x: 50, y: 100, width: 150, height: 24 });
+      return { name: 'form.pdf', bytes: await doc.save() };
+    };
+    const answers = { 'applicant.name': 'Asha Rao, ₹1,00,000.50', notes: 'Rent ₹५०० a month\nPaid – café', code: '₹12345', fee: '₹250 a month' };
+    const open = await fillForm(await make(), JSON.stringify(answers), false);
+    expect([open.changed, open.viewerDrawn]).toEqual([4, 0]);
+    expect(await values(open.bytes)).toMatchObject({ ...answers, fee: ['₹250 a month'] });
+    // The field keeps the form's own font for later edits.
+    const da = (await PDFDocument.load(open.bytes)).getForm().getTextField('applicant.name').acroField.getDefaultAppearance();
+    expect(da).toBe((await PDFDocument.load((await make()).bytes)).getForm().getTextField('applicant.name').acroField.getDefaultAppearance());
+
+    const locked = await fillForm(await make(), JSON.stringify(answers), true);
+    expect(await values(locked.bytes)).toEqual({});
+    const one = await pageText(locked.bytes, 1);
+    const squeeze = (t: string) => t.replace(/\s/g, '');
+    expect(squeeze(one)).toContain('AshaRao,₹1,00,000.50');
+    expect(squeeze(one)).toContain('₹12345');
+    expect(squeeze(one)).toContain('₹250amonth');
+    expect(squeeze(await pageText(locked.bytes, 2))).toContain('Rent₹५००amonthPaid–café');
+  });
+
+  it('a field that fits its text to the box still does when it is filled a second time', async () => {
+    const doc = await PDFDocument.load(await makeForm());
+    const auto = doc.getForm().getTextField('applicant.name');
+    auto.acroField.setDefaultAppearance('/Helv 0 Tf 0 g');
+    for (const w of auto.acroField.getWidgets()) w.dict.delete(PDFName.of('DA'));
+    const first = await fillForm({ name: 'form.pdf', bytes: await doc.save({ updateFieldAppearances: false }) }, JSON.stringify({ 'applicant.name': 'Asha' }), false);
+    const long = 'Asha Rao, daughter of Ramesh Rao, resident of Bengaluru since 1998';
+    const second = await fillForm({ name: 'form.pdf', bytes: first.bytes }, JSON.stringify({ 'applicant.name': long }), true);
+    const page = await (await open(second.bytes)).getPage(1);
+    const item = (await page.getTextContent()).items.find((i) => 'str' in i && i.str === long) as { width: number } | undefined;
+    // The box is 250 wide.
+    expect(item?.width).toBeLessThan(250);
+  });
+
+  it('refuses to lock a form whose earlier Hindi answer has no look, so its letters are never lost', async () => {
+    const saved = await fillForm({ name: 'form.pdf', bytes: await makeForm() }, JSON.stringify({ 'applicant.name': 'आशा राव' }), false);
+    expect(await errorOf(fillForm({ name: 'saved.pdf', bytes: saved.bytes }, JSON.stringify({ notes: 'Hello' }), true))).toBe('cannot-flatten@0');
+    const rupee = await fillForm({ name: 'form.pdf', bytes: await makeForm() }, JSON.stringify({ 'applicant.name': '₹500' }), false);
+    const locked = await fillForm({ name: 'saved.pdf', bytes: rupee.bytes }, '', true);
+    expect(await pageText(locked.bytes, 1)).toContain('₹');
+  });
+
+  it('keeps Hindi answers for the viewer to draw, and refuses to lock them', async () => {
     const answers = JSON.stringify({ 'applicant.name': 'आशा राव ₹500' });
     const r = await fillForm({ name: 'form.pdf', bytes: await makeForm() }, answers, false);
     expect(r.viewerDrawn).toBe(1);
