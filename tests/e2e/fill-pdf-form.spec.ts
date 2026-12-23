@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument, PDFName, PDFString } from '@cantoo/pdf-lib';
 import { readFile } from 'node:fs/promises';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { expectClean, watch } from './helpers.ts';
+import { expectClean, startAgain, watch } from './helpers.ts';
 
 // Fill PDF form in a real browser: the fields read from the file, answers typed into plain boxes, locking, and Hindi
 // answers. The download is read back with pdf.js in Node. Every file is made up here (rule 3).
@@ -80,7 +80,7 @@ test('locked answers, ₹ included, become part of the page; Hindi answers are k
   expect(locked.text.replace(/\s+/g, ' ')).toMatch(/Asha Rao ₹ ?500/);
   expect(locked.fields).toEqual({});
 
-  await page.getByRole('button', { name: 'Start again' }).click();
+  await startAgain(page, 1);
   await page.locator('[data-file-input]').setInputFiles([await formPdf('hindi.pdf')]);
   await expect(page.locator('[data-form-status]')).toHaveText('4 fields to fill in.', { timeout: 30_000 });
   await page.getByLabel('Full name (page 1)').fill('आशा राव');

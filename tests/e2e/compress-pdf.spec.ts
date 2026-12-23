@@ -8,7 +8,7 @@ import { makeLockedPdf } from '../fixtures/hostile.ts';
 import { photo } from '../support/images.ts';
 import { pdfWithText } from '../support/pdf-text.ts';
 import { wrappedPhotoPdf } from '../support/pdf-filters.ts';
-import { expectClean, watch } from './helpers.ts';
+import { expectClean, startAgain, watch } from './helpers.ts';
 
 // Compress PDF in a real browser. The download is opened with pdf.js in Node: it is smaller, has the same pages and
 // the same text, Hindi and ₹ included. Every file is made up here (rule 3).
@@ -82,7 +82,7 @@ test('a PDF that cannot shrink comes back unchanged, and a locked one gets a pla
   const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: /^Download done/ }).click()]);
   expect(new Uint8Array(await readFile((await d.path())!))).toEqual(packed);
 
-  await page.getByRole('button', { name: 'Start again' }).click();
+  await startAgain(page, 1);
   await page.locator('[data-file-input]').setInputFiles([upload('secret.pdf', makeLockedPdf())]);
   await run(page);
   await expect(page.locator('[data-error]')).toHaveText(/^secret\.pdf is password-protected/, { timeout: 30_000 });
@@ -105,7 +105,7 @@ test('a scan whose photos are stored as ASCII85 text shrinks too, and a photo De
   await expect(page.locator('[data-notice]')).toBeHidden();
 
   // An LZW layer is one Desk does not take off: the page says so instead of a silent "less than 1% smaller".
-  await page.getByRole('button', { name: 'Start again' }).click();
+  await startAgain(page, 1);
   const { pdf: lzw } = await wrappedPhotoPdf(['LZWDecode']);
   await page.locator('[data-file-input]').setInputFiles([upload('old-scan.pdf', lzw)]);
   await run(page);

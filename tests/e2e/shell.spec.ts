@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { readFile } from 'node:fs/promises';
 import { hostileFiles, makePdf, makePng } from '../fixtures/hostile.ts';
-import { expectClean, watch } from './helpers.ts';
+import { expectClean, startAgain, watch } from './helpers.ts';
 
 // ToolShell behaviour, driven through the test-only "Test echo" tool. Real tools add their own outcome tests.
 
@@ -47,7 +47,7 @@ test('a finished job shows the stamp and downloads exactly the processed bytes',
   const got = await readFile((await download.path())!);
   expect(Buffer.compare(got, input.buffer)).toBe(0);
 
-  await page.getByRole('button', { name: 'Start again' }).click();
+  await startAgain(page, 0);
   await expect(page.locator('[data-stage="input"]')).toBeVisible();
   await expect(page.locator('[data-file-list] li')).toHaveCount(0);
   await expectClean(page, w);

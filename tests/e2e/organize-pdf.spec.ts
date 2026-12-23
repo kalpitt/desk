@@ -3,7 +3,7 @@ import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { readFile } from 'node:fs/promises';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { makeLockedPdf } from '../fixtures/hostile.ts';
-import { expectClean, watch } from './helpers.ts';
+import { expectClean, startAgain, watch } from './helpers.ts';
 
 // Organize PDF pages in a real browser: the page grid, ticking, the buttons, undo, dragging, and the saved order,
 // read back with pdf.js in Node. Every file is made up here (rule 3).
@@ -97,7 +97,7 @@ test('nothing changed gives the original back; a locked file is not drawn and ge
   await expect(page.locator('[data-pages-status]')).toHaveText('2 pages, 0 ticked.', { timeout: 30_000 });
   await save(page);
   await expect(page.locator('[data-notice]')).toHaveText(/^No page was moved or deleted/, { timeout: 30_000 });
-  await page.getByRole('button', { name: 'Start again' }).click();
+  await startAgain(page, 1);
   await page.locator('[data-file-input]').setInputFiles([{ name: 'secret.pdf', mimeType: 'application/pdf', buffer: Buffer.from(makeLockedPdf()) }]);
   await expect(page.locator('[data-pages-status]')).toHaveText(/^The pages of this PDF could not be drawn/, { timeout: 30_000 });
   await save(page);

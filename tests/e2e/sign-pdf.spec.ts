@@ -6,7 +6,7 @@ import { makePng } from '../fixtures/hostile.ts';
 import { jpegWithMetadata, makeExif } from '../support/exif.ts';
 import { codecs } from '../support/image-codecs.ts';
 import { photo, storedPng } from '../support/images.ts';
-import { expectClean, watch } from './helpers.ts';
+import { expectClean, startAgain, watch } from './helpers.ts';
 
 // Sign PDF in a real browser: drawing on the pad, typing a name (Hindi too), a photo of a signature, the chosen page
 // drawn under the box, and the saved file read back with pdf.js. Every file is made up here (rule 3).
@@ -90,7 +90,7 @@ test('a typed name (Hindi too) and a photo of a signature both work', async ({ p
   // The handwriting font loaded from this site, for Devanagari and Latin alike.
   expect(await page.evaluate(() => [...document.fonts].filter((f) => f.family.includes('Desk Signature') && f.status === 'loaded').length)).toBe(2);
 
-  await page.getByRole('button', { name: 'Start again' }).click();
+  await startAgain(page, 1);
   await page.locator('[data-file-input]').setInputFiles([await pdf('photo.pdf', 1)]);
   await expect(page.locator('[data-region-stage]')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('radio', { name: 'Picture' }).check();

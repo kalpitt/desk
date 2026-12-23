@@ -6,7 +6,7 @@ import { Codecs } from '../../src/tools/compress-image/codecs.ts';
 import { readHeader } from '../../src/shell/image-header.ts';
 import { makePng } from '../fixtures/hostile.ts';
 import { photo, storedPng } from '../support/images.ts';
-import { expectClean, watch } from './helpers.ts';
+import { expectClean, startAgain, watch } from './helpers.ts';
 
 // Compress image in a real browser, against the real headers (CSP with WASM). The downloads are checked in Node:
 // real type from the bytes, picture size from the header, and actually smaller. All images are made up (rule 3).
@@ -131,7 +131,7 @@ test('Start again, then a second run, gives a fresh download', async ({ page }) 
   await choose(page, [await jpg('one.jpg', 300, 200)]);
   await run(page);
   await download(page, 'one-compressed-by-desk.jpg');
-  await page.getByRole('button', { name: 'Start again' }).click();
+  await startAgain(page, 1);
   await choose(page, [await jpg('two.jpg', 300, 200)]);
   await run(page);
   await expect(page.locator('.stamp')).toBeVisible({ timeout: 60_000 });

@@ -53,3 +53,22 @@ export async function expectClean(page: Page, w: Watch) {
   expect(w.consoleErrors, 'console errors').toEqual([]);
   expect(await cspViolations(page), 'CSP violations').toEqual([]);
 }
+
+/**
+ * Presses Start again once the pictures of the last file have finished loading: `previews` is how many chosen files
+ * show a picture in the file list. Start again drops those pictures, and WebKit logs a picture whose loading is cut
+ * short as the console error "Failed to load resource" (seen in Compress PDF and Split PDF; same cause as #117). That is
+ * noise, not a fault of the page: the waiting changes nothing else, and expectClean still fails on any console error.
+ */
+export async function startAgain(page: Page, previews: number) {
+  // A preview stopped for the job is drawn again after it, so it may not be in the list yet.
+  await expect(page.locator('[data-file-list] .file-thumb img')).toHaveCount(previews, { timeout: 30_000 });
+  await expect
+    // blob: pictures only: they are the ones Start again drops. The install sheet's icon loads lazily, so it can wait.
+    .poll(() => page.evaluate(() => [...document.images].every((img) => !img.src.startsWith('blob:') || img.complete)), {
+      message: 'every blob: picture loaded',
+      timeout: 30_000,
+    })
+    .toBe(true);
+  await page.getByRole('button', { name: 'Start again' }).click();
+}
