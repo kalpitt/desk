@@ -169,6 +169,23 @@ describe('Fill PDF form', () => {
     expect(await pageText(locked.bytes, 1)).toContain('₹');
   });
 
+  it('locks a form with an empty rich-text field, and refuses plainly when such a field has text Desk cannot read', async () => {
+    const make = async (rich?: string) => {
+      const doc = await PDFDocument.load(await makeForm());
+      const f = doc.getForm().createTextField('remarks');
+      f.addToPage(doc.getPage(0), { x: 50, y: 150, width: 150, height: 24 });
+      f.enableRichFormatting();
+      if (rich) f.acroField.dict.set(PDFName.of('RV'), PDFString.of(rich));
+      for (const w of f.acroField.getWidgets()) w.dict.delete(PDFName.of('AP'));
+      return { name: 'form.pdf', bytes: await doc.save({ updateFieldAppearances: false }) };
+    };
+    const answers = JSON.stringify({ 'applicant.name': 'Asha Rao' });
+    const locked = await fillForm(await make(), answers, true);
+    expect(await values(locked.bytes)).toEqual({});
+    expect(await pageText(locked.bytes, 1)).toContain('Asha Rao');
+    expect(await errorOf(fillForm(await make('<body><p>Paid</p></body>'), answers, true))).toBe('cannot-flatten@0');
+  });
+
   it('keeps Hindi answers for the viewer to draw, and refuses to lock them', async () => {
     const answers = JSON.stringify({ 'applicant.name': 'आशा राव ₹500' });
     const r = await fillForm({ name: 'form.pdf', bytes: await makeForm() }, answers, false);

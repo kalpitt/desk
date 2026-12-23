@@ -85,7 +85,7 @@ test('locked answers, ₹ included, become part of the page; Hindi answers are k
   await expect(page.locator('[data-form-status]')).toHaveText('4 fields to fill in.', { timeout: 30_000 });
   await page.getByLabel('Full name (page 1)').fill('आशा राव');
   await fill(page);
-  await expect(page.locator('[data-error]')).toHaveText(/^Desk cannot lock answers written in Hindi/, { timeout: 30_000 });
+  await expect(page.locator('[data-error]')).toHaveText(/^Desk cannot lock answers written in Hindi, or with emoji/, { timeout: 30_000 });
   await page.getByLabel('Lock the answers (flatten), so they cannot be changed').uncheck();
   await fill(page);
   await expect(page.locator('[data-notice]')).toHaveText(/letters the form's font cannot write/, { timeout: 30_000 });

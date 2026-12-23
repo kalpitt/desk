@@ -119,7 +119,12 @@ export async function fillForm(file: MergeInput, json: string, flatten: boolean,
   const looks = new DeskLooks(doc, fonts);
   /** Draws a field's text in a font that has every character of it. False when there is none, or the field is broken. */
   const draw = async (f: TextualField): Promise<boolean> => {
-    const text = shownText(f);
+    let text: string;
+    try {
+      text = shownText(f);
+    } catch {
+      return false; // Rich text with no plain copy, which pdf-lib cannot read.
+    }
     // Helvetica (WinAnsi) first. pdf-lib would quietly drop the characters it cannot write.
     charset ??= new Set((await helvetica()).getCharacterSet());
     const plain = [...text].every((c) => c === '\n' || c === '\r' || charset!.has(c.codePointAt(0)!));
@@ -149,7 +154,12 @@ export async function fillForm(file: MergeInput, json: string, flatten: boolean,
   if (flatten) {
     // Fields that were not touched still need a look before they become part of the page. One saved without a look
     // (a Hindi answer from an earlier run) must stop the lock: drawn in Helvetica, its letters would be gone for good.
-    for (const f of all) if (isTextual(f) && !viewerDrawn.includes(f) && f.needsAppearancesUpdate() && !(await draw(f))) viewerDrawn.push(f);
+    for (const f of all) {
+      if (!isTextual(f) || viewerDrawn.includes(f) || !f.needsAppearancesUpdate()) continue;
+      // pdf-lib refuses to read a rich-text field with no value. An empty one is simply empty.
+      if (f instanceof PDFTextField && !f.acroField.getValue() && !f.acroField.dict.has(PDFName.of('RV'))) f.disableRichFormatting();
+      if (!(await draw(f))) viewerDrawn.push(f);
+    }
   }
   if (viewerDrawn.length > 0) {
     // No font here can write this text, so the field keeps its value and the viewer draws it in its own font.
