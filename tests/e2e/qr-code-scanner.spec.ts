@@ -38,8 +38,8 @@ test('a picture too big to decode safely is refused from its header with a plain
 });
 
 /**
- * Stands in for a phone camera: getUserMedia gives a video of a canvas that shows a blank card for the first second,
- * then the QR code. The page's own code is unchanged; only the camera is made up.
+ * Stands in for a phone camera: getUserMedia gives a video of a canvas with the QR code on it. For the first second the
+ * camera shows nothing (its track is switched off, which gives black frames), then the code. The page's own code is unchanged; only the camera is made up.
  */
 async function fakeCamera(page: import('@playwright/test').Page, text: string | null) {
   const grid = text === null ? null : makeGrid(text, 'M');
@@ -52,17 +52,15 @@ async function fakeCamera(page: import('@playwright/test').Page, text: string | 
         const c = document.createElement('canvas');
         c.width = 640;
         c.height = 480;
-        // WebKit stops sending new frames from a canvas that is not in the page, so the stream showed only the first,
-        // blank frame. Kept in the page, off screen, and each new picture is pushed to the stream by hand.
+        // WebKit stops sending new frames from a canvas that is not in the page, so it is kept in the page, off
+        // screen, and each new picture is pushed to the stream by hand.
         c.style.cssText = 'position:fixed;left:-10000px;top:0';
         document.documentElement.append(c);
         const x = c.getContext('2d')!;
         const stream = c.captureStream(10);
-        const started = Date.now();
         const draw = () => {
           x.fillStyle = '#fff';
           x.fillRect(0, 0, 640, 480);
-          if (Date.now() - started < 1000) return;
           const cell = Math.floor(360 / (size + 8));
           const left = Math.floor((640 - cell * size) / 2);
           const top = Math.floor((480 - cell * size) / 2);
@@ -72,6 +70,12 @@ async function fakeCamera(page: import('@playwright/test').Page, text: string | 
         };
         draw();
         setInterval(draw, 100);
+        // WebKit's stream can also stay on its first picture. When that was a blank canvas, the code never showed (18 of
+        // 80 runs in CI), so the canvas has the code from the start and the track hides it (2 of 50).
+        for (const t of stream.getVideoTracks()) {
+          t.enabled = false;
+          setTimeout(() => (t.enabled = true), 1000);
+        }
         // Kept to check later that every track has ended (patching track.stop does not stick in WebKit).
         (window as unknown as { cameraTracks: MediaStreamTrack[] }).cameraTracks.push(...stream.getTracks());
         return stream;

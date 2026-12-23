@@ -3,6 +3,7 @@
 import { ToolError } from '../../shell/errors.ts';
 import type { OptionValues, OutputFile } from '../../shell/types.ts';
 import type { Codecs, Pixels } from '../compress-image/codecs.ts';
+import { checkSide, EXT, MIME } from '../compress-image/save.ts';
 import { fitByQuality, resizePixels } from '../compress-image/compress.ts';
 import { readHeader, type ImageKind } from '../../shell/image-header.ts';
 import { hasTransparency, LIMITS, onWhite, type Decoder } from '../compress-image/pixels.ts';
@@ -39,9 +40,6 @@ export const PRESETS: Record<string, Box & { fit: Fit }> = {
   hd: { width: 1280, height: 720, fit: 'contain' },
   'full-hd': { width: 1920, height: 1080, fit: 'contain' },
 };
-
-const MIME: Record<ImageKind, string> = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
-const EXT: Record<ImageKind, string> = { jpeg: 'jpg', png: 'png', webp: 'webp' };
 
 /** Where to cut from the original, and the size to resize that part to. */
 export interface Plan {
@@ -95,11 +93,12 @@ export async function resizeImage(
   // Planned from the decoded picture, which the browser has already turned upright.
   const p = plan(px, opts.size);
   if (p.width * p.height > LIMITS.maxPixels) throw new ToolError('too-complex', fileIndex);
+  const kind: ImageKind = opts.format === 'same' ? header.kind : opts.format;
+  checkSide(kind, p, fileIndex);
   px = cropPixels(px, p.crop);
   if (px.width !== p.width || px.height !== p.height) px = await resizePixels(px, p.width, p.height);
   onStep(0.5);
 
-  const kind: ImageKind = opts.format === 'same' ? header.kind : opts.format;
   if (kind === 'jpeg' && hasTransparency(px)) px = onWhite(px);
   let bytes: Uint8Array;
   let missedTarget = false;

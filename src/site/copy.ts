@@ -252,7 +252,7 @@ export const copy = {
     'not-locked': 'At least one PDF had no password, so it comes back unchanged.',
     'whole-picture': 'The box covers the whole picture, so you get the original back, unchanged. Make the box smaller to crop.',
     'weak-password': 'Under 80 bits: fine for low-value logins, but make it longer or allow more kinds of character for accounts that matter.',
-    'viewer-font': 'Some answers use letters the form\'s font cannot write, such as Hindi or ₹. Your PDF viewer shows them in its own font.',
+    'viewer-font': 'Some answers use letters the form\'s font cannot write, such as Hindi. Your PDF viewer shows them in its own font.',
     'text-picture': 'Text in Hindi or other scripts that need joined letters was added as a picture of the text. It looks right but cannot be selected or searched.',
     'no-changes': 'No page was moved or deleted, so you get the original PDF back, unchanged.',
     'whole-page': 'The box covers the whole page, so you get the original PDF back, unchanged. Make the box smaller to crop.',
@@ -312,7 +312,7 @@ export const copy = {
       case 'no-fields':
         return `${file} has no fields to fill in. It may be a scan or a plain document.`;
       case 'cannot-flatten':
-        return 'Desk cannot lock answers written in Hindi or with ₹ yet. Turn off Lock the answers, and the PDF viewer will show them in its own font.';
+        return 'Desk cannot lock answers written in Hindi, or with emoji or other letters its fonts lack. One may already be in the form. Turn off Lock the answers, and the PDF viewer will show them in its own font.';
       case 'no-marks':
         return 'Add something to a page first: text, a white box, a box or a line.';
       case 'no-signature':

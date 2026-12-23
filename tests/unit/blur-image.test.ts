@@ -88,6 +88,28 @@ describe('hiding pixels', () => {
     expect(detail(px, r)).toBeLessThan(2);
   });
 
+  it('see-through edges: the colour stored under clear pixels never bleeds into the visible part', () => {
+    // Left half clear, but with bright green stored under it, as some editors leave behind. Right half solid red.
+    const data = new Uint8ClampedArray(100 * 80 * 4);
+    for (let i = 0; i < 100 * 80; i++) data.set(i % 100 < 45 ? [0, 255, 0, 0] : [200, 0, 0, 255], i * 4);
+    const src: Pixels = { data, width: 100, height: 80 };
+    const hiders = { pixelate: (px: Pixels) => pixelate(px, r, 8), blur: (px: Pixels) => blur(px, r, 6) };
+    for (const [name, hide] of Object.entries(hiders)) {
+      const px = copy(src);
+      hide(px);
+      expect(outsideSame(src, px, r), name).toBe(true);
+      const inside = cropPixels(px, r.x, r.y, r.w, r.h).data;
+      let edge = 0;
+      for (let i = 0; i < inside.length; i += 4) {
+        const alpha = inside[i + 3]!;
+        if (alpha > 0) expect([inside[i], inside[i + 1], inside[i + 2]], name).toEqual([200, 0, 0]);
+        if (alpha > 0 && alpha < 255) edge++;
+      }
+      // The edge itself is still softened.
+      expect(edge, name).toBeGreaterThan(0);
+    }
+  });
+
   it('black box: solid, opaque black', () => {
     const src = photo(100, 80, true);
     const px = copy(src);

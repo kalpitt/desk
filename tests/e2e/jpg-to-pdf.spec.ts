@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { codecs } from '../support/image-codecs.ts';
 import { photo, storedPng } from '../support/images.ts';
 import { expectClean, watch } from './helpers.ts';
@@ -20,14 +20,18 @@ function withOrientation6(jpeg: Buffer): Buffer {
   return Buffer.concat([jpeg.subarray(0, 2), app1, jpeg.subarray(2)]);
 }
 
+/** Each page's shape, and the pixel size of every picture drawn on it. */
 async function pageShapes(bytes: Uint8Array): Promise<string[]> {
   const task = getDocument({ data: bytes.slice(), verbosity: 0 });
   try {
     const doc = await task.promise;
     const out: string[] = [];
     for (let i = 1; i <= doc.numPages; i++) {
-      const v = (await doc.getPage(i)).getViewport({ scale: 1 });
-      out.push(v.width > v.height ? 'wide' : 'tall');
+      const p = await doc.getPage(i);
+      const v = p.getViewport({ scale: 1 });
+      const ops = await p.getOperatorList();
+      const pictures = ops.fnArray.flatMap((fn, k) => (fn === OPS.paintImageXObject ? [`${ops.argsArray[k][1]}x${ops.argsArray[k][2]}`] : []));
+      out.push([v.width > v.height ? 'wide' : 'tall', ...pictures].join(' '));
     }
     return out;
   } finally {
@@ -56,7 +60,7 @@ test('puts JPG, PNG and WebP pictures into one PDF, in the order shown', async (
   await page.getByRole('button', { name: 'Move स्कैन ₹.png up' }).click();
   await page.getByRole('button', { name: 'Make PDF' }).click();
   await expect(page.locator('.stamp')).toHaveText('CONVERTED', { timeout: 60_000 });
-  expect(await pageShapes(await download(page, 'स्कैन ₹-converted-by-desk.pdf'))).toEqual(['tall', 'wide', 'wide']);
+  expect(await pageShapes(await download(page, 'स्कैन ₹-converted-by-desk.pdf'))).toEqual(['tall 200x400', 'wide 800x500', 'wide 600x200']);
   await expectClean(page, w);
 });
 
@@ -68,6 +72,6 @@ test('a sideways phone photo comes out upright on its page', async ({ page }) =>
   await page.getByLabel('Page size').selectOption('fit');
   await page.getByRole('button', { name: 'Make PDF' }).click();
   await expect(page.locator('.stamp')).toBeVisible({ timeout: 60_000 });
-  expect(await pageShapes(await download(page, 'phone-converted-by-desk.pdf'))).toEqual(['tall']);
+  expect(await pageShapes(await download(page, 'phone-converted-by-desk.pdf'))).toEqual(['tall 400x600']);
   await expectClean(page, w);
 });

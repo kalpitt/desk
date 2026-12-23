@@ -10,6 +10,7 @@ import webpFactory from '@jsquash/webp/codec/enc/webp_enc.js';
 import webpSimdFactory from '@jsquash/webp/codec/enc/webp_enc_simd.js';
 import { defaultOptions as webpDefaults } from '@jsquash/webp/meta.js';
 import { simd } from 'wasm-feature-detect';
+import { ToolError } from '../../shell/errors.ts';
 
 /** Raw pixels: 4 bytes (red, green, blue, alpha) per pixel, row by row. */
 export interface Pixels {
@@ -67,7 +68,7 @@ export class Codecs {
     const m = await this.jpeg;
     // color_space 1 is grayscale in MozJPEG's options; the default (3) is YCbCr.
     const out = m.encode(px.data, px.width, px.height, { ...jpegDefaults, quality, ...(gray ? { color_space: 1 } : {}) });
-    if (!out) throw new Error('JPEG encoding failed');
+    if (!out) throw new ToolError('out-of-memory');
     return out.slice();
   }
 
@@ -76,7 +77,7 @@ export class Codecs {
     this.jpegDec ??= this.emscripten<DecoderModule>(mozjpegDecFactory, this.urls.jpegDec);
     const m = await this.jpegDec;
     const out = m.decode(bytes as Uint8Array<ArrayBuffer>, true);
-    if (!out) throw new Error('JPEG decoding failed');
+    if (!out) throw new ToolError('damaged');
     return { data: new Uint8ClampedArray(out.data), width: out.width, height: out.height };
   }
 
@@ -85,7 +86,7 @@ export class Codecs {
     this.webp ??= simd().then((yes) => (yes ? this.emscripten(webpSimdFactory, this.urls.webpSimd) : this.emscripten(webpFactory, this.urls.webp)));
     const m = await this.webp;
     const out = m.encode(px.data, px.width, px.height, { ...webpDefaults, quality, ...(lossless ? { lossless: 1, exact: 1 } : {}) });
-    if (!out) throw new Error('WebP encoding failed');
+    if (!out) throw new ToolError('out-of-memory');
     return out.slice();
   }
 
