@@ -1,7 +1,7 @@
 // Base64: round trips for made-up text and bytes, both alphabets, and exact problem positions.
 import { describe, expect, it } from 'vitest';
 import { asUtf8, decodeBase64, encodeBytes, encodeText } from '../../src/tools/base64/base64.ts';
-import { TRICKY_TEXT } from '../fixtures/hostile.ts';
+import { hostileFiles, TRICKY_TEXT } from '../fixtures/hostile.ts';
 
 const decodeText = (s: string) => {
   const r = decodeBase64(s);
@@ -16,6 +16,20 @@ describe('base64', () => {
       expect(encodeText(s, true)).toBe(Buffer.from(s, 'utf8').toString('base64url'));
       expect(decodeText(encodeText(s, false))).toBe(s);
       expect(decodeText(encodeText(s, true))).toBe(s);
+    }
+  });
+
+  it('every hostile file comes back byte for byte, and none of them passes for Base64 text by crashing', () => {
+    for (const f of hostileFiles()) {
+      for (const urlSafe of [false, true]) {
+        const r = decodeBase64(encodeBytes(f.bytes, urlSafe));
+        expect(r.ok && Buffer.from(r.bytes).equals(Buffer.from(f.bytes)), f.name).toBe(true);
+      }
+      // Decoding the file itself: only the empty one is valid Base64, the others name a position inside the text.
+      const text = new TextDecoder().decode(f.bytes);
+      const raw = decodeBase64(text);
+      if (f.name === 'empty.pdf') expect(raw.ok).toBe(true);
+      else expect(!raw.ok && raw.at >= 0 && raw.at < text.length, f.name).toBe(true);
     }
   });
 

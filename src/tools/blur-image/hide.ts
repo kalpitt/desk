@@ -24,7 +24,10 @@ export function blurRadius(r: Rect): number {
   return Math.max(6, Math.ceil(Math.min(r.w, r.h) / 5));
 }
 
-/** Every block inside the box takes the average colour of its pixels. Blocks start at the box's top-left corner. */
+/**
+ * Every block inside the box takes the average colour of its pixels. Blocks start at the box's top-left corner.
+ * See-through pixels count by how solid they are, so the colour stored under them never shows up in the result.
+ */
 export function pixelate(px: Pixels, r: Rect, block: number): void {
   const { data, width } = px;
   for (let by = r.y; by < r.y + r.h; by += block) {
@@ -34,14 +37,15 @@ export function pixelate(px: Pixels, r: Rect, block: number): void {
       let sr = 0, sg = 0, sb = 0, sa = 0;
       for (let y = by; y < by + bh; y++) {
         for (let x = bx, i = (y * width + bx) * 4; x < bx + bw; x++, i += 4) {
-          sr += data[i]!;
-          sg += data[i + 1]!;
-          sb += data[i + 2]!;
-          sa += data[i + 3]!;
+          const a = data[i + 3]!;
+          sr += data[i]! * a;
+          sg += data[i + 1]! * a;
+          sb += data[i + 2]! * a;
+          sa += a;
         }
       }
-      const n = bw * bh;
-      const c = [Math.round(sr / n), Math.round(sg / n), Math.round(sb / n), Math.round(sa / n)] as const;
+      const solid = sa || 1;
+      const c = [Math.round(sr / solid), Math.round(sg / solid), Math.round(sb / solid), Math.round(sa / (bw * bh))] as const;
       for (let y = by; y < by + bh; y++) {
         for (let x = bx, i = (y * width + bx) * 4; x < bx + bw; x++, i += 4) {
           data[i] = c[0];
@@ -54,18 +58,27 @@ export function pixelate(px: Pixels, r: Rect, block: number): void {
   }
 }
 
-/** One pass of a box blur along a row or column of the box, reading only pixels inside the box (edges repeated). */
+/**
+ * One pass of a box blur along a row or column of the box, reading only pixels inside the box (edges repeated).
+ * Colours are weighted by how solid each pixel is, as in pixelate.
+ */
 function blurLine(data: Uint8ClampedArray, start: number, step: number, n: number, radius: number, tmp: Float64Array): void {
-  for (let k = 0; k < n; k++) for (let c = 0; c < 4; c++) tmp[k * 4 + c] = data[start + k * step + c]!;
+  for (let k = 0; k < n; k++) {
+    const i = start + k * step;
+    const a = data[i + 3]!;
+    for (let c = 0; c < 3; c++) tmp[k * 4 + c] = data[i + c]! * a;
+    tmp[k * 4 + 3] = a;
+  }
   const at = (k: number, c: number) => tmp[Math.min(n - 1, Math.max(0, k)) * 4 + c]!;
   const size = radius * 2 + 1;
-  for (let c = 0; c < 4; c++) {
-    let sum = 0;
-    for (let k = -radius; k <= radius; k++) sum += at(k, c);
-    for (let k = 0; k < n; k++) {
-      data[start + k * step + c] = Math.round(sum / size);
-      sum += at(k + radius + 1, c) - at(k - radius, c);
-    }
+  const sum = [0, 0, 0, 0] as [number, number, number, number];
+  for (let k = -radius; k <= radius; k++) for (let c = 0; c < 4; c++) sum[c]! += at(k, c);
+  for (let k = 0; k < n; k++) {
+    const i = start + k * step;
+    const solid = sum[3] || 1;
+    for (let c = 0; c < 3; c++) data[i + c] = Math.round(sum[c]! / solid);
+    data[i + 3] = Math.round(sum[3] / size);
+    for (let c = 0; c < 4; c++) sum[c]! += at(k + radius + 1, c) - at(k - radius, c);
   }
 }
 

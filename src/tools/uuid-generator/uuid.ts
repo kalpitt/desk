@@ -51,14 +51,20 @@ export function makeUuids(
     const now = clock();
     let b: Uint8Array;
     if (version === 7 && last && now <= lastTime) b = nextAfter(last);
-    else {
-      b = uuidBytes(version, random, now);
-      lastTime = now;
-    }
+    else b = uuidBytes(version, random, now);
+    // Read back from the UUID, not the clock: a carry can move its time on by one millisecond.
+    lastTime = timeOf(b);
     last = b;
     out.push(formatUuid(b, opts));
   }
   return out;
+}
+
+/** The time in a version 7 UUID, in milliseconds since 1970. */
+function timeOf(b: Uint8Array): number {
+  let t = 0;
+  for (let i = 0; i < 6; i++) t = t * 256 + b[i]!;
+  return t;
 }
 
 /** The UUID after `b`: its random part plus one, skipping the version and variant bits. */

@@ -40,7 +40,8 @@ test('converts JPG and PNG images to smaller WebP files and shows the saving', a
   const w = await watch(page);
   await open(page);
   await expect(page.locator('[data-slider-value]')).toHaveText('80 %');
-  await choose(page, [await jpg('hero.jpg', 800, 500, 97), png('logo ₹.png', 200, 100, true)]);
+  const heroJpg = await jpg('hero.jpg', 800, 500, 97);
+  await choose(page, [heroJpg, png('logo ₹.png', 200, 100, true)]);
   await expect(page.locator('[data-file-list] .file-thumb img')).toHaveCount(2, { timeout: 15_000 });
   await run(page);
   await expect(page.locator('.stamp')).toHaveText('CONVERTED', { timeout: 60_000 });
@@ -51,6 +52,7 @@ test('converts JPG and PNG images to smaller WebP files and shows the saving', a
   const hero = z.entries['hero-converted-by-desk.webp']!;
   expect(sniff(hero)).toBe('webp');
   expect(header(hero)).toMatchObject({ width: 800, height: 500 });
+  expect(hero.byteLength).toBeLessThan(heroJpg.buffer.length);
   const logo = await decodeWebp(z.entries['logo ₹-converted-by-desk.webp']!.slice().buffer);
   expect(logo.data[(50 * 200 + 10) * 4 + 3]).toBe(0);
   await expectClean(page, w);

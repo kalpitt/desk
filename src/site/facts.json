@@ -6,10 +6,10 @@
     "tests": 19
   },
   "base64": {
-    "tests": 9
+    "tests": 10
   },
   "blur-image": {
-    "tests": 15
+    "tests": 16
   },
   "case-converter": {
     "tests": 10
@@ -21,7 +21,7 @@
     "tests": 20
   },
   "convert-to-webp": {
-    "tests": 5
+    "tests": 6
   },
   "create-zip": {
     "tests": 20
@@ -33,7 +33,7 @@
     "tests": 14
   },
   "csv-json": {
-    "tests": 16
+    "tests": 17
   },
   "extract-zip": {
     "tests": 28
@@ -45,7 +45,7 @@
     "tests": 11
   },
   "hash-generator": {
-    "tests": 6
+    "tests": 7
   },
   "jpg-to-pdf": {
     "tests": 12
@@ -132,7 +132,7 @@
     "tests": 7
   },
   "uuid-generator": {
-    "tests": 6
+    "tests": 7
   },
   "watermark-image": {
     "tests": 15

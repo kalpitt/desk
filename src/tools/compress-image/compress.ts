@@ -4,6 +4,7 @@ import { Pica } from 'pica/pica_main';
 import { ToolError } from '../../shell/errors.ts';
 import type { OutputFile } from '../../shell/types.ts';
 import type { Codecs, Pixels } from './codecs.ts';
+import { checkSide, EXT, MIME } from './save.ts';
 import { readHeader, type ImageKind } from '../../shell/image-header.ts';
 import { hasTransparency, LIMITS, onWhite, type Decoder } from './pixels.ts';
 import { stripMetadata } from '../remove-photo-metadata/strip.ts';
@@ -32,9 +33,6 @@ export interface Compressed {
 
 /** Quality used once the picture is being made smaller in pixels to reach a size. */
 const SHRINK_QUALITY = 70;
-
-const MIME: Record<ImageKind, string> = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
-const EXT: Record<ImageKind, string> = { jpeg: 'jpg', png: 'png', webp: 'webp' };
 
 // Plain JavaScript resizing only: pica's own workers would come from blob: URLs, which the CSP blocks.
 const pica = new Pica({ features: ['js'] });
@@ -124,6 +122,7 @@ export async function compressImage(
 
   let px = await deps.decoder.decode(file.bytes, header, fileIndex);
   if (px.width * px.height > LIMITS.maxPixels) throw new ToolError('too-complex', fileIndex);
+  checkSide(outKind, px, fileIndex);
   if (outKind === 'jpeg' && hasTransparency(px)) px = onWhite(px);
   onStep(0.15);
 

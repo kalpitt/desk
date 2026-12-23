@@ -10,9 +10,9 @@ test('encodes and decodes Hindi and ₹, and points at a bad sequence', async ({
   const box = page.getByLabel('Text or encoded URL');
   const out = page.locator('[data-text-output]');
   await box.fill('किताब ₹500 & more');
-  await expect(out).toHaveValue(encodeURIComponent('किताब ₹500 & more'));
+  await expect(out).toHaveValue('%E0%A4%95%E0%A4%BF%E0%A4%A4%E0%A4%BE%E0%A4%AC%20%E2%82%B9500%20%26%20more');
   await page.getByLabel('Encode as').selectOption('full');
-  await expect(out).toHaveValue(encodeURI('किताब ₹500 & more'));
+  await expect(out).toHaveValue('%E0%A4%95%E0%A4%BF%E0%A4%A4%E0%A4%BE%E0%A4%AC%20%E2%82%B9500%20&%20more');
   await page.getByLabel('Do', { exact: true }).selectOption('decode');
   await box.fill('%E0%A4%95+%E2%82%B9');
   await expect(out).toHaveValue('क+₹');

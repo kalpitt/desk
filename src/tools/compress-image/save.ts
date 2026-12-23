@@ -1,5 +1,6 @@
 // Saving a picture again in the format it came in, after a tool changed its pixels (Rotate image, Watermark image):
 // PNG without loss, WebP without loss when the original was lossless, JPG and lossy WebP at high quality.
+import { ToolError } from '../../shell/errors.ts';
 import type { Codecs, Pixels } from './codecs.ts';
 import type { ImageKind } from '../../shell/image-header.ts';
 
@@ -8,6 +9,14 @@ export const SAVE_QUALITY = 92;
 
 export const MIME = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as const;
 export const EXT = { jpeg: 'jpg', png: 'png', webp: 'webp' } as const;
+
+/** The longest side each format can store. A long screenshot can be past WebP's. */
+const MAX_SIDE: Record<ImageKind, number> = { jpeg: 65_535, png: 0x7fffffff, webp: 16_383 };
+
+/** Refuses a picture too long for the format, by name, before the encoder gives up on it without a reason. */
+export function checkSide(kind: ImageKind, px: { width: number; height: number }, fileIndex: number): void {
+  if (Math.max(px.width, px.height) > MAX_SIDE[kind]) throw new ToolError('too-complex', fileIndex);
+}
 
 /** A WebP saved without loss has a VP8L chunk. */
 export function isLosslessWebp(b: Uint8Array): boolean {

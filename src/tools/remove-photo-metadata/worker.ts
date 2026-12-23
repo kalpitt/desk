@@ -2,12 +2,10 @@ import { ToolError } from '../../shell/errors.ts';
 import type { OutputFile } from '../../shell/types.ts';
 import { defineWorker } from '../../shell/worker-host.ts';
 import { preview } from '../compress-image/browser.ts';
+import { EXT, MIME } from '../compress-image/save.ts';
 import { lines } from './report.ts';
 import { stripMetadata } from './strip.ts';
 import { asBlob, ownBuffer } from '../../shell/output-blob.ts';
-
-const MIME = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as const;
-const EXT = { jpeg: 'jpg', png: 'png', webp: 'webp' } as const;
 
 defineWorker(async (input, _options, ctx) => {
   if (input.kind !== 'files' || input.files.length === 0) throw new ToolError('no-input');

@@ -54,6 +54,8 @@ for (const p of FORM_PAGES) {
 }
 
 test('Photo under 20 KB, from the page: a big phone photo comes out at most 20,000 bytes', async ({ page }) => {
+  // Takes 18 to 30 s in WebKit in CI, so the 90 s wait below needs more than the usual 30 s for a whole test.
+  test.setTimeout(120_000);
   const w = await watch(page);
   await page.goto('/resize-image-to-20kb');
   await page.getByRole('link', { name: 'Open Compress image set to 20 KB' }).click();
