@@ -10,8 +10,8 @@ export const SAVE_QUALITY = 92;
 export const MIME = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as const;
 export const EXT = { jpeg: 'jpg', png: 'png', webp: 'webp' } as const;
 
-/** The longest side each format can store. A long screenshot can be past WebP's. */
-const MAX_SIDE: Record<ImageKind, number> = { jpeg: 65_535, png: 0x7fffffff, webp: 16_383 };
+/** The longest side each encoder can store (JPG: 65,500 in MozJPEG). A long screenshot can be past WebP's. */
+const MAX_SIDE: Record<ImageKind, number> = { jpeg: 65_500, png: 0x7fffffff, webp: 16_383 };
 
 /** Refuses a picture too long for the format, by name, before the encoder gives up on it without a reason. */
 export function checkSide(kind: ImageKind, px: { width: number; height: number }, fileIndex: number): void {

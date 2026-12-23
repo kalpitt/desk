@@ -68,16 +68,16 @@ test('fields from the file are filled in plain boxes and saved into the form', a
   await expectClean(page, w);
 });
 
-test('locked answers become part of the page; Hindi answers are kept and cannot be locked yet', async ({ page }) => {
+test('locked answers, ₹ included, become part of the page; Hindi answers are kept and cannot be locked yet', async ({ page }) => {
   const w = await watch(page);
   await open(page);
   await page.locator('[data-file-input]').setInputFiles([await formPdf('lock.pdf')]);
   await expect(page.locator('[data-form-status]')).toHaveText('4 fields to fill in.', { timeout: 30_000 });
-  await page.getByLabel('Full name (page 1)').fill('Asha Rao');
+  await page.getByLabel('Full name (page 1)').fill('Asha Rao ₹500');
   await page.getByLabel('Lock the answers (flatten), so they cannot be changed').check();
   await fill(page);
   const locked = await read(await download(page, 'lock-filled-by-desk.pdf'));
-  expect(locked.text).toContain('Asha Rao');
+  expect(locked.text.replace(/\s+/g, ' ')).toMatch(/Asha Rao ₹ ?500/);
   expect(locked.fields).toEqual({});
 
   await page.getByRole('button', { name: 'Start again' }).click();

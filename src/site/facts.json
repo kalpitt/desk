@@ -39,7 +39,7 @@
     "tests": 28
   },
   "fill-pdf-form": {
-    "tests": 10
+    "tests": 13
   },
   "find-and-replace": {
     "tests": 11
@@ -75,7 +75,7 @@
     "tests": 11
   },
   "png-to-jpg": {
-    "tests": 6
+    "tests": 7
   },
   "protect-pdf": {
     "tests": 7

@@ -1,6 +1,7 @@
 // Fill PDF form: reads the real fillable fields of a PDF (AcroForm), sets the values typed on the page, and can
-// flatten the form so the answers become part of the page. Field looks are redrawn with Helvetica; a value that
-// font cannot write (Hindi, ₹) is left for the PDF viewer to draw in its own font instead.
+// flatten the form so the answers become part of the page. Field looks are redrawn with Helvetica, or with the site's
+// own two fonts when an answer has ₹ or Hindi digits (looks.ts). Hindi words, which no font here can join up, are left
+// for the PDF viewer to draw in its own font instead.
 import {
   PDFCheckBox,
   PDFDict,
@@ -19,7 +20,9 @@ import {
 import { ToolError } from '../../shell/errors.ts';
 import { FORM_LIMITS } from '../../shell/formfields.ts';
 import type { FormField } from '../../shell/types.ts';
+import type { FontFiles } from '../add-page-numbers/numbers.ts';
 import { openPdf, type MergeInput } from '../merge-pdf/merge.ts';
+import { DeskLooks, isTextual, keepingItsFont, type TextualField } from './looks.ts';
 
 function fieldsOf(doc: PDFDocument): PDFField[] {
   try {
@@ -89,7 +92,7 @@ export interface Filled {
   bytes: Uint8Array;
   /** Fields set. */
   changed: number;
-  /** Fields whose look is left for the viewer to draw, because Helvetica cannot write their text. */
+  /** Fields whose look is left for the viewer to draw, because none of the fonts here can write their text. */
   viewerDrawn: number;
 }
 
@@ -98,7 +101,13 @@ function dropLooks(f: PDFField): void {
   for (const w of f.acroField.getWidgets()) w.dict.delete(PDFName.of('AP'));
 }
 
-export async function fillForm(file: MergeInput, json: string, flatten: boolean): Promise<Filled> {
+/** The text a field shows. A list shows all its choices. */
+function shownText(f: TextualField): string {
+  if (f instanceof PDFTextField) return f.getText() ?? '';
+  return f instanceof PDFOptionList ? f.getOptions().join('\n') : (f.getSelected()[0] ?? '');
+}
+
+export async function fillForm(file: MergeInput, json: string, flatten: boolean, fonts: () => Promise<FontFiles>): Promise<Filled> {
   const values = parseValues(json);
   const doc = await openPdf(file, 0);
   const all = fieldsOf(doc);
@@ -107,10 +116,16 @@ export async function fillForm(file: MergeInput, json: string, flatten: boolean)
   let font: PDFFont | null = null;
   const helvetica = async () => (font ??= await doc.embedFont(StandardFonts.Helvetica));
   let charset: Set<number> | null = null;
-  /** Helvetica (WinAnsi) can write every character of this text. pdf-lib would quietly drop the others. */
-  const writable = async (t: string) => {
+  const looks = new DeskLooks(doc, fonts);
+  /** Draws a field's text in a font that has every character of it. False when there is none, or the field is broken. */
+  const draw = async (f: TextualField): Promise<boolean> => {
+    const text = shownText(f);
+    // Helvetica (WinAnsi) first. pdf-lib would quietly drop the characters it cannot write.
     charset ??= new Set((await helvetica()).getCharacterSet());
-    return [...t].every((c) => c === '\n' || c === '\r' || charset!.has(c.codePointAt(0)!));
+    const plain = [...text].every((c) => c === '\n' || c === '\r' || charset!.has(c.codePointAt(0)!));
+    if (!plain) return looks.draw(f, text);
+    const helv = await helvetica();
+    return keepingItsFont(f, () => f.defaultUpdateAppearances(helv));
   };
   let changed = 0;
   const viewerDrawn: PDFField[] = [];
@@ -119,16 +134,7 @@ export async function fillForm(file: MergeInput, json: string, flatten: boolean)
     if (!f || f.isReadOnly()) continue;
     if (f instanceof PDFTextField && typeof v === 'string') {
       const max = f.getMaxLength();
-      const t = max !== undefined ? [...v].slice(0, max).join('') : v;
-      f.setText(t);
-      if (!(await writable(t))) viewerDrawn.push(f);
-      else {
-        try {
-          f.defaultUpdateAppearances(await helvetica());
-        } catch {
-          viewerDrawn.push(f);
-        }
-      }
+      f.setText(max !== undefined ? [...v].slice(0, max).join('') : v);
     } else if (f instanceof PDFCheckBox && typeof v === 'boolean') {
       if (v) f.check();
       else f.uncheck();
@@ -136,26 +142,24 @@ export async function fillForm(file: MergeInput, json: string, flatten: boolean)
       if (v === '') f.clear();
       else if (f.getOptions().includes(v)) f.select(v);
       else continue;
-      if (!(f instanceof PDFRadioGroup) && !(await writable(v))) viewerDrawn.push(f);
-      else if (!(f instanceof PDFRadioGroup)) {
-        try {
-          f.defaultUpdateAppearances(await helvetica());
-        } catch {
-          viewerDrawn.push(f);
-        }
-      }
     } else continue;
+    if (isTextual(f) && !(await draw(f))) viewerDrawn.push(f);
     changed++;
   }
+  if (flatten) {
+    // Fields that were not touched still need a look before they become part of the page. One saved without a look
+    // (a Hindi answer from an earlier run) must stop the lock: drawn in Helvetica, its letters would be gone for good.
+    for (const f of all) if (isTextual(f) && !viewerDrawn.includes(f) && f.needsAppearancesUpdate() && !(await draw(f))) viewerDrawn.push(f);
+  }
   if (viewerDrawn.length > 0) {
-    // Helvetica cannot write this text, so the field keeps its value and the viewer draws it in its own font.
+    // No font here can write this text, so the field keeps its value and the viewer draws it in its own font.
     if (flatten) throw new ToolError('cannot-flatten', 0);
     for (const f of viewerDrawn) dropLooks(f);
     doc.getForm().acroForm.dict.set(PDFName.of('NeedAppearances'), doc.context.obj(true));
   }
   if (flatten) {
     try {
-      // Fields that were not touched still need a look before they become part of the page.
+      // Ticks and radio buttons.
       doc.getForm().updateFieldAppearances(await helvetica());
       doc.getForm().flatten();
     } catch {
