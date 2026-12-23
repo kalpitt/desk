@@ -33,7 +33,7 @@ Where these differ from the rules and fixed decisions below, the ones below win.
 - Cloudflare Workers Static Assets. Deploys only from `main`, each one approved by Kalpit. Never approve a deployment.
 - Licences: MIT, Apache-2.0, BSD, ISC, 0BSD; OFL-1.1 for fonts (licence in `/licenses`). LGPL only as separate, unchanged files from `licenses/manifest.json`, never bundled into our code (decided 8 Dec). Never GPL or AGPL, MuPDF, Ghostscript WASM, heic2any, or libavif before 1.3.0.
 - Scope: [docs/LAUNCH-50.md](docs/LAUNCH-50.md). No India finance calculators, audio/video or AI tools. Flat URLs (`/merge-pdf`).
-- Design "Paper desk": grid-paper edges, index cards in the directory only, a clean white work area, a rubber stamp on finish. Bricolage Grotesque headings, IBM Plex Sans body (`latin-ext`), system monospace numbers. No glass, gradients, glows or heavy shadows.
+- Design "Paper desk": read [DESIGN.md](DESIGN.md) before you change anything a visitor sees. It is the one home for the look, the fonts, spacing, sizes and components. No glass, gradients, glows or heavy shadows.
 - Voice: plain, short, specific. The desk metaphor only on home, empty state, 404 and footer. Never: seamless, effortless, powerful, supercharge, elevate, "Oops", exclamation marks, emoji, fake numbers.
 
 ## How to work
