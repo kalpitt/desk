@@ -31,6 +31,16 @@ describe('Convert to WebP', () => {
     expect(out.data[(50 * 200 + 150) * 4 + 3]).toBe(255);
   });
 
+  it('a picture longer than WebP can store is refused by name; one that just fits is converted', async () => {
+    const fits = await convertImage({ name: 'long.png', bytes: storedPng(photo(8, 16_383)) }, 0, 'webp', opts(), deps);
+    const out = await decodeWebp(fits.file.bytes);
+    expect([out.width, out.height]).toEqual([8, 16_383]);
+    const tooLong = storedPng(photo(8, 16_384));
+    expect(await errorOf(convertImage({ name: 'longer.png', bytes: tooLong }, 1, 'webp', opts(), deps))).toBe('too-complex@1');
+    // JPG has room for it.
+    expect(await errorOf(convertImage({ name: 'longer.png', bytes: tooLong }, 1, 'jpeg', opts(), deps))).toBe('ok');
+  });
+
   it('the quality slider changes the size', async () => {
     const input = storedPng(photo(400, 300));
     const high = await convertImage({ name: 'a.png', bytes: input }, 0, 'webp', opts(95), deps);

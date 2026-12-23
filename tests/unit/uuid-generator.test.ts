@@ -33,6 +33,16 @@ describe('UUID generator', () => {
     expect([...real].sort()).toEqual(real);
   });
 
+  it('stays in order when a carry has moved the time on and the clock then catches up', () => {
+    const t = 1_765_000_000_000;
+    const clock = [t, t, t + 1, t + 1, t + 2];
+    let calls = 0;
+    // The first UUID has every random bit set, so the second carries into the time. Later random bits are all zero.
+    const list = makeUuids(5, 7, plain, (b) => b.fill(calls++ === 0 ? 0xff : 0), () => clock.shift()!);
+    expect(new Set(list).size).toBe(5);
+    expect([...list].sort()).toEqual(list);
+  });
+
   it('spells UUIDs with or without hyphens, in small or capital letters', () => {
     const b = uuidBytes(4, (x) => x.fill(0xab), 0);
     expect(formatUuid(b, plain)).toBe('abababab-abab-4bab-abab-abababababab');

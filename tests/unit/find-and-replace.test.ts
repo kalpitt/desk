@@ -51,7 +51,7 @@ describe('find and replace', () => {
   it('leaves text unchanged when Find is empty or has no match, and keeps Hindi, ₹ and emoji', () => {
     expect(run(TRICKY_TEXT, { find: '' })).toEqual({ text: TRICKY_TEXT, count: 0 });
     expect(run(TRICKY_TEXT, { find: 'zzz', replace: 'y' })).toEqual({ text: TRICKY_TEXT, count: 0 });
-    expect(run(TRICKY_TEXT, { find: 'café', replace: 'CAFE' }).text).toBe(TRICKY_TEXT.replace('café', 'CAFE'));
+    expect(run(TRICKY_TEXT, { find: 'café', replace: 'CAFE' }).text).toBe('श्री गणेश ₹1,00,000.50 — CAFE naïve 𝟘 👩🏽‍💻 ‍ end');
     expect(run('👩🏽‍💻 ₹', { find: '₹', replace: 'INR' }).text).toBe('👩🏽‍💻 INR');
   });
 

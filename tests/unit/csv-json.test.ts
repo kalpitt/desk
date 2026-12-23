@@ -2,9 +2,23 @@
 import { describe, expect, it } from 'vitest';
 import { csvToJson, jsonToCsv } from '../../src/tools/csv-json/convert.ts';
 import { detectDelimiter, parseCsv, writeCsv } from '../../src/tools/csv-json/csv.ts';
-import { TRICKY_TEXT } from '../fixtures/hostile.ts';
+import { hostileFiles, TRICKY_TEXT } from '../fixtures/hostile.ts';
 
 const json = (r: ReturnType<typeof csvToJson>) => (r.ok ? JSON.parse(r.text) : r);
+
+describe('hostile files', () => {
+  it('give a table or a position inside the text, never a crash', () => {
+    for (const f of hostileFiles()) {
+      const text = new TextDecoder().decode(f.bytes);
+      const csv = csvToJson(text, ',', true, true);
+      if (csv.ok) expect(Array.isArray(JSON.parse(csv.text)), f.name).toBe(true);
+      else expect(csv.at >= 0 && csv.at < text.length, f.name).toBe(true);
+      // None of them is JSON.
+      const back = jsonToCsv(text, ',');
+      expect(!back.ok && back.at >= 0 && back.at <= text.length, f.name).toBe(true);
+    }
+  });
+});
 
 describe('CSV', () => {
   it('reads quoted fields with separators, quotes and line breaks', () => {

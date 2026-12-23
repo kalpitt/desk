@@ -34,7 +34,7 @@ describe('case converter', () => {
   });
 
   it('leaves Hindi, ₹, digits and emoji unchanged', () => {
-    expect(convertCase(TRICKY_TEXT, 'upper')).toBe(TRICKY_TEXT.toUpperCase());
+    expect(convertCase(TRICKY_TEXT, 'upper')).toBe('श्री गणेश ₹1,00,000.50 — CAFÉ NAÏVE 𝟘 👩🏽‍💻 ‍ END');
     expect(convertCase('मेरा नाम ₹500', 'upper')).toBe('मेरा नाम ₹500');
     expect(convertCase('मेरा नाम ₹500', 'title')).toBe('मेरा नाम ₹500');
     expect(convertCase('किताब कि', 'snake')).toBe('किताब_कि');

@@ -3,6 +3,7 @@
 import { ToolError } from '../../shell/errors.ts';
 import type { OutputFile } from '../../shell/types.ts';
 import type { Codecs } from './codecs.ts';
+import { checkSide, EXT, MIME } from './save.ts';
 import { readHeader } from '../../shell/image-header.ts';
 import { hasTransparency, LIMITS, onColour, type Decoder, type Rgb } from './pixels.ts';
 import { ownBuffer } from '../../shell/output-blob.ts';
@@ -21,9 +22,6 @@ export interface Converted {
   /** The original was animated; the new file has only its first frame. */
   firstFrameOnly: boolean;
 }
-
-const MIME: Record<Target, string> = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
-const EXT: Record<Target, string> = { jpeg: 'jpg', png: 'png', webp: 'webp' };
 
 /** "#rrggbb" to red, green and blue. Anything else is white. */
 export function parseColour(hex: unknown): Rgb {
@@ -46,6 +44,7 @@ export async function convertImage(
   if (header.width * header.height > LIMITS.maxPixels) throw new ToolError('too-complex', fileIndex);
   let px = await deps.decoder.decode(file.bytes, header, fileIndex);
   if (px.width * px.height > LIMITS.maxPixels) throw new ToolError('too-complex', fileIndex);
+  checkSide(target, px, fileIndex);
   onStep(0.3);
   let bytes: Uint8Array;
   if (target === 'jpeg') {
