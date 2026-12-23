@@ -180,6 +180,9 @@ describe('Fill PDF form', () => {
       return { name: 'form.pdf', bytes: await doc.save({ updateFieldAppearances: false }) };
     };
     const answers = JSON.stringify({ 'applicant.name': 'Asha Rao' });
+    for (const rich of [undefined, '<body><p>Paid</p></body>']) {
+      expect((await listFields(await make(rich))).find((f) => f.name === 'remarks')).toMatchObject({ kind: 'text', value: '' });
+    }
     const locked = await fillForm(await make(), answers, true);
     expect(await values(locked.bytes)).toEqual({});
     expect(await pageText(locked.bytes, 1)).toContain('Asha Rao');

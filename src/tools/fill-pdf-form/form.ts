@@ -46,6 +46,18 @@ function tooltip(f: PDFField): string | undefined {
   return tu instanceof PDFString || tu instanceof PDFHexString ? tu.decodeText().trim() || undefined : undefined;
 }
 
+/**
+ * The text of a text field. pdf-lib refuses to read rich text with no plain copy. Such a field is shown as empty, and it
+ * is not changed unless the person types in it, since only changed fields are sent back.
+ */
+function textOf(f: PDFTextField): string {
+  try {
+    return f.getText() ?? '';
+  } catch {
+    return '';
+  }
+}
+
 /** The fields a person can fill in: text boxes, ticks, radio groups, dropdowns and lists. Buttons and signature fields are left out. */
 export async function listFields(file: MergeInput): Promise<FormField[]> {
   const doc = await openPdf(file, 0);
@@ -54,7 +66,7 @@ export async function listFields(file: MergeInput): Promise<FormField[]> {
     let field: FormField | null = null;
     const name = f.getName();
     const label = tooltip(f) ?? name;
-    if (f instanceof PDFTextField) field = { name, label, kind: 'text', value: f.getText() ?? '' };
+    if (f instanceof PDFTextField) field = { name, label, kind: 'text', value: textOf(f) };
     else if (f instanceof PDFCheckBox) field = { name, label, kind: 'checkbox', value: f.isChecked() };
     else if (f instanceof PDFRadioGroup) field = { name, label, kind: 'radio', value: f.getSelected() ?? '', options: f.getOptions() };
     else if (f instanceof PDFDropdown) field = { name, label, kind: 'dropdown', value: f.getSelected()[0] ?? '', options: f.getOptions() };

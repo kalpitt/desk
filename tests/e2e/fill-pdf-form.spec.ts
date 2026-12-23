@@ -68,6 +68,26 @@ test('fields from the file are filled in plain boxes and saved into the form', a
   await expectClean(page, w);
 });
 
+test('a form with an empty rich-text field opens, and its answers can be locked', async ({ page }) => {
+  const w = await watch(page);
+  const base = await formPdf('rich.pdf');
+  const doc = await PDFDocument.load(base.buffer);
+  const remarks = doc.getForm().createTextField('remarks');
+  remarks.addToPage(doc.getPage(0), { x: 50, y: 150, width: 250, height: 24 });
+  remarks.enableRichFormatting();
+  for (const widget of remarks.acroField.getWidgets()) widget.dict.delete(PDFName.of('AP'));
+  await open(page);
+  await page.locator('[data-file-input]').setInputFiles([{ ...base, buffer: Buffer.from(await doc.save({ updateFieldAppearances: false })) }]);
+  await expect(page.locator('[data-form-status]')).toHaveText('5 fields to fill in.', { timeout: 30_000 });
+  await page.getByLabel('Full name (page 1)').fill('Asha Rao');
+  await page.getByLabel('Lock the answers (flatten), so they cannot be changed').check();
+  await fill(page);
+  const locked = await read(await download(page, 'rich-filled-by-desk.pdf'));
+  expect(locked.text).toContain('Asha Rao');
+  expect(locked.fields).toEqual({});
+  await expectClean(page, w);
+});
+
 test('locked answers, ₹ included, become part of the page; Hindi answers are kept and cannot be locked yet', async ({ page }) => {
   const w = await watch(page);
   await open(page);
