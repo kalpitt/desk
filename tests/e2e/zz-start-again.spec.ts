@@ -6,7 +6,7 @@ import { pdfWithText } from '../support/pdf-text.ts';
 import { expectClean, startAgain, watch } from './helpers.ts';
 
 // TEMPORARY measurement, not for merging: the two WebKit tests that failed with "Failed to load resource", step for
-// step, 20 times as they were and 20 times with startAgain(). Removed before the PR is ready.
+// step, 50 times as they were and 50 times (Compress PDF only; Split PDF passed 20 of 20 both ways) with startAgain(). Removed before the PR is ready.
 
 const upload = (name: string, bytes: Uint8Array) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(bytes) });
 
@@ -53,9 +53,7 @@ async function splitCase(page: Page, wait: boolean) {
   await expectClean(page, w);
 }
 
-for (let i = 0; i < 20; i++) {
+for (let i = 0; i < 50; i++) {
   test(`compress, as before ${i}`, async ({ page }) => compressCase(page, false));
   test(`compress, with startAgain ${i}`, async ({ page }) => compressCase(page, true));
-  test(`split, as before ${i}`, async ({ page }) => splitCase(page, false));
-  test(`split, with startAgain ${i}`, async ({ page }) => splitCase(page, true));
 }
