@@ -46,6 +46,18 @@ function tooltip(f: PDFField): string | undefined {
   return tu instanceof PDFString || tu instanceof PDFHexString ? tu.decodeText().trim() || undefined : undefined;
 }
 
+/**
+ * The text of a text field. pdf-lib refuses to read rich text with no plain copy. Such a field is shown as empty, and it
+ * is not changed unless the person types in it, since only changed fields are sent back.
+ */
+function textOf(f: PDFTextField): string {
+  try {
+    return f.getText() ?? '';
+  } catch {
+    return '';
+  }
+}
+
 /** The fields a person can fill in: text boxes, ticks, radio groups, dropdowns and lists. Buttons and signature fields are left out. */
 export async function listFields(file: MergeInput): Promise<FormField[]> {
   const doc = await openPdf(file, 0);
@@ -54,7 +66,7 @@ export async function listFields(file: MergeInput): Promise<FormField[]> {
     let field: FormField | null = null;
     const name = f.getName();
     const label = tooltip(f) ?? name;
-    if (f instanceof PDFTextField) field = { name, label, kind: 'text', value: f.getText() ?? '' };
+    if (f instanceof PDFTextField) field = { name, label, kind: 'text', value: textOf(f) };
     else if (f instanceof PDFCheckBox) field = { name, label, kind: 'checkbox', value: f.isChecked() };
     else if (f instanceof PDFRadioGroup) field = { name, label, kind: 'radio', value: f.getSelected() ?? '', options: f.getOptions() };
     else if (f instanceof PDFDropdown) field = { name, label, kind: 'dropdown', value: f.getSelected()[0] ?? '', options: f.getOptions() };
@@ -119,7 +131,12 @@ export async function fillForm(file: MergeInput, json: string, flatten: boolean,
   const looks = new DeskLooks(doc, fonts);
   /** Draws a field's text in a font that has every character of it. False when there is none, or the field is broken. */
   const draw = async (f: TextualField): Promise<boolean> => {
-    const text = shownText(f);
+    let text: string;
+    try {
+      text = shownText(f);
+    } catch {
+      return false; // Rich text with no plain copy, which pdf-lib cannot read.
+    }
     // Helvetica (WinAnsi) first. pdf-lib would quietly drop the characters it cannot write.
     charset ??= new Set((await helvetica()).getCharacterSet());
     const plain = [...text].every((c) => c === '\n' || c === '\r' || charset!.has(c.codePointAt(0)!));
@@ -149,7 +166,12 @@ export async function fillForm(file: MergeInput, json: string, flatten: boolean,
   if (flatten) {
     // Fields that were not touched still need a look before they become part of the page. One saved without a look
     // (a Hindi answer from an earlier run) must stop the lock: drawn in Helvetica, its letters would be gone for good.
-    for (const f of all) if (isTextual(f) && !viewerDrawn.includes(f) && f.needsAppearancesUpdate() && !(await draw(f))) viewerDrawn.push(f);
+    for (const f of all) {
+      if (!isTextual(f) || viewerDrawn.includes(f) || !f.needsAppearancesUpdate()) continue;
+      // pdf-lib refuses to read a rich-text field with no value. An empty one is simply empty.
+      if (f instanceof PDFTextField && !f.acroField.getValue() && !f.acroField.dict.has(PDFName.of('RV'))) f.disableRichFormatting();
+      if (!(await draw(f))) viewerDrawn.push(f);
+    }
   }
   if (viewerDrawn.length > 0) {
     // No font here can write this text, so the field keeps its value and the viewer draws it in its own font.

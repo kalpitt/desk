@@ -312,7 +312,7 @@ export const copy = {
       case 'no-fields':
         return `${file} has no fields to fill in. It may be a scan or a plain document.`;
       case 'cannot-flatten':
-        return 'Desk cannot lock answers written in Hindi yet. Turn off Lock the answers, and the PDF viewer will show them in its own font.';
+        return 'Desk cannot lock answers written in Hindi, or with emoji or other letters its fonts lack. One may already be in the form. Turn off Lock the answers, and the PDF viewer will show them in its own font.';
       case 'no-marks':
         return 'Add something to a page first: text, a white box, a box or a line.';
       case 'no-signature':
