@@ -11,7 +11,7 @@ Read this before you change anything a visitor sees. It is the one home for how 
 <!-- Same block in every product's design file. Source: governance/design/house-rules.md in Kalpit's rules repo. Change it there first, then copy it here word for word. -->
 Our own rules, learned from Apple, Google, Microsoft, IBM, Atlassian and Ant Design. Sizes are px on the web, dp on Android and pt on the Mac.
 
-1. **This product's look comes first.** Follow the rest of this file. Never bring in another company's components, colours or style.
+1. **This product's look comes first.** Follow the rest of this file. Never bring in another company's components, colours or style, unless this file names them as the base.
 2. **Use the values that exist.** A new size, colour, corner or shadow needs a reason in the PR. If two places need it, add it to this file.
 3. **Spacing comes from one scale:** 4, 8, 12, 16, 20, 24, 32, 48, 64. Use 2 only for fine alignment inside a control. Go for 4 to 8 inside a control, 12 to 16 between items in a group, 24 to 32 between groups, and 48 to 64 between page sections. Related things sit closer together than unrelated things.
 4. **Few text sizes.** Use only the sizes listed in this file. Text people need to read is never below 12 on the web, 14 on Android or 11 on the Mac.
@@ -51,11 +51,11 @@ Light only. There is no dark version, so don't add half of one.
 | `--stamp` | The stamp, and error text | 6.5 | 5.6 |
 | `--ok` | "Runs on this device" and good news | 6.9 | 6.0 |
 | `--rule` | Hairlines and dashes. Decoration only: 1.5 on white, so it can never be the only edge of a control | 1.5 | 1.3 |
-| `--card-line` | The red line on an index card | 4.3 | 3.7 |
+| `--card-line` | The red line on an index card, and the edge of the install sheet and its arrow | 4.3 | 3.7 |
 | `--marker` | Highlighter behind ink text (12.9) | | |
 | `--added`, `--removed` | Text compare, always with an underline or a strike | | |
 
-Red has two jobs, the stamp and errors. They never look alike: the stamp is big and tilted, and an error is a plain bold sentence under its field.
+Red has two jobs, the stamp and errors. They never look alike: the stamp is big and tilted, and an error is a plain bold sentence.
 
 ## Text
 
@@ -94,12 +94,14 @@ Use the shared ToolShell and these classes. A tool never brings its own.
 
 ## Motion
 
-Up to 700 ms for the ink line and up to 450 ms for the wait screen's facts are Desk's named exceptions. Everything else follows the house rules. A finished result is never held back for an animation.
+Desk's named exceptions: the ink line (up to 700 ms), the wait screen's facts (up to 450 ms), its moving dash and rocking pencil (they loop while a job runs), and the install arrow (0.9 s, three times). Everything else follows the house rules. A tool's finished result is never held back for an animation. The file card on the home page may take up to 700 ms while the line is drawn round it.
 
 ## Known gaps (measured 23 December 2026)
 
 Fix these when you touch the part, or when Kalpit asks. Delete the line once it is done.
 
-- `site.css` uses 25 different spacing values, and about a quarter of the uses are off the scale (0.35, 0.4, 0.6 and 0.9rem are the common ones). There are 21 text sizes where the table above needs 7.
-- The drag handles on Crop, Blur and Annotate (`.region-handle`, `.mark-end`) are 20px. The floor is 24px, and 44px is the target. The number boxes on Crop and Blur are a second way in.
+- `site.css` uses 25 different spacing values, and about a quarter of the uses are off the scale (0.35, 0.4, 0.6 and 0.9rem are the common ones). There are 16 text sizes where the table above needs 7.
+- The drag handles on Crop, Blur, Sign and Annotate (`.region-handle`, `.mark-end`) are 20px. The floor is 24px, and 44px is the target. The number boxes on Crop and Blur are a second way in.
+- Errors show in one line at the bottom of the tool, not next to the field that caused them.
+- A file tool shows two main buttons before a file is chosen (Choose and Run), and a result with several files has one for each file.
 - The quiet button is 36px tall and the install sheet's close button is 40px. Both should react over 44px.
