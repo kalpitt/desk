@@ -74,6 +74,17 @@ describe('Remove photo metadata: files', () => {
     expect(lines('clean.jpg', { orientation: 1, other: [] })).toEqual(['clean.jpg: no hidden data found.']);
   });
 
+  it('never says "no hidden data found" when it took out fields it has no name for', () => {
+    const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+    // One field: ImageDescription, "Hi".
+    const title = new Uint8Array([0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x0e, 0, 2, 0, 0, 0, 3, 0x48, 0x69, 0, 0, 0, 0, 0, 0]);
+    const cleaned = stripMetadata(buf(jpegWithMetadata(jpg, title, false)), 0);
+    expect(lines('a.jpg', cleaned.report)).toEqual(['a.jpg: removed', '  Also: other details written by the camera or an editor (EXIF)']);
+    // Cleaning it again finds nothing, and neither does a photo that only says which way up it goes.
+    expect(lines('a.jpg', stripMetadata(buf(cleaned.bytes), 0).report)).toEqual(['a.jpg: no hidden data found.']);
+    expect(stripMetadata(buf(jpegWithMetadata(jpg, makeExif({ orientation: 6 }), false)), 0).report.unnamed).toBeUndefined();
+  });
+
   it('a PNG loses its text notes and EXIF but keeps transparency and pixels', async () => {
     const png = new Uint8Array(storedPng(photo(40, 30, true)));
     // Insert a tEXt chunk after IHDR (8 + 25 bytes).

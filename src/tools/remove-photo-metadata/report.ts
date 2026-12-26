@@ -18,6 +18,7 @@ export function lines(name: string, r: Report): string[] {
   if (r.date) found.push(`Date and time: ${date(r.date)}`);
   if (r.software) found.push(`Software: ${r.software}`);
   if (r.owner) found.push(`Owner or copyright: ${r.owner}`);
+  if (r.unnamed) found.push('Also: other details written by the camera or an editor (EXIF)');
   for (const o of r.other) found.push(`Also: ${o}`);
   if (found.length === 0 && r.orientation === 1) return [`${name}: no hidden data found.`];
   const out = [`${name}: removed`, ...found.map((f) => `  ${f}`)];

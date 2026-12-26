@@ -39,8 +39,8 @@ export function clearLight(data: Uint8ClampedArray, dark = 150, light = 215): vo
 /** Longest side of the signature picture sent to the worker. */
 export const MAX_SIDE = 1600;
 
-/** Largest signature picture, in pixels, the same cap as the image tools (a 48-megapixel phone photo). */
-export const MAX_PICTURE_PIXELS = 50_000_000;
+/** Largest signature picture, in pixels, the same cap as the image tools (a 50-megapixel phone photo). */
+export const MAX_PICTURE_PIXELS = 51_000_000;
 
 const INK: Record<string, string> = { black: '#111111', blue: '#1a3d8f' };
 
