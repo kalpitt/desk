@@ -1,7 +1,7 @@
 // Crop PDF: real outcomes. The result opens in pdf.js (not the library that wrote it), the chosen pages show exactly
 // the picked part of the page, turned pages are cropped where the box was drawn, and the text is still there.
 // Every test file is made up here (AGENTS.md rule 3).
-
+import { degrees, PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
@@ -12,6 +12,27 @@ import { parsePages } from '../../src/tools/rotate-pdf/pages.ts';
 import { pdfWithText } from '../support/pdf-text.ts';
 import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
 import { hostileFiles } from '../fixtures/hostile.ts';
+
+interface PageSpec {
+  media?: [number, number, number, number];
+  crop?: [number, number, number, number];
+  rotate?: number;
+}
+
+async function makeDoc(specs: PageSpec[]): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  for (const [i, s] of specs.entries()) {
+    const [x0, y0, x1, y1] = s.media ?? [0, 0, 300, 400];
+    const page = doc.addPage([x1 - x0, y1 - y0]);
+    page.setMediaBox(x0, y0, x1 - x0, y1 - y0);
+    if (s.crop) page.setCropBox(s.crop[0], s.crop[1], s.crop[2] - s.crop[0], s.crop[3] - s.crop[1]);
+    // Helvetica cannot draw ₹ or Hindi; the Hindi and ₹ test below uses pdfWithText instead.
+    page.drawText(`Page ${i + 1}`, { x: x0 + 20, y: y1 - 50, size: 14, font });
+    if (s.rotate) page.setRotation(degrees(s.rotate));
+  }
+  return doc.save();
+}
 
 const opened: { destroy(): Promise<void> }[] = [];
 afterEach(async () => {
@@ -57,6 +78,13 @@ describe('Crop PDF', () => {
     ]);
     expect(await extractText(await open(r.bytes), parsePages(''), true)).toBe(await extractText(await open(before), parsePages(''), true));
     expect(await extractText(await open(r.bytes), parsePages('1'), false)).toBe(lines.join('\n'));
+  });
+
+  it('crops a turned page where the box was drawn on screen', async () => {
+    // A 300 by 400 page turned a quarter clockwise is seen as 400 wide and 300 tall, its top on the right. Keep its
+    // left half on screen, which is the bottom half of the page in the file.
+    const r = await cropPdf({ name: 'turned.pdf', bytes: await makeDoc([{ rotate: 90 }]) }, 0, area(0, 0, 200, 300, 400, 300), parsePages(''));
+    expect(await views(r.bytes)).toEqual([[0, 0, 300, 200]]);
   });
 
   it('handles every hostile file with a code, never a crash', async () => {

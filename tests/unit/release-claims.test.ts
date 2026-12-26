@@ -8,7 +8,7 @@ describe('pdf.js cannot run code from a PDF', () => {
   // pdf.js once compiled PDF functions with new Function (isEvalSupported, CVE-2024-4367). The version we ship has
   // no such path and no such option, so there is nothing to turn off; this fails if a pdf.js update brings it back.
   it('the shipped pdf.js has no eval path and no isEvalSupported option', () => {
-    for (const file of ['node_modules/pdfjs-dist/build/pdf.mjs', 'node_modules/pdfjs-dist/build/pdf.worker.mjs']) {
+    for (const file of ['node_modules/pdfjs-dist/legacy/build/pdf.mjs', 'node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs']) {
       const code = read(file);
       expect(code, file).not.toMatch(/isEvalSupported|new Function\(|\beval\(/);
     }
@@ -26,5 +26,34 @@ describe('camera', () => {
     const headers = read('public/_headers');
     expect(headers.match(/camera=\(self\)/g)).toHaveLength(1);
     expect(headers).toMatch(/\/qr-code-scanner\n {2}! Permissions-Policy\n {2}Permissions-Policy: [^\n]*camera=\(self\)/);
+  });
+});
+
+describe('PDF tools in older browsers', () => {
+  // The normal pdf.js build needs Chrome 145 or Safari 26.2. On an older phone every PDF tool stopped without a word,
+  // though the build promises Safari 16.4. The newest browsers, which the browser tests use, cannot show that.
+  it('every tool that reads PDFs with pdf.js uses its build for older browsers', () => {
+    const files = readdirSync(new URL('../../src', import.meta.url), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts'));
+    for (const f of files) {
+      const code = read(`src/${f}`).replace(/^import type .*$/gm, '');
+      expect(code, f).not.toMatch(/from 'pdfjs-dist(?:'|\/build)/);
+    }
+  });
+
+  it('older-browsers.ts gives Promise.withResolvers where the browser has none', async () => {
+    const added = Promise as unknown as { withResolvers: () => { promise: Promise<unknown>; resolve: (v: unknown) => void; reject: (e: unknown) => void } };
+    const own = added.withResolvers;
+    Reflect.deleteProperty(Promise, 'withResolvers');
+    try {
+      await import('../../src/tools/merge-pdf/older-browsers.ts');
+      const a = added.withResolvers();
+      a.resolve(7);
+      expect(await a.promise).toBe(7);
+      const b = added.withResolvers();
+      b.reject(new Error('no'));
+      await expect(b.promise).rejects.toThrow('no');
+    } finally {
+      added.withResolvers = own;
+    }
   });
 });

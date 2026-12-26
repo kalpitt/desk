@@ -9,10 +9,10 @@
     "tests": 2
   },
   "blur-image": {
-    "tests": 3
+    "tests": 5
   },
   "case-converter": {
-    "tests": 2
+    "tests": 3
   },
   "compress-image": {
     "tests": 4
@@ -24,28 +24,28 @@
     "tests": 2
   },
   "create-zip": {
-    "tests": 2
+    "tests": 5
   },
   "crop-image": {
     "tests": 2
   },
   "crop-pdf": {
-    "tests": 3
+    "tests": 4
   },
   "csv-json": {
-    "tests": 3
+    "tests": 8
   },
   "extract-zip": {
     "tests": 6
   },
   "fill-pdf-form": {
-    "tests": 3
+    "tests": 6
   },
   "find-and-replace": {
     "tests": 2
   },
   "hash-generator": {
-    "tests": 2
+    "tests": 3
   },
   "jpg-to-pdf": {
     "tests": 3
@@ -57,7 +57,7 @@
     "tests": 2
   },
   "jwt-decoder": {
-    "tests": 2
+    "tests": 3
   },
   "merge-pdf": {
     "tests": 3
@@ -69,16 +69,16 @@
     "tests": 3
   },
   "pdf-to-jpg": {
-    "tests": 2
+    "tests": 3
   },
   "pdf-to-text": {
-    "tests": 2
+    "tests": 3
   },
   "png-to-jpg": {
     "tests": 2
   },
   "protect-pdf": {
-    "tests": 2
+    "tests": 3
   },
   "qr-code-generator": {
     "tests": 2
@@ -108,19 +108,19 @@
     "tests": 2
   },
   "sign-pdf": {
-    "tests": 3
+    "tests": 4
   },
   "sort-lines": {
-    "tests": 3
+    "tests": 4
   },
   "split-pdf": {
-    "tests": 3
+    "tests": 5
   },
   "text-compare": {
     "tests": 2
   },
   "unit-converter": {
-    "tests": 2
+    "tests": 4
   },
   "unix-timestamp": {
     "tests": 2

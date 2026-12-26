@@ -1,19 +1,24 @@
 // JWT decoder: shows the header and payload of a JSON Web Token and its times in plain words.
 // It never checks the signature (that needs the key). Our own few lines, no library. Pure, so it can be tested.
 
+import { processJson, readableStrings } from '../json-formatter/json.ts';
+
 export type JwtResult = { ok: true; report: string } | { ok: false; at: number };
 
 const TIME_CLAIMS: Record<string, string> = { exp: 'Expires', nbf: 'Not valid before', iat: 'Issued' };
 
 /** Decode one base64url part (no padding, - and _) as UTF-8 JSON. On failure, the position of the problem. */
-function part(start: number, s: string): { ok: true; json: unknown } | { ok: false; at: number } {
+function part(start: number, s: string): { ok: true; json: unknown; shown: string } | { ok: false; at: number } {
   const bad = s.search(/[^A-Za-z0-9_-]/);
   if (bad !== -1) return { ok: false, at: start + bad };
   if (s.length % 4 === 1) return { ok: false, at: start + s.length };
   try {
     const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4));
     const text = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
-    return { ok: true, json: JSON.parse(text) as unknown };
+    // Shown from the text itself: a parsed 12345678901234567890 would already be rounded to ...68000.
+    const shown = processJson(text, 'format', '  ');
+    if (!shown.ok) return { ok: false, at: start };
+    return { ok: true, json: JSON.parse(text) as unknown, shown: readableStrings(shown.text) };
   } catch {
     return { ok: false, at: start };
   }
@@ -56,7 +61,7 @@ export function decodeJwt(input: string, now = Math.floor(Date.now() / 1000)): J
   if (!header.ok) return header;
   const payload = part(lead + h.length + 1, p);
   if (!payload.ok) return payload;
-  const lines = ['Header', JSON.stringify(header.json, null, 2), '', 'Payload', JSON.stringify(payload.json, null, 2)];
+  const lines = ['Header', header.shown, '', 'Payload', payload.shown];
   if (payload.json && typeof payload.json === 'object') {
     const claims = payload.json as Record<string, unknown>;
     const times = Object.entries(TIME_CLAIMS).filter(([k]) => typeof claims[k] === 'number');

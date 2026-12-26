@@ -19,4 +19,16 @@ describe('unit converter', () => {
     expect(conv(1, 'data', 'tb', 'gib')).toBe(931.322574615);
     expect(conv(1, 'data', 'b', 'bit')).toBe(8);
   });
+
+  it('converts temperatures, including -40 where Celsius and Fahrenheit meet', () => {
+    expect(conv(100, 'temperature', 'c', 'f')).toBe(212);
+    expect(conv(-40, 'temperature', 'c', 'f')).toBe(-40);
+    expect(conv(98.6, 'temperature', 'f', 'c')).toBe(37);
+    expect(conv(0, 'temperature', 'k', 'c')).toBe(-273.15);
+  });
+
+  it('gives a plain 0, not a speck left by the arithmetic', () => {
+    const t = CATEGORIES.find((c) => c.id === 'temperature')!;
+    for (const [v, from, to] of [[-459.67, 'f', 'k'], [32, 'f', 'c'], [-273.15, 'c', 'k'], [255.37222222222222, 'k', 'f']] as const) expect(convert(v, t, from, to), `${v} ${from}`).toBe(0);
+  });
 });

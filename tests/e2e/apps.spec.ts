@@ -123,3 +123,39 @@ test.describe('installed apps without internet', () => {
     await expectClean(page, w);
   });
 });
+
+test('every tool opens offline once installed, with every file it needs', async ({ page, context }, info) => {
+  // One browser is enough for this sweep: it checks the build's file lists, not the browser.
+  if (info.project.name !== 'chromium') return;
+  test.setTimeout(300_000);
+  const w = await watch(page);
+  const p = plan();
+  const tools = Object.keys(p.apps).filter((a) => a !== 'desk');
+  expect(tools.length).toBeGreaterThanOrEqual(50);
+  await page.goto('/word-counter');
+  await install(page, 'word-counter');
+  for (const t of tools) {
+    const saved = await page.evaluate(async (app) => {
+      const reg = await navigator.serviceWorker.ready;
+      return new Promise<boolean>((resolve) => {
+        const ch = new MessageChannel();
+        ch.port1.onmessage = (e: MessageEvent<{ ok?: boolean }>) => resolve(e.data?.ok === true);
+        reg.active!.postMessage({ type: 'save', app }, [ch.port2]);
+      });
+    }, t);
+    expect(saved, t).toBe(true);
+  }
+  await context.setOffline(true);
+  for (const t of tools) {
+    await page.goto(`/${t}`);
+    await ready(page);
+    // Every file on the tool's list comes from the device: scripts, workers, WebAssembly and fonts.
+    const failed = await page.evaluate(async (files) => {
+      const bad: string[] = [];
+      for (const f of files) if (!(await fetch(f).catch(() => null))?.ok) bad.push(f);
+      return bad;
+    }, p.apps[t]!);
+    expect(failed, t).toEqual([]);
+  }
+  await expectClean(page, w);
+});

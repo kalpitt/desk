@@ -7,6 +7,12 @@ const token = (payload: unknown, header: unknown = { alg: 'HS256', typ: 'JWT' })
 const NOW = 1_800_000_000; // 2027-01-15 08:00:00 UTC
 
 describe('JWT decoder', () => {
+  it('shows long IDs digit for digit, and escaped letters as letters', () => {
+    const payload = Buffer.from('{"id":12345678901234567890,"rate":1.10,"name":"\\u0915"}').toString('base64url');
+    const r = decodeJwt(`${b64url({ alg: 'none' })}.${payload}.`, NOW);
+    expect(r.ok && r.report).toContain('{\n  "id": 12345678901234567890,\n  "rate": 1.10,\n  "name": "क"\n}');
+  });
+
   it('points at the problem in a broken or encrypted token', () => {
     expect(decodeJwt('abc.def', NOW)).toEqual({ ok: false, at: 7 });
     expect(decodeJwt('a.b.c.d.e', NOW)).toEqual({ ok: false, at: 5 });

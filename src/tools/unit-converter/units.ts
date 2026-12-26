@@ -136,16 +136,32 @@ function fromKelvin(k: number, unit: string): number {
 }
 
 export function convert(value: number, category: Category, from: string, to: string): number {
-  if (category.id === 'temperature') return fromKelvin(toKelvin(value, from), to);
+  if (from === to) return value;
+  if (category.id === 'temperature') {
+    // Adding and taking away 273.15 leaves specks such as 0.00000000000006 where the answer is 0.
+    const t = fromKelvin(toKelvin(value, from), to);
+    return Math.abs(t) < 1e-10 ? 0 : t;
+  }
   const f = category.units.find((u) => u.id === from)?.factor;
   const t = category.units.find((u) => u.id === to)?.factor;
   if (f === undefined || t === undefined) throw new RangeError('unknown unit');
   return (value * f) / t;
 }
 
-/** Read "1,00,000", "2.5", "-40" or "1e3". Null when it is not a number. */
+/** Digits in groups of three (1,000,000) or Indian style (10,00,000), split by the same comma, space or _ throughout. */
+const GROUPED = /^[-+]?(?:\d{1,3}([,_ ])\d{3}(?:\1\d{3})*|\d{1,2}([,_ ])(?:\d{2}\2)+\d{3})(?![\d,_ ])/;
+
+/**
+ * Read "1,00,000", "2.5", "-40", "५०" or "1e3". Null when it is not a number. "12,5" and "5 6" are refused rather than
+ * read as 125 and 56: the comma may be somebody's decimal point.
+ */
 export function parseNumber(raw: string): number | null {
-  const s = raw.trim().replace(/(?<=\d)[,_ ](?=\d)/g, '').replace(/^−/, '-');
+  let s = raw
+    .trim()
+    .replace(/[\u00a0\u2009\u202f]/g, ' ')
+    .replace(/[०-९]/g, (c) => String(c.charCodeAt(0) - 0x966))
+    .replace(/^−/, '-');
+  s = s.replace(GROUPED, (m) => m.replace(/[,_ ]/g, ''));
   if (!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(s)) return null;
   const n = Number(s);
   return Number.isFinite(n) ? n : null;

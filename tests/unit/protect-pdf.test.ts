@@ -3,7 +3,8 @@
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, it } from 'vitest';
-import { protectPdf } from '../../src/tools/protect-pdf/protect.ts';
+import { ToolError } from '../../src/shell/errors.ts';
+import { checkPasswords, protectPdf } from '../../src/tools/protect-pdf/protect.ts';
 
 async function makeDoc(): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -27,6 +28,25 @@ async function open(bytes: Uint8Array, password?: string): Promise<string[]> {
     await task.destroy();
   }
 }
+
+function codeOf(fn: () => unknown): string {
+  try {
+    fn();
+  } catch (e) {
+    return e instanceof ToolError ? e.code : String(e);
+  }
+  return 'no error';
+}
+
+describe('passwords', () => {
+  it('must be typed twice the same, and not be empty or too long', () => {
+    expect(checkPasswords('river horse 42', 'river horse 42')).toBe('river horse 42');
+    expect(codeOf(() => checkPasswords('', ''))).toBe('no-input');
+    expect(codeOf(() => checkPasswords('abc', 'abd'))).toBe('passwords-differ');
+    expect(codeOf(() => checkPasswords('x'.repeat(128), 'x'.repeat(128)))).toBe('too-long');
+    expect(checkPasswords('x'.repeat(127), 'x'.repeat(127))).toHaveLength(127);
+  });
+});
 
 describe('protecting', () => {
   it('pdf.js cannot open the file without the password, and reads every page with it', async () => {

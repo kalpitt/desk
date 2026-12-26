@@ -5,7 +5,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
 import { parsePages } from '../../src/tools/rotate-pdf/pages.ts';
-import { splitPdf } from '../../src/tools/split-pdf/split.ts';
+import { partsFor, splitPdf } from '../../src/tools/split-pdf/split.ts';
 import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
 import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
 
@@ -39,6 +39,17 @@ async function errorOf(p: Promise<unknown>): Promise<string> {
     return e instanceof ToolError ? `${e.code}@${e.fileIndex}` : `unexpected: ${String(e)}`;
   }
 }
+
+describe('Split PDF: plans', () => {
+  it('every N pages, with a shorter last part', () => {
+    expect(partsFor({ mode: 'every', size: 3 }, 7, 0).map((p) => p.label)).toEqual(['pages-1-3', 'pages-4-6', 'page-7']);
+    expect(partsFor({ mode: 'every', size: 1 }, 3, 0).map((p) => p.pages)).toEqual([[0], [1], [2]]);
+  });
+
+  it('chosen pages go into one part, in the order typed', () => {
+    expect(partsFor({ mode: 'pick', ranges: parsePages('5, 2-3') }, 6, 0)).toEqual([{ pages: [4, 1, 2], label: 'pages-5-2-3' }]);
+  });
+});
 
 describe('Split PDF: files', () => {
   it('each part holds exactly its pages, text still selectable', async () => {
