@@ -245,6 +245,15 @@ describe('hidden layers stay hidden', () => {
     expect(await secrets(out)).toEqual(['SECRETTEXT1']);
   });
 
+  it('a list of layers that holds itself is refused, and does not hang', async () => {
+    const doc = await layered((shown) => ({ OFF: [shown] }));
+    const loop = await PDFDocument.load(doc);
+    const list = loop.context.nextRef();
+    loop.context.assign(list, loop.context.obj([list, list]));
+    loop.catalog.lookup(N('OCProperties'), PDFDict).lookup(N('D'), PDFDict).set(N('Order'), list);
+    await expect(organizePdf(input(await loop.save()), '1')).rejects.toMatchObject({ code: 'too-complex' });
+  });
+
   it('when the file hides every layer except those it lists', async () => {
     const doc = await layered((shown) => ({ BaseState: 'OFF', ON: [shown] }));
     expect(await offLayers((await organizePdf(input(doc), '2,1')).bytes)).toEqual(['Draft stamp']);

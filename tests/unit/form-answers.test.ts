@@ -47,6 +47,7 @@ describe('answers the viewer draws', () => {
       const form = doc.getForm().acroForm;
       form.dict.set(N('DR'), doc.context.obj({ Font: { F1: { Type: 'Font', Subtype: 'Type1', BaseFont: font } } }));
       form.dict.set(N('DA'), PDFString.of(`/F1 ${size} Tf 0 g`));
+      form.dict.set(N('Q'), doc.context.obj(size === 14 ? 2 : 1));
       const [one, two] = doc.getForm().getFields().map((f) => f.acroField.dict);
       one!.delete(N('DA'));
       for (const w of doc.getForm().getFields()[0]!.acroField.getWidgets()) w.dict.delete(N('DA'));
@@ -59,6 +60,9 @@ describe('answers the viewer draws', () => {
       const [, name, size] = /\/(\S+) (\d+) Tf/.exec(f.acroField.getDefaultAppearance() ?? f.acroField.getParent()?.getDefaultAppearance() ?? '')!;
       return `${fonts.lookup(N(name!), PDFDict).get(N('BaseFont'))} ${size}`;
     });
+    // Centred in the first file, on the right in the second.
+    const sides = out.catalog.lookup(N('AcroForm'), PDFDict).lookup(N('Fields'), PDFArray).asArray().map((f) => String(out.context.lookup(f, PDFDict).get(N('Q'))));
+    expect(sides).toEqual(['1', '2']);
     expect(looks).toEqual(['/Courier 11', '/Courier 8', '/Times-Roman 14', '/Times-Roman 8']);
   });
 

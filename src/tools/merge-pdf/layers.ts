@@ -2,6 +2,7 @@
 // whole file, not on the pages, so copied pages alone would show everything: a hidden draft stamp, a second language,
 // a price list. pdf-lib copies the layers that the pages use; this carries the on and off list over to them.
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNull, PDFNumber, PDFRef, type PDFObject } from '@cantoo/pdf-lib';
+import { ToolError } from '../../shell/errors.ts';
 
 const N = (s: string) => PDFName.of(s);
 /** Written on each layer before copying, to find its copy. Never saved. */
@@ -9,6 +10,8 @@ const TAG = N('DeskLayer');
 /** The lists of layers in the file's settings that are kept, and how deep the layer tree in /Order may go. */
 const LISTS = ['OFF', 'Order', 'RBGroups', 'Locked', 'AS'] as const;
 const MAX_DEPTH = 32;
+/** Most entries copied from one file's settings. A hostile list can hold itself twice, which would never end. */
+const MAX_ENTRIES = 100_000;
 
 /** Tags the layers of an opened file. Returns their references; the tag is the place in this list. */
 export function markLayers(doc: PDFDocument): PDFRef[] {
@@ -43,9 +46,11 @@ export function carryLayers(out: PDFDocument, doc: PDFDocument, layers: readonly
   const settings = from.lookup((from.lookup(doc.catalog.get(N('OCProperties'))) as PDFDict).get(N('D')));
   const read = (key: string): PDFObject | undefined => (settings instanceof PDFDict ? from.lookup(settings.get(N(key))) : undefined);
 
+  let entries = 0;
   // Copies a list, dropping layers that no copied page uses.
   const copy = (obj: PDFObject | undefined, depth: number, tree = false): PDFObject | undefined => {
     if (obj instanceof PDFRef && copyOf.has(obj)) return copyOf.get(obj);
+    if (++entries > MAX_ENTRIES) throw new ToolError('too-complex');
     const value = from.lookup(obj);
     if (value === undefined || value === PDFNull || depth > MAX_DEPTH) return undefined;
     if (value instanceof PDFArray) {

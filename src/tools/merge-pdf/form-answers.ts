@@ -86,6 +86,8 @@ export function carryForm(out: PDFDocument, doc: PDFDocument, first: number): vo
   // Two merged files can both call a font "F1" and mean different ones, so a later one gets a new name.
   const renamed = new Map<PDFName, PDFName>();
   const common = doc.context.lookup(form.get(N('DA')));
+  /** Left, centred or right. */
+  const side = doc.context.lookup(form.get(N('Q')));
   const used = new Set([...namesIn(common), ...[...tops].flatMap((ref) => [...stylesUnder(to.lookup(ref, PDFDict))].flatMap((f) => namesIn(f.lookup(N('DA')))))]);
   if (fonts instanceof PDFDict) {
     for (const [name, font] of fonts.entries()) {
@@ -100,6 +102,7 @@ export function carryForm(out: PDFDocument, doc: PDFDocument, first: number): vo
   for (const ref of tops) {
     const top = to.lookup(ref, PDFDict);
     if (common && !top.has(N('DA'))) top.set(N('DA'), common.clone(to));
+    if (side && !top.has(N('Q'))) top.set(N('Q'), side.clone(to));
     if (renamed.size > 0) for (const field of stylesUnder(top)) renameFonts(field, renamed);
   }
 }
