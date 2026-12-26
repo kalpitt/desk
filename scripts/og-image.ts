@@ -1,6 +1,6 @@
 // Draws public/og.png: the 1200 x 630 picture that WhatsApp, Instagram, LinkedIn and X show when a Desk link is shared.
 // Run after changing the drawing below: node scripts/og-image.ts
-// It needs Playwright's Chromium. tests/unit/og-image.test.ts fails when the picture no longer matches this drawing.
+// It needs Playwright's Chromium. No test checks the picture: run this again after changing the drawing.
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';

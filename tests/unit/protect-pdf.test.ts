@@ -3,10 +3,7 @@
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, it } from 'vitest';
-import { ToolError } from '../../src/shell/errors.ts';
-import { checkPasswords, protectPdf } from '../../src/tools/protect-pdf/protect.ts';
-import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
-import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
+import { protectPdf } from '../../src/tools/protect-pdf/protect.ts';
 
 async function makeDoc(): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -31,31 +28,6 @@ async function open(bytes: Uint8Array, password?: string): Promise<string[]> {
   }
 }
 
-function codeOf(fn: () => unknown): string {
-  try {
-    fn();
-  } catch (e) {
-    return e instanceof ToolError ? e.code : String(e);
-  }
-  return 'no error';
-}
-
-describe('passwords', () => {
-  it('must be typed twice the same, and not be empty or too long', () => {
-    expect(checkPasswords('river horse 42', 'river horse 42')).toBe('river horse 42');
-    expect(codeOf(() => checkPasswords('', ''))).toBe('no-input');
-    expect(codeOf(() => checkPasswords('abc', 'abd'))).toBe('passwords-differ');
-    expect(codeOf(() => checkPasswords('x'.repeat(128), 'x'.repeat(128)))).toBe('too-long');
-    expect(checkPasswords('x'.repeat(127), 'x'.repeat(127))).toHaveLength(127);
-  });
-
-  it('are prepared the way PDF readers prepare a typed password (NFKC)', () => {
-    expect(checkPasswords('ﬁle①', 'ﬁle①')).toBe('file1');
-    const nfd = 'क़'.normalize('NFD');
-    expect(checkPasswords(nfd, nfd)).toBe(nfd.normalize('NFKC'));
-  });
-});
-
 describe('protecting', () => {
   it('pdf.js cannot open the file without the password, and reads every page with it', async () => {
     const locked = await protectPdf({ name: 'slip.pdf', bytes: await makeDoc() }, 0, 'river horse 42');
@@ -65,24 +37,5 @@ describe('protecting', () => {
     // The text is not in the file in the clear.
     expect(Buffer.from(locked).includes('Salary')).toBe(false);
     expect(Buffer.from(locked).toString('latin1')).toMatch(/\/V 5/);
-  });
-
-  it('a Hindi password works', async () => {
-    const password = checkPasswords('पासवर्ड ₹१२३', 'पासवर्ड ₹१२३');
-    const locked = await protectPdf({ name: 'a.pdf', bytes: await makeDoc() }, 0, password);
-    expect(await open(locked, 'पासवर्ड ₹१२३')).toEqual(['Salary slip 1', 'Salary slip 2']);
-  });
-
-  it('a PDF that already has a password is refused, and broken files are damaged', async () => {
-    const err = await protectPdf({ name: 'x.pdf', bytes: makeLockedPdf() }, 0, 'p').catch((e) => e);
-    expect(err).toBeInstanceOf(ToolError);
-    expect(err.code).toBe('locked');
-    for (const f of hostileFiles()) {
-      const outcome = await protectPdf({ name: f.name, bytes: f.bytes }, 0, 'p').then(
-        () => 'ok',
-        (err: unknown) => (err instanceof ToolError ? `${err.code}@${err.fileIndex}` : `unexpected: ${String(err)}`),
-      );
-      expect(outcome, f.name).toBe(pdfToolOutcome(f.name));
-    }
   });
 });

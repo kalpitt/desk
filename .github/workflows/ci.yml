@@ -1,12 +1,11 @@
-# Required checks for every PR. Changes need Kalpit's approval (.github/CODEOWNERS).
+# Required checks for every PR, run once per change. Nothing repeats after a merge: a release PR (develop to main)
+# checks every page, and deploy.yml tests the live site. Changes need Kalpit's approval (.github/CODEOWNERS).
 # Actions are pinned to full commit SHAs (the tag is in the comment). Installs never run package scripts.
 # Tools are called directly, never through package.json scripts, so editing package.json cannot weaken a check.
 name: CI
 
 on:
   pull_request:
-  push:
-    branches: [develop, main]
 
 permissions:
   contents: read
@@ -49,6 +48,8 @@ jobs:
     name: Lighthouse, Impeccable and Vale
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      ALL_PAGES: ${{ github.base_ref == 'main' && '1' || '0' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

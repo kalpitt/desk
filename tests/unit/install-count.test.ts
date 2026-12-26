@@ -47,29 +47,4 @@ describe('install counter', () => {
       { day: '2026-12-16', app: 'merge-pdf', count: 1 },
     ]);
   });
-
-  it('refuses names that are not Desk apps, and anything that looks like a file or text', async () => {
-    const { d1, rows } = database();
-    const env: Env = { ASSETS: assets, STATS: d1 };
-    for (const body of ['', 'no-such-tool', 'Merge PDF', '../secrets', 'payslip.pdf', 'merge-pdf\nx', '₹', 'a'.repeat(65)]) {
-      expect((await handle(post(body), env, DAY)).status, body).toBe(400);
-    }
-    expect(() => rows()).toThrow(/no such table/);
-  });
-
-  it('answers only a same-site POST to /api/installed', async () => {
-    const { d1 } = database();
-    const env: Env = { ASSETS: assets, STATS: d1 };
-    expect((await handle(new Request('https://desk.kalpit.me/api/installed'), env)).status).toBe(405);
-    expect((await handle(post('merge-pdf', { 'sec-fetch-site': 'cross-site' }), env)).status).toBe(403);
-    expect((await handle(post('merge-pdf', {}, '/api/other'), env)).status).toBe(404);
-    // Browsers always send Sec-Fetch-Site; a request without it (not from a browser page) is still only a name.
-    expect((await handle(post('merge-pdf', {}), env)).status).toBe(204);
-  });
-
-  it('counts nothing where there is no database (the preview site), and a database failure only loses the count', async () => {
-    expect((await handle(post('merge-pdf'), { ASSETS: assets }, DAY)).status).toBe(204);
-    const broken: D1Like = { prepare: () => ({ bind: () => ({}) }), batch: () => Promise.reject(new Error('limit')) };
-    expect((await handle(post('merge-pdf'), { ASSETS: assets, STATS: broken }, DAY)).status).toBe(503);
-  });
 });

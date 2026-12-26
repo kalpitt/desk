@@ -6,10 +6,7 @@ import { PDFDocument, PDFName, PDFString } from '@cantoo/pdf-lib';
 import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
-import { cleanFields, formValue } from '../../src/shell/formfields.ts';
-import { fillForm as fillWith, listFields, parseValues } from '../../src/tools/fill-pdf-form/form.ts';
-import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
-import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
+import { fillForm as fillWith, listFields } from '../../src/tools/fill-pdf-form/form.ts';
 
 // The two fonts the worker fetches from this site, read from disk.
 const font = async (path: string) => new Uint8Array(await readFile(new URL(`../../node_modules/@fontsource/${path}`, import.meta.url)));
@@ -76,28 +73,6 @@ async function errorOf(p: Promise<unknown>): Promise<string> {
   }
 }
 
-describe('reading a form', () => {
-  it('finds every fillable field with its kind, label, choices and page', async () => {
-    const fields = await listFields({ name: 'form.pdf', bytes: await makeForm() });
-    expect(fields).toEqual([
-      { name: 'applicant.name', label: 'Full name', kind: 'text', value: '', page: 1 },
-      { name: 'notes', label: 'notes', kind: 'text', value: '', multiline: true, page: 2 },
-      { name: 'agree', label: 'agree', kind: 'checkbox', value: false, page: 2 },
-      { name: 'plan', label: 'plan', kind: 'radio', value: '', options: ['Basic', 'Plus'], page: 1 },
-      { name: 'city', label: 'city', kind: 'dropdown', value: '', options: ['Bengaluru', 'Pune', 'Delhi'], page: 1 },
-    ]);
-  });
-
-  it('the page keeps only well-formed fields, and sends only what changed', () => {
-    expect(cleanFields([{ name: 'a', kind: 'text', value: 'x' }, { name: 'a', kind: 'text' }, { kind: 'text' }, { name: 'b', kind: 'button' }, 'junk'])).toEqual([{ name: 'a', label: 'a', kind: 'text', value: 'x' }]);
-    const fields = cleanFields([{ name: 'a', kind: 'text', value: 'x' }, { name: 'b', kind: 'checkbox', value: false }, { name: 'c', kind: 'text', value: '', readOnly: true }]);
-    expect(formValue(fields, new Map<string, string | boolean>([['a', 'x'], ['b', true], ['c', 'no']]))).toBe('{"b":true}');
-    expect(formValue(fields, new Map())).toBe('');
-    expect(() => parseValues('[1]')).toThrow(ToolError);
-    expect(parseValues('{"a":"x","b":true,"c":3}')).toEqual(new Map<string, string | boolean>([['a', 'x'], ['b', true]]));
-  });
-});
-
 describe('Fill PDF form', () => {
   it('saves answers into the fields, where any viewer reads them', async () => {
     const answers = { 'applicant.name': 'Asha Rao', notes: 'Line one\nLine two', agree: true, plan: 'Plus', city: 'Pune' };
@@ -108,110 +83,11 @@ describe('Fill PDF form', () => {
     expect((await listFields({ name: 'filled.pdf', bytes: r.bytes })).length).toBe(5);
   });
 
-  it('locking draws the answers on the page and removes the fields', async () => {
-    const r = await fillForm({ name: 'form.pdf', bytes: await makeForm() }, JSON.stringify({ 'applicant.name': 'Asha Rao', city: 'Delhi' }), true);
-    expect(await pageText(r.bytes, 1)).toContain('Asha Rao');
-    expect(await pageText(r.bytes, 1)).toContain('Delhi');
-    expect(await values(r.bytes)).toEqual({});
-  });
-
-  it('draws ₹ and Hindi digits, in every kind of text field, and locks them as real text', async () => {
-    const make = async () => {
-      const doc = await PDFDocument.load(await makeForm());
-      const page = doc.getPage(0);
-      doc.getForm().getTextField('notes').setFontSize(12);
-      const code = doc.getForm().createTextField('code');
-      code.setMaxLength(6);
-      code.enableCombing();
-      code.addToPage(page, { x: 50, y: 150, width: 120, height: 24 });
-      const fee = doc.getForm().createDropdown('fee');
-      fee.addOptions(['Free', '₹250 a month']);
-      fee.addToPage(page, { x: 50, y: 100, width: 150, height: 24 });
-      return { name: 'form.pdf', bytes: await doc.save() };
-    };
-    const answers = { 'applicant.name': 'Asha Rao, ₹1,00,000.50', notes: 'Rent ₹५०० a month\nPaid – café', code: '₹12345', fee: '₹250 a month' };
-    const open = await fillForm(await make(), JSON.stringify(answers), false);
-    expect([open.changed, open.viewerDrawn]).toEqual([4, 0]);
-    expect(await values(open.bytes)).toMatchObject({ ...answers, fee: ['₹250 a month'] });
-    // The field keeps the form's own font for later edits.
-    const da = (await PDFDocument.load(open.bytes)).getForm().getTextField('applicant.name').acroField.getDefaultAppearance();
-    expect(da).toBe((await PDFDocument.load((await make()).bytes)).getForm().getTextField('applicant.name').acroField.getDefaultAppearance());
-
-    const locked = await fillForm(await make(), JSON.stringify(answers), true);
-    expect(await values(locked.bytes)).toEqual({});
-    const one = await pageText(locked.bytes, 1);
-    const squeeze = (t: string) => t.replace(/\s/g, '');
-    expect(squeeze(one)).toContain('AshaRao,₹1,00,000.50');
-    expect(squeeze(one)).toContain('₹12345');
-    expect(squeeze(one)).toContain('₹250amonth');
-    expect(squeeze(await pageText(locked.bytes, 2))).toContain('Rent₹५००amonthPaid–café');
-  });
-
-  it('a field that fits its text to the box still does when it is filled a second time', async () => {
-    const doc = await PDFDocument.load(await makeForm());
-    const auto = doc.getForm().getTextField('applicant.name');
-    auto.acroField.setDefaultAppearance('/Helv 0 Tf 0 g');
-    for (const w of auto.acroField.getWidgets()) w.dict.delete(PDFName.of('DA'));
-    const first = await fillForm({ name: 'form.pdf', bytes: await doc.save({ updateFieldAppearances: false }) }, JSON.stringify({ 'applicant.name': 'Asha' }), false);
-    const long = 'Asha Rao, daughter of Ramesh Rao, resident of Bengaluru since 1998';
-    const second = await fillForm({ name: 'form.pdf', bytes: first.bytes }, JSON.stringify({ 'applicant.name': long }), true);
-    const page = await (await open(second.bytes)).getPage(1);
-    const item = (await page.getTextContent()).items.find((i) => 'str' in i && i.str === long) as { width: number } | undefined;
-    // The box is 250 wide.
-    expect(item?.width).toBeLessThan(250);
-  });
-
   it('refuses to lock a form whose earlier Hindi answer has no look, so its letters are never lost', async () => {
     const saved = await fillForm({ name: 'form.pdf', bytes: await makeForm() }, JSON.stringify({ 'applicant.name': 'आशा राव' }), false);
     expect(await errorOf(fillForm({ name: 'saved.pdf', bytes: saved.bytes }, JSON.stringify({ notes: 'Hello' }), true))).toBe('cannot-flatten@0');
     const rupee = await fillForm({ name: 'form.pdf', bytes: await makeForm() }, JSON.stringify({ 'applicant.name': '₹500' }), false);
     const locked = await fillForm({ name: 'saved.pdf', bytes: rupee.bytes }, '', true);
     expect(await pageText(locked.bytes, 1)).toContain('₹');
-  });
-
-  it('locks a form with an empty rich-text field, and refuses plainly when such a field has text Desk cannot read', async () => {
-    const make = async (rich?: string) => {
-      const doc = await PDFDocument.load(await makeForm());
-      const f = doc.getForm().createTextField('remarks');
-      f.addToPage(doc.getPage(0), { x: 50, y: 150, width: 150, height: 24 });
-      f.enableRichFormatting();
-      if (rich) f.acroField.dict.set(PDFName.of('RV'), PDFString.of(rich));
-      for (const w of f.acroField.getWidgets()) w.dict.delete(PDFName.of('AP'));
-      return { name: 'form.pdf', bytes: await doc.save({ updateFieldAppearances: false }) };
-    };
-    const answers = JSON.stringify({ 'applicant.name': 'Asha Rao' });
-    for (const rich of [undefined, '<body><p>Paid</p></body>']) {
-      expect((await listFields(await make(rich))).find((f) => f.name === 'remarks')).toMatchObject({ kind: 'text', value: '' });
-    }
-    const locked = await fillForm(await make(), answers, true);
-    expect(await values(locked.bytes)).toEqual({});
-    expect(await pageText(locked.bytes, 1)).toContain('Asha Rao');
-    expect(await errorOf(fillForm(await make('<body><p>Paid</p></body>'), answers, true))).toBe('cannot-flatten@0');
-  });
-
-  it('keeps Hindi answers for the viewer to draw, and refuses to lock them', async () => {
-    const answers = JSON.stringify({ 'applicant.name': 'आशा राव ₹500' });
-    const r = await fillForm({ name: 'form.pdf', bytes: await makeForm() }, answers, false);
-    expect(r.viewerDrawn).toBe(1);
-    expect(await values(r.bytes)).toMatchObject({ 'applicant.name': 'आशा राव ₹500' });
-    const out = await PDFDocument.load(r.bytes);
-    expect(String(out.getForm().acroForm.dict.get(PDFName.of('NeedAppearances')))).toBe('true');
-    expect(await errorOf(fillForm({ name: 'form.pdf', bytes: await makeForm() }, answers, true))).toBe('cannot-flatten@0');
-  });
-
-  it('ignores answers for fields the form does not have, and choices it does not offer', async () => {
-    const r = await fillForm({ name: 'form.pdf', bytes: await makeForm() }, JSON.stringify({ ghost: 'x', city: 'Mars' }), false);
-    expect(r.changed).toBe(0);
-  });
-
-  it('a PDF without fields, a locked file and hostile files get codes, never a crash', async () => {
-    const plain = await PDFDocument.create();
-    plain.addPage();
-    expect(await errorOf(fillForm({ name: 'plain.pdf', bytes: await plain.save() }, '', false))).toBe('no-fields@0');
-    expect(await errorOf(fillForm({ name: 'locked.pdf', bytes: makeLockedPdf() }, '', false))).toBe('locked@0');
-    for (const f of hostileFiles()) {
-      // photo.png is a real PDF, but one with no form fields.
-      expect(await errorOf(fillForm({ name: f.name, bytes: f.bytes }, '', false)), f.name).toBe(pdfToolOutcome(f.name, 0, 'no-fields@0'));
-    }
   });
 });

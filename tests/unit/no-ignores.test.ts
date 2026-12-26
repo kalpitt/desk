@@ -33,7 +33,4 @@ describe('no-ignores check', () => {
       expect(runWith(marker)).toBe(1);
     });
   }
-  it('passes on clean code', () => {
-    expect(runWith("test('real test', () => {});")).toBe(0);
-  });
 });

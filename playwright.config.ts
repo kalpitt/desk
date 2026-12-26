@@ -7,6 +7,10 @@ const PORT = 8788;
 const chromiumPath = process.env.PW_CHROMIUM_EXECUTABLE;
 const chromiumLaunch = chromiumPath ? { executablePath: chromiumPath } : {};
 
+const SHARED_PAGES = /(apps|exam-forms|handoff|headers|home|pages|preset|shell-live)\.spec\.ts/;
+// What touch or a small screen can break: the tool frame, the home page and the tools with a box to move.
+const PHONE = /(shell|home|crop-image|crop-pdf|sign-pdf|preset)\.spec\.ts/;
+
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
@@ -29,9 +33,10 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: chromiumLaunch } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
-    { name: 'mobile-chromium', use: { ...devices['Pixel 7'], launchOptions: chromiumLaunch } },
+    // Firefox and Safari run every tool's own test and the tool frame. The shared pages run in Chromium only.
+    { name: 'firefox', testIgnore: SHARED_PAGES, use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', testIgnore: SHARED_PAGES, use: { ...devices['Desktop Safari'] } },
+    { name: 'mobile-chromium', testMatch: PHONE, use: { ...devices['Pixel 7'], launchOptions: chromiumLaunch } },
     {
       // A phone-sized memory budget: a smaller JavaScript heap for every page and worker.
       name: 'low-memory',

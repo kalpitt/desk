@@ -1,5 +1,5 @@
 // Which tools the home page offers for the files the user chose, and in what order. No DOM here, so it can be unit
-// tested (tests/unit/home-match.test.ts). src/site/home.ts reads the tool list from the directory cards on the page.
+// tested. src/site/home.ts reads the tool list from the directory cards on the page.
 import type { FileKind } from '../shell/types.ts';
 
 export type Kind = FileKind | 'unknown';

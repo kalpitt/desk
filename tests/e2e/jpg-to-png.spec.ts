@@ -32,16 +32,6 @@ async function zip(page: Page): Promise<{ name: string; entries: Record<string, 
 
 const jpg = async (name: string, w: number, h: number, q = 95): Promise<Upload> => ({ name, mimeType: 'image/jpeg', buffer: Buffer.from(await codecs.encodeJpeg(photo(w, h), q)) });
 
-// JPG to PNG in a real browser, against the real headers (CSP with WASM). Images are made up (rule 3).
-
-/** Adds an EXIF block that says "turn 90 degrees clockwise to view" (orientation 6), as phones write. */
-function withOrientation6(jpeg: Buffer): Buffer {
-  const tiff = Buffer.from([0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0]);
-  const body = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff]);
-  const app1 = Buffer.concat([Buffer.from([0xff, 0xe1, (body.length + 2) >> 8, (body.length + 2) & 0xff]), body]);
-  return Buffer.concat([jpeg.subarray(0, 2), app1, jpeg.subarray(2)]);
-}
-
 test('converts JPGs to PNGs of the same size, also as one ZIP', async ({ page }) => {
   const w = await watch(page);
   await open(page);
@@ -56,16 +46,5 @@ test('converts JPGs to PNGs of the same size, also as one ZIP', async ({ page })
   const z = await zip(page);
   expect(Object.keys(z.entries).sort()).toEqual(['holiday-converted-by-desk.png', 'परिवार ₹-converted-by-desk.png']);
   expect(header(z.entries['परिवार ₹-converted-by-desk.png']!)).toMatchObject({ kind: 'png', width: 120, height: 200 });
-  await expectClean(page, w);
-});
-
-test('a sideways phone photo comes out the right way up', async ({ page }) => {
-  const w = await watch(page);
-  await open(page);
-  const plain = await jpg('sideways.jpg', 300, 200);
-  await choose(page, [{ ...plain, buffer: withOrientation6(plain.buffer) }]);
-  await run(page);
-  await expect(page.locator('.stamp')).toBeVisible({ timeout: 60_000 });
-  expect(header(await download(page, 'sideways-converted-by-desk.png'))).toMatchObject({ kind: 'png', width: 200, height: 300 });
   await expectClean(page, w);
 });

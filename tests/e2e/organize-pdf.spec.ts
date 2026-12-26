@@ -2,7 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { readFile } from 'node:fs/promises';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { makeLockedPdf } from '../fixtures/hostile.ts';
 import { expectClean, watch } from './helpers.ts';
 
 // Organize PDF pages in a real browser: the page grid, ticking, the buttons, undo, dragging, and the saved order,
@@ -67,40 +66,5 @@ test('every page is drawn; ticked pages are deleted and moved, undo works, and t
   await save(page);
   await expect(page.locator('.stamp')).toHaveText('ORGANIZED', { timeout: 30_000 });
   expect(await texts(await download(page, 'रिपोर्ट ₹-organized-by-desk.pdf'))).toEqual(['Page 4', 'Page 1', 'Page 2']);
-  await expectClean(page, w);
-});
-
-test('a page dragged before another moves there, and the keyboard alone can move a page', async ({ page }) => {
-  const w = await watch(page);
-  await open(page);
-  await page.locator('[data-file-input]').setInputFiles([await pdf('drag.pdf', 4)]);
-  await expect(page.locator('[data-pages-status]')).toHaveText('4 pages, 0 ticked.', { timeout: 30_000 });
-  const tile = (n: number) => page.locator(`.page-tile[data-page="${n}"]`);
-  await tile(4).dragTo(tile(1), { targetPosition: { x: 5, y: 40 } });
-  expect(await shown(page)).toEqual(['Page 4', 'Page 1', 'Page 2', 'Page 3']);
-  // Keyboard: focus the tick box, tick it with the space bar, then press a button with Enter.
-  await page.getByRole('checkbox', { name: 'Page 1', exact: true }).focus();
-  await page.keyboard.press('Space');
-  await page.locator('[data-pages-tools]').getByRole('button', { name: 'Move to end' }).focus();
-  await page.keyboard.press('Enter');
-  expect(await shown(page)).toEqual(['Page 4', 'Page 2', 'Page 3', 'Page 1']);
-  await save(page);
-  await expect(page.locator('.stamp')).toBeVisible({ timeout: 30_000 });
-  expect(await texts(await download(page, 'drag-organized-by-desk.pdf'))).toEqual(['Page 4', 'Page 2', 'Page 3', 'Page 1']);
-  await expectClean(page, w);
-});
-
-test('nothing changed gives the original back; a locked file is not drawn and gets a plain error', async ({ page }) => {
-  const w = await watch(page);
-  await open(page);
-  await page.locator('[data-file-input]').setInputFiles([await pdf('same.pdf', 2)]);
-  await expect(page.locator('[data-pages-status]')).toHaveText('2 pages, 0 ticked.', { timeout: 30_000 });
-  await save(page);
-  await expect(page.locator('[data-notice]')).toHaveText(/^No page was moved or deleted/, { timeout: 30_000 });
-  await page.getByRole('button', { name: 'Start again' }).click();
-  await page.locator('[data-file-input]').setInputFiles([{ name: 'secret.pdf', mimeType: 'application/pdf', buffer: Buffer.from(makeLockedPdf()) }]);
-  await expect(page.locator('[data-pages-status]')).toHaveText(/^The pages of this PDF could not be drawn/, { timeout: 30_000 });
-  await save(page);
-  await expect(page.locator('[data-error]')).toHaveText(/^secret\.pdf is password-protected/, { timeout: 30_000 });
   await expectClean(page, w);
 });

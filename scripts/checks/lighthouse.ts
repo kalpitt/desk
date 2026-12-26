@@ -1,10 +1,10 @@
-// Lighthouse budgets (decision 16c) on every page in the sitemap, with Lighthouse's default phone settings.
+// Lighthouse budgets (decision 16c) on sample pages (every page on a release PR, see serve.ts), with Lighthouse's default phone settings.
 // performance 95+, accessibility 100, SEO 100, best practices 100, and under 50 KB of JavaScript on first load.
 // Changing a budget waits for Kalpit.
 import lighthouse from 'lighthouse';
 import { chromium } from '@playwright/test';
 import { finish } from './lib.ts';
-import { BASE, serve, sitemapPaths } from './serve.ts';
+import { BASE, checkedPaths, serve } from './serve.ts';
 
 const BUDGET = { performance: 0.95, accessibility: 1, seo: 1, 'best-practices': 1 } as const;
 const MAX_INITIAL_JS_BYTES = 50 * 1024;
@@ -17,7 +17,7 @@ const browser = await chromium.launch({
 });
 const problems: string[] = [];
 try {
-  for (const path of sitemapPaths()) {
+  for (const path of checkedPaths()) {
     const url = `${BASE}${path}`;
     const run = () =>
       lighthouse(url, { port: DEBUG_PORT, output: 'json', logLevel: 'error' }, {

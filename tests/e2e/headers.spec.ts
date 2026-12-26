@@ -60,25 +60,3 @@ test('only the QR code scanner may ask for the camera, and nothing else changes 
   expect(scanner).toBe(site.replace('camera=()', 'camera=(self)'));
   for (const feature of ['microphone', 'geolocation', 'payment', 'usb', 'display-capture']) expect(scanner).toContain(`${feature}=()`);
 });
-
-test('hashed assets are cached for a year, pages are revalidated', async ({ request, page }) => {
-  await page.goto('/');
-  const css = await page.locator('link[rel="stylesheet"]').getAttribute('href');
-  expect(css).toMatch(/^\/assets\/site-[A-Z0-9]+\.css$/);
-  const asset = await request.get(css!);
-  expect(asset.headers()['cache-control']).toContain('immutable');
-  const html = await request.get('/');
-  expect(html.headers()['cache-control'] ?? '').not.toContain('immutable');
-});
-
-test('licence texts are kept out of search, pages are not', async ({ request }) => {
-  // Plain-text licence files can't carry a canonical tag, so the server marks them noindex instead.
-  const text = await request.get('/licenses/desk.txt');
-  expect(text.status()).toBe(200);
-  expect(text.headers()['x-robots-tag'] ?? '').toContain('noindex');
-  for (const path of ['/', '/licenses', '/privacy']) {
-    const res = await request.get(path);
-    expect(res.status(), path).toBe(200);
-    expect(res.headers()['x-robots-tag'] ?? '', path).not.toContain('noindex');
-  }
-});

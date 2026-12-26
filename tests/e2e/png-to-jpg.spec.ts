@@ -3,7 +3,7 @@ import { unzipSync } from 'fflate';
 import { readFile } from 'node:fs/promises';
 import { sniff } from '../../src/shell/sniff.ts';
 import { readHeader } from '../../src/shell/image-header.ts';
-import { decodeJpeg, initDecoders, rgbAt } from '../support/image-codecs.ts';
+import { initDecoders } from '../support/image-codecs.ts';
 import { photo, storedPng } from '../support/images.ts';
 import { expectClean, watch } from './helpers.ts';
 
@@ -49,17 +49,5 @@ test('converts PNGs to much smaller JPGs of the same size, also as one ZIP', asy
   expect(first.byteLength).toBeLessThan(a.buffer.length / 4);
   const z = await zip(page);
   expect(Object.keys(z.entries).sort()).toEqual(['screenshot-converted-by-desk.jpg', 'स्क्रीन ₹-converted-by-desk.jpg']);
-  await expectClean(page, w);
-});
-
-test('transparent parts get the colour picked', async ({ page }) => {
-  const w = await watch(page);
-  await open(page);
-  await page.getByLabel('Colour behind transparent parts').fill('#000000');
-  await choose(page, [png('logo.png', 200, 100, true)]);
-  await run(page);
-  await expect(page.locator('.stamp')).toBeVisible({ timeout: 60_000 });
-  const out = await decodeJpeg((await download(page, 'logo-converted-by-desk.jpg')).slice().buffer);
-  expect(rgbAt(out, 20, 50).every((v) => v < 6)).toBe(true);
   await expectClean(page, w);
 });

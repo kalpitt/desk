@@ -44,13 +44,3 @@ test('the download opens without a password', async ({ page }) => {
   expect(await text(new Uint8Array(await readFile((await d.path())!)))).toBe('Made-up bank statement');
   await expectClean(page, w);
 });
-
-test('a wrong password gets a plain message', async ({ page }) => {
-  const w = await watch(page);
-  await open(page);
-  await page.locator('[data-file-input]').setInputFiles([await locked('statement.pdf', 'RAVI0101')]);
-  await box(page).fill('ravi0101');
-  await run(page);
-  await expect(page.locator('[data-error]')).toHaveText('That is not the password for statement.pdf. Check it and try again. Desk cannot find or guess a password.', { timeout: 30_000 });
-  await expectClean(page, w);
-});

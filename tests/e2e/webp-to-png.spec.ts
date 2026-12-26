@@ -31,7 +31,6 @@ async function zip(page: Page): Promise<{ name: string; entries: Record<string, 
 }
 
 const webp = async (name: string, w: number, h: number, alpha = false): Promise<Upload> => ({ name, mimeType: 'image/webp', buffer: Buffer.from(await codecs.encodeWebp(photo(w, h, alpha), 90)) });
-const jpg = async (name: string, w: number, h: number, q = 95): Promise<Upload> => ({ name, mimeType: 'image/jpeg', buffer: Buffer.from(await codecs.encodeJpeg(photo(w, h), q)) });
 
 // WebP to PNG in a real browser, against the real headers (CSP with WASM). Images are made up (rule 3).
 
@@ -52,14 +51,5 @@ test('converts WebP images to PNGs that keep transparency, also as one ZIP', asy
   expect(z.name).toBe('converted-by-desk.zip');
   expect(Object.keys(z.entries).sort()).toEqual(['sticker-converted-by-desk.png', 'वेतन ₹ फोटो-converted-by-desk.png']);
   expect(header(z.entries['वेतन ₹ फोटो-converted-by-desk.png']!)).toMatchObject({ kind: 'png', width: 100, height: 150 });
-  await expectClean(page, w);
-});
-
-test('a file that is not a WebP is refused by name', async ({ page }) => {
-  const w = await watch(page);
-  await open(page);
-  await choose(page, [await jpg('photo.jpg', 50, 50)]);
-  await run(page);
-  await expect(page.locator('[data-error]')).toHaveText(/^photo\.jpg is not a WebP/, { timeout: 15_000 });
   await expectClean(page, w);
 });

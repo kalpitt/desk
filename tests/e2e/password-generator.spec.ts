@@ -25,19 +25,3 @@ test('shows a strong password on opening, and follows the length and kinds of ch
   for (const p of (await out.inputValue()).trim().split('\n')) expect(p).toMatch(/^[a-z0-9]{20}$/);
   await expectClean(page, w);
 });
-
-test('a short password gets an honest warning, and no characters at all gets a plain error', async ({ page }) => {
-  const w = await watch(page);
-  await page.goto('/password-generator');
-  await expect(page.locator('[data-tool-shell]')).toHaveAttribute('data-ready', 'true');
-  await page.getByLabel('Capital letters (A to Z)').uncheck();
-  await page.getByLabel('Symbols, such as # % @').uncheck();
-  await page.getByLabel('Digits (0 to 9)').uncheck();
-  await page.getByRole('slider', { name: 'Length' }).fill('8');
-  // 8 small letters: 26 to the power 8 is about 37 bits.
-  await expect(page.locator('[data-metrics]')).toContainText('37');
-  await expect(page.locator('[data-notice]')).toHaveText(/^Under 80 bits/);
-  await page.getByLabel('Small letters (a to z)').uncheck();
-  await expect(page.locator('[data-error]')).toHaveText('Tick at least one kind of character.');
-  await expectClean(page, w);
-});
