@@ -48,7 +48,7 @@
     "tests": 7
   },
   "jpg-to-pdf": {
-    "tests": 12
+    "tests": 13
   },
   "jpg-to-png": {
     "tests": 6
@@ -96,7 +96,7 @@
     "tests": 9
   },
   "remove-photo-metadata": {
-    "tests": 12
+    "tests": 13
   },
   "resize-image": {
     "tests": 15
@@ -117,7 +117,7 @@
     "tests": 13
   },
   "text-compare": {
-    "tests": 8
+    "tests": 10
   },
   "unit-converter": {
     "tests": 8

@@ -47,7 +47,7 @@ export const LIMITS = {
   /** A packed part that would unpack to more than this is left as it is (a bomb, or simply too big to handle). */
   maxUnpackedBytes: 128 * 1024 * 1024,
   /** Photos with more pixels than this are left as they are, so one huge photo cannot use up memory. */
-  maxPixels: 50_000_000,
+  maxPixels: 51_000_000,
 };
 
 /** Photos smaller than this are not worth the time. */

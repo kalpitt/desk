@@ -1,6 +1,6 @@
 // Text compare: exact differences for made-up texts, in Hindi and English.
 import { describe, expect, it } from 'vitest';
-import { compareTexts, type CompareOptions } from '../../src/tools/text-compare/compare.ts';
+import { compareTexts, sameText, type CompareOptions } from '../../src/tools/text-compare/compare.ts';
 import { TRICKY_TEXT } from '../fixtures/hostile.ts';
 
 const base: CompareOptions = { unit: 'words', ignoreCase: false, ignoreWhitespace: false };
@@ -51,6 +51,17 @@ describe('text compare', () => {
       { kind: 'removed', text: 'u' },
       { kind: 'same', text: 'r' },
     ]);
+  });
+
+  it('knows texts that differ only in spaces or line breaks from texts that are the same', () => {
+    expect(sameText('₹500\r\nदो', '₹500\nदो', false)).toBe(true);
+    for (const [first, second] of [['a  b', 'a b'], ['a\nb', 'a b'], ['a\n', 'a']] as const) {
+      const r = compareTexts(first, second, base);
+      expect([r.added, r.removed], first).toEqual([0, 0]);
+      expect(sameText(first, second, false), first).toBe(false);
+    }
+    expect(sameText('Asha', 'asha', false)).toBe(false);
+    expect(sameText('Asha', 'asha', true)).toBe(true);
   });
 
   it('treats Windows and Unix line breaks as the same, and reports identical texts', () => {

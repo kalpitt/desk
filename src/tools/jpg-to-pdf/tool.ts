@@ -62,7 +62,7 @@ const tool: ToolDefinition = {
     'Pick the page size and margin, then press Make PDF and download the file.',
   ],
   whatHappens: [
-    'JPG photos go into the PDF exactly as they are, without being compressed again, so they keep their quality.',
+    'JPG photos go into the PDF without being compressed again, so they keep their quality. Hidden data such as where a photo was taken is left out.',
     'Each picture is centred and made as large as fits inside the margins, without stretching.',
     'Phone photos are turned the right way up. WebP images and turned photos are saved inside the PDF as high-quality JPG, and PNG transparency is kept.',
     'With "Follow each picture", a wide picture gets a sideways page and a tall one an upright page.',
@@ -71,7 +71,7 @@ const tool: ToolDefinition = {
   questions: [
     {
       q: 'Will the photos lose quality?',
-      a: 'Not for JPG. Desk puts the original JPG data into the PDF unchanged. Only WebP images and phone photos that need turning are saved again, at high quality.',
+      a: 'Not for JPG. Desk puts the original picture data into the PDF unchanged. Only WebP images and phone photos that need turning are saved again, at high quality.',
     },
     {
       q: 'How do I change the order of the pages?',
