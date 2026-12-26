@@ -1,6 +1,6 @@
 // Merge, Split and Organize PDF: answers that a form leaves for the viewer to draw must not vanish from the new file.
 // Every test file is made up here (AGENTS.md rule 3).
-import { PDFDocument, PDFHexString, PDFName } from '@cantoo/pdf-lib';
+import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFString } from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { mergePdfs } from '../../src/tools/merge-pdf/merge.ts';
 import { organizePdf } from '../../src/tools/organize-pdf/organize.ts';
@@ -38,6 +38,28 @@ describe('answers the viewer draws', () => {
       told: 'true',
       fields: { 'answer.1': 'आशा राव', 'answer.2': '₹500', 'answer 2.1': 'Ravi', 'answer 2.2': '₹900' },
     });
+  });
+
+  it('are drawn in the font and size of their own file, also when two files give one name to different fonts', async () => {
+    /** One field without a style of its own, and one with. */
+    const styled = async (font: string, size: number) => {
+      const doc = await PDFDocument.load((await makeForm(['Asha', 'Ravi'])).bytes);
+      const form = doc.getForm().acroForm;
+      form.dict.set(N('DR'), doc.context.obj({ Font: { F1: { Type: 'Font', Subtype: 'Type1', BaseFont: font } } }));
+      form.dict.set(N('DA'), PDFString.of(`/F1 ${size} Tf 0 g`));
+      const [one, two] = doc.getForm().getFields().map((f) => f.acroField.dict);
+      one!.delete(N('DA'));
+      for (const w of doc.getForm().getFields()[0]!.acroField.getWidgets()) w.dict.delete(N('DA'));
+      two!.set(N('DA'), PDFString.of('0 g /F1 8 Tf'));
+      return { name: 'form.pdf', bytes: await doc.save({ updateFieldAppearances: false }) };
+    };
+    const out = await PDFDocument.load(await mergePdfs([await styled('Courier', 11), await styled('Times-Roman', 14)], { fileBookmarks: false }));
+    const fonts = out.getForm().acroForm.dict.lookup(N('DR'), PDFDict).lookup(N('Font'), PDFDict);
+    const looks = out.getForm().getFields().map((f) => {
+      const [, name, size] = /\/(\S+) (\d+) Tf/.exec(f.acroField.getDefaultAppearance() ?? f.acroField.getParent()?.getDefaultAppearance() ?? '')!;
+      return `${fonts.lookup(N(name!), PDFDict).get(N('BaseFont'))} ${size}`;
+    });
+    expect(looks).toEqual(['/Courier 11', '/Courier 8', '/Times-Roman 14', '/Times-Roman 8']);
   });
 
   it('stay with their page after Split PDF and Organize PDF pages, without the answers of pages left out', async () => {

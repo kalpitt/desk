@@ -1,7 +1,9 @@
 // Split PDF and Organize PDF pages: nothing of a page that was left out may stay in the new file, however the file ties
 // its pages together, and a layer that was hidden stays hidden. Every test file is made up here (AGENTS.md rule 3).
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, PDFString, StandardFonts, type PDFObject } from '@cantoo/pdf-lib';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { zlibSync } from 'fflate';
+import { LIMITS } from '../../src/tools/merge-pdf/content.ts';
 import { mergePdfs } from '../../src/tools/merge-pdf/merge.ts';
 import { organizePdf } from '../../src/tools/organize-pdf/organize.ts';
 import { splitPdf } from '../../src/tools/split-pdf/split.ts';
@@ -87,6 +89,112 @@ describe.each(tools)('%s: a page left out is really gone', (_name, firstPage) =>
       for (const page of pages) d.context.lookup(page, PDFDict).set(N('Resources'), shared);
     });
     expect(await secrets(await firstPage(doc))).toEqual(['SECRETPICTURE1', 'SECRETTEXT1']);
+  });
+
+  // Each of these hangs the shared list of pictures on something the page draws, not on the page itself.
+  const drawing = (d: PDFDocument, commands: string, more: Record<string, PDFObject | string | number[]> = {}) =>
+    d.context.register(PDFRawStream.of(d.context.obj({ Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 9, 9], ...more }), latin(commands)));
+  const shared = (d: PDFDocument) => d.context.register(d.context.obj({ XObject: Object.fromEntries([1, 2, 3].map((n) => [`Pic${n}`, drawing(d, `% SECRETPICTURE${n}`)])) }));
+  const hang: [string, (d: PDFDocument, page: PDFRef, n: number, list: PDFRef) => void][] = [
+    ['a drawing with its own list', (d, page, n, list) => d.context.lookup(page, PDFDict).set(N('Resources'), d.context.obj({ XObject: { [`Im${n}`]: drawing(d, `/Pic${n} Do`, { Resources: list }) } }))],
+    [
+      'a drawing in a drawing',
+      (d, page, n, list) => {
+        const inner = drawing(d, `/Pic${n} Do`, { Resources: list });
+        d.context.lookup(page, PDFDict).set(N('Resources'), d.context.obj({ XObject: { [`Im${n}`]: drawing(d, '/In Do', { Resources: d.context.obj({ XObject: { In: inner } }) }) } }));
+      },
+    ],
+    [
+      'a mask',
+      (d, page, n, list) => {
+        const contents = d.context.register(PDFRawStream.of(d.context.obj({}), latin(`/G1 gs (SECRETTEXT${n}) Tj`)));
+        d.context.lookup(page, PDFDict).set(N('Contents'), contents);
+        d.context.lookup(page, PDFDict).set(N('Resources'), d.context.obj({ ExtGState: { G1: { SMask: { S: 'Luminosity', G: drawing(d, `/Pic${n} Do`, { Resources: list }) } } } }));
+      },
+    ],
+    [
+      'letters that are drawings',
+      (d, page, n, list) => {
+        const font = d.context.register(d.context.obj({ Type: 'Font', Subtype: 'Type3', CharProcs: { a: drawing(d, `/Pic${n} Do`) }, Resources: list }));
+        d.context.lookup(page, PDFDict).set(N('Resources'), d.context.obj({ Font: { F1: font } }));
+      },
+    ],
+    ['the look of a stamp', (d, page, n, list) => annotate(d, page, d.context.register(d.context.obj({ Type: 'Annot', Subtype: 'Stamp', Rect: [0, 0, 9, 9], AP: { N: drawing(d, `/Pic${n} Do`, { Resources: list }) } })))],
+  ];
+  it.each(hang)('when all pages share one list of pictures through %s', async (_what, add) => {
+    const doc = await makeDoc((d, pages) => {
+      const list = shared(d);
+      for (const [k, page] of pages.entries()) add(d, page, k + 1, list);
+    });
+    expect(await secrets(doc)).toHaveLength(6);
+    expect(await secrets(await firstPage(doc))).toEqual(['SECRETPICTURE1', 'SECRETTEXT1']);
+  });
+});
+
+describe('Split PDF: reading what a page draws', () => {
+  const { contentBytes } = LIMITS;
+  afterEach(() => {
+    LIMITS.contentBytes = contentBytes;
+  });
+  /** Three pages with one list of pictures, and page 1 packed as `filter` says. */
+  const packed = (filter: string | string[], contents: Uint8Array) =>
+    makeDoc((d, pages) => {
+      const list = d.context.register(d.context.obj({ XObject: Object.fromEntries([1, 2, 3].map((n) => [`Im${n}`, d.context.register(PDFRawStream.of(d.context.obj({ Subtype: 'Form' }), latin(`% SECRETPICTURE${n}`)))])) }));
+      for (const page of pages) d.context.lookup(page, PDFDict).set(N('Resources'), list);
+      d.context.lookup(pages[0]!, PDFDict).set(N('Contents'), d.context.register(PDFRawStream.of(d.context.obj({ Filter: filter }), contents)));
+    });
+  const first = async (bytes: Uint8Array) => secrets((await splitPdf(input(bytes), 0, { mode: 'pick', ranges: [{ from: 1, to: 1 }] }))[0]!.bytes);
+  const hex = (bytes: Uint8Array) => latin(`${Buffer.from(bytes).toString('hex')}>`);
+  const page = latin('q /Im1 Do Q');
+
+  it('works for packed pages, and for one that is cut off half way', async () => {
+    expect(await first(await packed('FlateDecode', zlibSync(page)))).toEqual(['SECRETPICTURE1']);
+    expect(await first(await packed(['ASCIIHexDecode', 'FlateDecode'], hex(zlibSync(page))))).toEqual(['SECRETPICTURE1']);
+    // Writers often leave a line break behind the packed data.
+    expect(await first(await packed('FlateDecode', Uint8Array.from([...zlibSync(page), 13, 10])))).toEqual(['SECRETPICTURE1']);
+    const long = zlibSync(latin(`${'0 0 m '.repeat(20)}/Im1 Do ${Array.from({ length: 40_000 }, (_, n) => (n * 7919) % 1000).join(' ')}`));
+    expect(await first(await packed('FlateDecode', long.slice(0, long.length / 2)))).toEqual(['SECRETPICTURE1']);
+  });
+
+  it('stops with a plain error at a page built to fill up memory, or packed in a way it cannot read', async () => {
+    LIMITS.contentBytes = 100_000;
+    const bomb = new Uint8Array(5_000_000);
+    const run = Uint8Array.from({ length: 4000 }, (_, n) => (n % 2 === 0 ? 129 : 0x20));
+    for (const [filter, contents] of [
+      ['FlateDecode', zlibSync(bomb)],
+      [['ASCIIHexDecode', 'FlateDecode'], hex(zlibSync(bomb))],
+      ['RunLengthDecode', run],
+      ['Unknown', page],
+    ] as const) {
+      await expect(first(await packed(filter as string | string[], contents)), String(filter)).rejects.toMatchObject({ code: 'too-complex', fileIndex: 0 });
+    }
+  });
+});
+
+describe('Split PDF: a group of buttons over several pages', () => {
+  /** One radio group with a button on each page. `names` are the names of the buttons' looks. */
+  const group = (names: string[]) =>
+    makeDoc((d, pages) => {
+      const parent = d.context.nextRef();
+      const kids = pages.map((page, n) => {
+        const look = d.context.register(PDFRawStream.of(d.context.obj({ Subtype: 'Form' }), latin('0 0 9 9 re f')));
+        const kid = d.context.register(d.context.obj({ Type: 'Annot', Subtype: 'Widget', Rect: [0, 0, 9, 9], Parent: parent, AP: { N: { [names[n]!]: look, Off: look } } }));
+        annotate(d, page, kid);
+        return kid;
+      });
+      d.context.assign(parent, d.context.obj({ FT: 'Btn', T: PDFString.of('city'), Kids: kids, Opt: [1, 2, 3].map((n) => PDFString.of(`SECRETCITY${n}`)) }));
+      d.catalog.set(N('AcroForm'), d.context.obj({ Fields: [parent] }));
+    });
+  const lastPage = async (bytes: Uint8Array) => {
+    const out = await PDFDocument.load((await splitPdf(input(bytes), 0, { mode: 'pick', ranges: [{ from: 3, to: 3 }] }))[0]!.bytes);
+    const parent = out.getPage(0).node.lookup(N('Annots'), PDFArray).lookup(0, PDFDict).lookup(N('Parent'), PDFDict);
+    return parent.lookup(N('Opt'), PDFArray).asArray().map((v) => (v as PDFString).asString());
+  };
+
+  it('keeps the saved value with its button, and no value of a button left out', async () => {
+    expect(await lastPage(await group(['a', 'b', 'c']))).toEqual(['SECRETCITY3']);
+    // These buttons go by their number in the list, so the places stay.
+    expect(await lastPage(await group(['0', '1', '2']))).toEqual(['', '', 'SECRETCITY3']);
   });
 });
 

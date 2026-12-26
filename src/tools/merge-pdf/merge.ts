@@ -381,7 +381,7 @@ export async function mergePdfs(files: readonly MergeInput[], { fileBookmarks, o
       copied = await out.copyPages(doc, [...order]);
       carryLayers(out, doc, layers);
     } catch (err) {
-      if (err instanceof ToolError) throw err;
+      if (err instanceof ToolError) throw new ToolError(err.code, i);
       throw new ToolError('damaged', i);
     }
     for (const page of copied) {

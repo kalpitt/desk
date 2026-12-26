@@ -75,7 +75,8 @@ export async function splitPdfEach(
     try {
       layers ??= prepareCopy(doc);
       await copyKept(piece, doc, part.pages, layers);
-    } catch {
+    } catch (err) {
+      if (err instanceof ToolError) throw new ToolError(err.code, fileIndex);
       throw new ToolError('damaged', fileIndex);
     }
     const title = doc.getTitle();

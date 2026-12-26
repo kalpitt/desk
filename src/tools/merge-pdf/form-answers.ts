@@ -70,10 +70,40 @@ export function carryForm(out: PDFDocument, doc: PDFDocument, first: number): vo
   }
 
   const copier = PDFObjectCopier.for(doc.context, to);
-  const look = form.get(N('DA'));
-  if (look && !all.has(N('DA'))) all.set(N('DA'), copier.copy(look));
   const resources = doc.context.lookup(form.get(N('DR')));
   const fonts = resources instanceof PDFDict ? doc.context.lookup(resources.get(N('Font'))) : undefined;
   const known = all.lookup(N('DR'), PDFDict).lookup(N('Font'), PDFDict);
-  if (fonts instanceof PDFDict) for (const [name, font] of fonts.entries()) if (!known.has(name)) known.set(name, copier.copy(font));
+  // Two merged files can both call a font "F1" and mean different ones, so a later one gets a new name.
+  const renamed = new Map<PDFName, PDFName>();
+  if (fonts instanceof PDFDict) {
+    for (const [name, font] of fonts.entries()) {
+      let as = name;
+      for (let n = 2; known.has(as); n++) as = N(`${name.decodeText()}-${n}`);
+      if (as !== name) renamed.set(name, as);
+      known.set(as, copier.copy(font));
+    }
+  }
+  // The style a form gives to all its fields holds for that file only: written on the fields that have none of their own.
+  const common = doc.context.lookup(form.get(N('DA')));
+  for (const ref of tops) {
+    const top = to.lookup(ref, PDFDict);
+    if (common && !top.has(N('DA'))) top.set(N('DA'), common.clone(to));
+    if (renamed.size > 0) renameFonts(top, renamed, 0);
+  }
+}
+
+/** Changes the font names in the style (DA) of a field and of the fields under it, such as "/F1 12 Tf 0 g". */
+function renameFonts(field: PDFDict, renamed: ReadonlyMap<PDFName, PDFName>, depth: number): void {
+  if (depth > MAX_DEPTH) return;
+  const style = field.lookup(N('DA'));
+  if (style instanceof PDFString || style instanceof PDFHexString) {
+    const text = style instanceof PDFString ? style.asString() : style.decodeText();
+    field.set(N('DA'), PDFString.of(text.replace(/\/([^\s()<>[\]{}/%]+)/g, (all, name: string) => renamed.get(N(name))?.asString() ?? all)));
+  }
+  const kids = field.lookup(N('Kids'));
+  if (!(kids instanceof PDFArray)) return;
+  for (const kid of kids.asArray()) {
+    const under = field.context.lookup(kid);
+    if (under instanceof PDFDict) renameFonts(under, renamed, depth + 1);
+  }
 }
