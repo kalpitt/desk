@@ -69,7 +69,7 @@
     "tests": 9
   },
   "pdf-to-jpg": {
-    "tests": 12
+    "tests": 13
   },
   "pdf-to-text": {
     "tests": 11
