@@ -44,7 +44,9 @@ export function pageText(items: readonly (TextItem | { type: string })[]): strin
       // "25th" and the low "2" of "H2O" are only a little off the line and go on where the last piece ended.
       const off = Math.abs(at.across - last.across);
       const goesOn = off < 0.6 * Math.max(at.size, last.size) && lastEnd !== null && at.along >= lastEnd - 1;
-      newLine = Math.abs(at.angle - last.angle) > 0.1 || (off > 2 && !goesOn);
+      // Upside-down text can measure as half a turn either way, so the difference is taken round the circle.
+      const turn = Math.abs(at.angle - last.angle);
+      newLine = Math.min(turn, 2 * Math.PI - turn) > 0.1 || (off > 2 && !goesOn);
     }
     if (newLine && !out.endsWith('\n')) out += '\n';
     else if (lastEnd !== null && at && at.along - lastEnd > 1 && !out.endsWith(' ') && !out.endsWith('\n') && it.str !== '' && !it.str.startsWith(' ')) out += ' ';

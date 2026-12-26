@@ -73,7 +73,9 @@ describe('PDF to text', () => {
     // The pieces pdf.js gives for these lines, upright and on a page written up the paper.
     const upright = (size: number, x: number, y: number) => [size, 0, 0, size, x, y];
     const sideways = (size: number, x: number, y: number) => [0, size, -size, 0, 800 - y, x];
-    for (const at of [upright, sideways]) {
+    // Turned half way round, where the angle of a piece can come out as plus or minus half a turn.
+    const upsideDown = (size: number, x: number, y: number) => [-size, x % 2 < 1 ? 1e-9 : -1e-9, 0, -size, 600 - x, 800 - y];
+    for (const at of [upright, sideways, upsideDown]) {
       expect(
         pageText([
           { str: 'Name', transform: at(12, 60, 700), width: 30 },
