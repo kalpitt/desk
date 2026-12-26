@@ -40,6 +40,16 @@ describe('sort lines', () => {
     expect(sort('item-10\nitem-2\nitem-1', { order: 'numberAsc' })).toBe('item-1\nitem-2\nitem-10');
   });
 
+  it('reads .5, a minus before the currency sign, and Hindi digits', () => {
+    expect(firstNumber('.5 kg')).toBe(0.5);
+    expect(firstNumber('-₹1,500.50')).toBe(-1500.5);
+    expect(firstNumber('₹-500')).toBe(-500);
+    expect(firstNumber('₹५,००० किराया')).toBe(5000);
+    expect(firstNumber('Rs.500')).toBe(500);
+    expect(firstNumber('v1.2.3')).toBe(1.2);
+    expect(sort('₹200\n-₹500\n.5\n₹१००', { order: 'numberAsc' })).toBe('-₹500\n.5\n₹१००\n₹200');
+  });
+
   it('sorts by length in visible characters, keeping ties in order', () => {
     expect(sort('किताब\nabcd\nab\nxy', { order: 'shortest' })).toBe('ab\nxy\nकिताब\nabcd');
     expect(sort('ab\nabcd\nxy', { order: 'longest' })).toBe('abcd\nab\nxy');

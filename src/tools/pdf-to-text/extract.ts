@@ -18,22 +18,42 @@ export interface TextSource {
 /** Most characters returned, so a hostile file cannot fill memory with text. */
 export const MAX_CHARS = 20_000_000;
 
+/**
+ * Where a piece starts, measured along its own line of writing and across it, and how tall its letters are. A sideways
+ * page (most landscape pages) writes up the paper, so its lines are not at one height.
+ */
+function placeOf(t: readonly number[]): { along: number; across: number; angle: number; size: number } | null {
+  const [a = 0, b = 0, c = 0, d = 0, x, y] = t;
+  if (x === undefined || y === undefined) return null;
+  const angle = Math.atan2(b, a);
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return { along: x * cos + y * sin, across: y * cos - x * sin, angle, size: Math.hypot(c, d) };
+}
+
 /** Joins one page's pieces of text: a space where two pieces have a gap between them, a line break where a line ends. */
 export function pageText(items: readonly (TextItem | { type: string })[]): string {
   let out = '';
   let lastEnd: number | null = null;
-  let lastY: number | null = null;
+  let last: ReturnType<typeof placeOf> = null;
   for (const it of items) {
     if (!('str' in it)) continue;
-    const x = it.transform?.[4];
-    const y = it.transform?.[5];
-    // A piece that starts on a new baseline without an end-of-line mark still starts a new line.
-    if (lastY !== null && y !== undefined && Math.abs(y - lastY) > 2 && !out.endsWith('\n')) out += '\n';
-    else if (lastEnd !== null && x !== undefined && x - lastEnd > 1 && !out.endsWith(' ') && !out.endsWith('\n') && it.str !== '' && !it.str.startsWith(' ')) out += ' ';
+    const at = placeOf(it.transform ?? []);
+    let newLine = false;
+    if (last && at) {
+      // A piece that starts on a new baseline without an end-of-line mark still starts a new line. The raised "th" of
+      // "25th" and the low "2" of "H2O" are only a little off the line and go on where the last piece ended.
+      const off = Math.abs(at.across - last.across);
+      const goesOn = off < 0.6 * Math.max(at.size, last.size) && lastEnd !== null && at.along >= lastEnd - 1;
+      // Upside-down text can measure as half a turn either way, so the difference is taken round the circle.
+      const turn = Math.abs(at.angle - last.angle);
+      newLine = Math.min(turn, 2 * Math.PI - turn) > 0.1 || (off > 2 && !goesOn);
+    }
+    if (newLine && !out.endsWith('\n')) out += '\n';
+    else if (lastEnd !== null && at && at.along - lastEnd > 1 && !out.endsWith(' ') && !out.endsWith('\n') && it.str !== '' && !it.str.startsWith(' ')) out += ' ';
     out += it.str;
     if (it.hasEOL) out += '\n';
-    lastEnd = x !== undefined && it.width !== undefined ? x + it.width : null;
-    lastY = y ?? lastY;
+    lastEnd = at && it.width !== undefined ? at.along + it.width : null;
+    last = at ?? last;
   }
   return out
     .split('\n')

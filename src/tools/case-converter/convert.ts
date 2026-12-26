@@ -5,11 +5,13 @@ export type CaseName = (typeof CASES)[number];
 
 const wordSeg = new Intl.Segmenter(undefined, { granularity: 'word' });
 const LETTER = /\p{L}/u;
+/** "1st", "22nd" and "10am" keep small letters. */
+const AFTER_NUMBER = /^\d+(?:st|nd|rd|th|am|pm)$/i;
 
 /** Upper-case the first letter of a piece of text and lower-case the rest, without splitting "é" or "कि". */
 function capitalise(word: string): string {
   const m = LETTER.exec(word);
-  if (!m) return word.toLowerCase();
+  if (!m || AFTER_NUMBER.test(word)) return word.toLowerCase();
   const at = m.index;
   const first = String.fromCodePoint(word.codePointAt(at) ?? 0);
   return word.slice(0, at).toLowerCase() + first.toUpperCase() + word.slice(at + first.length).toLowerCase();
@@ -23,13 +25,20 @@ function titleCase(text: string): string {
 
 /**
  * Lower everything, then capitalise the first letter of the text, of each line, and after ". ", "? ", "! " or "। ".
+ * A sentence that starts with a number ("3 apples") has its first word already, so nothing is capitalised. A number
+ * that only marks a list item or a heading ("1) milk", "2024 - report") is not a word: what follows is the start.
  * A simple scan rather than Intl.Segmenter, which does not end a sentence before a lower-case letter.
  */
 function sentenceCase(text: string): string {
   let out = '';
   let capNext = true;
   let afterEnd = false;
+  /** Right after a number that starts a sentence, or after the space behind it. */
+  let number: 'at' | 'space' | null = null;
   for (const ch of text.toLowerCase()) {
+    const marker: boolean = (number === 'at' && /[)\]}:]/u.test(ch)) || (number === 'space' && /\p{Pd}/u.test(ch));
+    if (marker) capNext = true;
+    number = number && !marker && /\s/u.test(ch) ? 'space' : number === 'at' && /\p{N}/u.test(ch) ? 'at' : null;
     if (/[\r\n\u2028\u2029]/u.test(ch)) {
       capNext = true;
       afterEnd = false;
@@ -44,6 +53,10 @@ function sentenceCase(text: string): string {
         out += ch.toUpperCase();
         capNext = false;
         continue;
+      }
+      if (capNext && /\p{N}/u.test(ch)) {
+        capNext = false;
+        number = 'at';
       }
     }
     out += ch;
