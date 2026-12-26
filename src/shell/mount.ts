@@ -28,7 +28,7 @@ import { entryName, uniqueNames, zipFiles } from './zip.ts';
 /** Longest side of the page preview an area is picked on (OptionSpec 'region' with source 'preview'). */
 const REGION_PREVIEW_PX = 1600;
 /** Same pixel limit as the image tools: a bigger picture is not drawn on the page for an area picker. */
-const MAX_PICTURE_PIXELS = 50_000_000;
+const MAX_PICTURE_PIXELS = 51_000_000;
 /** Enough of a file to find a JPEG's size past large photo-data blocks. */
 const PICTURE_HEAD_BYTES = 1024 * 1024;
 

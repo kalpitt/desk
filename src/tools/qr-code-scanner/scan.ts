@@ -6,7 +6,7 @@ import { readHeader } from '../../shell/image-header.ts';
 import type { Found } from './report.ts';
 
 /** Same cap as Compress image: bigger pictures are refused from their header, before decoding. */
-export const MAX_PIXELS = 50_000_000;
+export const MAX_PIXELS = 51_000_000;
 
 export interface Picture {
   name: string;

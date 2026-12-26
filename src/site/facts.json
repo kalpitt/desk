@@ -96,7 +96,7 @@
     "tests": 9
   },
   "remove-photo-metadata": {
-    "tests": 12
+    "tests": 13
   },
   "resize-image": {
     "tests": 15
