@@ -48,7 +48,7 @@
     "tests": 7
   },
   "jpg-to-pdf": {
-    "tests": 12
+    "tests": 13
   },
   "jpg-to-png": {
     "tests": 6
