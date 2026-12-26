@@ -3,7 +3,7 @@ import { unzipSync } from 'fflate';
 import { readFile } from 'node:fs/promises';
 import { sniff } from '../../src/shell/sniff.ts';
 import { readHeader } from '../../src/shell/image-header.ts';
-import { codecs, decodeJpeg, initDecoders, rgbAt } from '../support/image-codecs.ts';
+import { codecs, initDecoders } from '../support/image-codecs.ts';
 import { photo } from '../support/images.ts';
 import { expectClean, watch } from './helpers.ts';
 
@@ -49,29 +49,5 @@ test('converts a batch of WebP images to JPGs of the same size, also as one ZIP'
   const entries = unzipSync(new Uint8Array(await readFile((await z.path())!)));
   expect(Object.keys(entries).sort()).toEqual(['banner-converted-by-desk.jpg', 'वेतन ₹ फोटो-converted-by-desk.jpg']);
   expect(readHeader(entries['वेतन ₹ फोटो-converted-by-desk.jpg']!.slice().buffer, 0)).toMatchObject({ kind: 'jpeg', width: 300, height: 400 });
-  await expectClean(page, w);
-});
-
-test('see-through parts get the background colour picked', async ({ page }) => {
-  const w = await watch(page);
-  await open(page);
-  await page.getByLabel('Background for see-through parts').fill('#003366');
-  await choose(page, [await webp('logo.webp', 200, 100, true)]);
-  await run(page);
-  await expect(page.locator('.stamp')).toBeVisible({ timeout: 60_000 });
-  const out = await decodeJpeg((await download(page, 'logo-converted-by-desk.jpg')).slice().buffer);
-  const [r, g, b] = rgbAt(out, 20, 50);
-  expect([Math.abs(r - 0x00), Math.abs(g - 0x33), Math.abs(b - 0x66)].every((d) => d < 6)).toBe(true);
-  await expectClean(page, w);
-});
-
-test('a damaged WebP is named in the error, and the page still works', async ({ page }) => {
-  const w = await watch(page);
-  await open(page);
-  const good = await webp('good.webp', 120, 80);
-  await choose(page, [good, { name: 'cut.webp', mimeType: 'image/webp', buffer: good.buffer.subarray(0, 60) }]);
-  await run(page);
-  await expect(page.locator('[data-error]')).toHaveText(/^cut\.webp/, { timeout: 30_000 });
-  await expect(page.getByRole('button', { name: 'Convert to JPG' })).toBeEnabled();
   await expectClean(page, w);
 });

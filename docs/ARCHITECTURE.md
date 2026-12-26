@@ -20,7 +20,7 @@ Plain static pages, built by our own small script. No framework, few dependencie
 | `wrangler.jsonc` | Cloudflare Workers Static Assets, assets only, no routes. Env `preview` is a separate Worker, `desk-preview`, for preview links (`.github/workflows/preview.yml`): develop and each PR get their own workers.dev link |
 | `licenses/` | `notes.json` (what each shipped package is for), `manifest.json` (files shipped as they are under `/vendor/`, such as LGPL WASM builds) and `texts/` (licence texts for packages that ship none) |
 | `tests/unit/` | Vitest unit tests |
-| `tests/e2e/` | Playwright tests in Chromium, Firefox, WebKit, a phone and a low-memory run, against `wrangler dev` so the real headers apply |
+| `tests/e2e/` | Playwright tests against `wrangler dev`, so the real headers apply. Each tool's own test runs in Chromium, Firefox and WebKit; the shared pages in Chromium only; a few on a phone and with little memory |
 | `tests/fixtures/hostile.ts` | Made-up broken and hostile files: empty, truncated, locked, renamed, 50,000 x 50,000 PNG, ZIP bomb, ReDoS strings, Hindi and ₹ text |
 
 ## How a tool page works

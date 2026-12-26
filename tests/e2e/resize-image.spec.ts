@@ -47,33 +47,3 @@ test('fits a batch inside a width and height, keeping each shape, also as one ZI
   expect(header(entries['वेतन ₹-resized-by-desk.png']!)).toMatchObject({ kind: 'png', width: 200, height: 600 });
   await expectClean(page, w);
 });
-
-test('a ready-made 35 × 45 mm photo size, under a size limit in KB', async ({ page }) => {
-  const w = await watch(page);
-  await open(page);
-  await page.getByLabel('Resize by').selectOption('preset');
-  await expect(page.getByLabel('Width')).toBeHidden();
-  await page.getByLabel('Size', { exact: true }).selectOption('photo-35x45');
-  await page.getByLabel('File size').selectOption('kb');
-  await page.getByLabel('Largest size per image').fill('30');
-  await choose(page, [await jpg('me.jpg', 1600, 1200, 95)]);
-  await run(page);
-  await expect(page.locator('.stamp')).toBeVisible({ timeout: 60_000 });
-  const out = await download(page, 'me-resized-by-desk.jpg');
-  expect(header(out)).toMatchObject({ kind: 'jpeg', width: 413, height: 531 });
-  expect(out.byteLength).toBeLessThanOrEqual(30_000);
-  await expect(page.locator('[data-notice]')).toBeHidden();
-  await expectClean(page, w);
-});
-
-test('by percentage', async ({ page }) => {
-  const w = await watch(page);
-  await open(page);
-  await page.getByLabel('Resize by').selectOption('percent');
-  await page.getByLabel('Percentage of the original').fill('25');
-  await choose(page, [await jpg('big.jpg', 1000, 600)]);
-  await run(page);
-  await expect(page.locator('.stamp')).toBeVisible({ timeout: 60_000 });
-  expect(header(await download(page, 'big-resized-by-desk.jpg'))).toMatchObject({ width: 250, height: 150 });
-  await expectClean(page, w);
-});

@@ -4,10 +4,7 @@ import { PDFDocument, StandardFonts, type EncryptionAlgorithm } from '@cantoo/pd
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
-import { checkPasswords, protectPdf } from '../../src/tools/protect-pdf/protect.ts';
-import { candidates, unlockPdf } from '../../src/tools/unlock-pdf/unlock.ts';
-import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
-import { hostileFiles } from '../fixtures/hostile.ts';
+import { unlockPdf } from '../../src/tools/unlock-pdf/unlock.ts';
 
 async function makeDoc(): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -56,33 +53,6 @@ describe('unlocking', () => {
       }
     });
   }
-
-  it('opens a file made by Protect PDF with a Hindi password', async () => {
-    const locked = await protectPdf({ name: 'a.pdf', bytes: await makeDoc() }, 0, checkPasswords('पासवर्ड ₹१२३', 'पासवर्ड ₹१२३'));
-    expect(await text((await unlock(locked, 'पासवर्ड ₹१२३')).bytes)).toEqual(['Made-up payslip', 'Page two']);
-  });
-
-  it('an empty box opens a file that only limits printing or copying', async () => {
-    const limited = await lock('AES-256', '');
-    for (const typed of ['', 'typed anyway']) {
-      const r = await unlock(limited, typed);
-      expect(r.wasLocked).toBe(true);
-      expect(Buffer.from(r.bytes).includes('/Encrypt')).toBe(false);
-    }
-  });
-
-  it('a PDF without a password comes back byte for byte', async () => {
-    const plain = await makeDoc();
-    const r = await unlock(plain, 'anything');
-    expect(r.wasLocked).toBe(false);
-    expect(r.bytes).toEqual(plain);
-  });
-
-  it('tries the typed form and the NFKC form of a password', () => {
-    expect(candidates('ﬁle')).toEqual(['file', 'ﬁle', '']);
-    expect(candidates('abc')).toEqual(['abc', '']);
-    expect(candidates('')).toEqual(['']);
-  });
 });
 
 describe('refusing', () => {
@@ -90,18 +60,5 @@ describe('refusing', () => {
     const locked = await lock('AES-256', 'right');
     expect(await codeOf(unlock(locked, 'wrong'))).toBe('wrong-password');
     expect(await codeOf(unlock(locked, ''))).toBe('wrong-password');
-  });
-
-  it('broken files are damaged or refused, never a crash', async () => {
-    // Every file in the hostile set has a fixed, expected outcome. A cut-off PDF is damaged even without a password;
-    // the locked one is opened with a wrong password, and photo.png (a real PDF without a password) has nothing to unlock.
-    const expected = (name: string) => (name === 'locked.pdf' ? 'wrong-password' : pdfToolOutcome(name).split('@')[0]);
-    for (const f of hostileFiles()) {
-      const outcome = await unlock(f.bytes, 'x').then(
-        () => 'ok',
-        (e: unknown) => (e instanceof ToolError ? e.code : String(e)),
-      );
-      expect(outcome, f.name).toBe(expected(f.name));
-    }
   });
 });

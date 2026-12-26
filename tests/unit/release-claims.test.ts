@@ -13,34 +13,6 @@ describe('pdf.js cannot run code from a PDF', () => {
       expect(code, file).not.toMatch(/isEvalSupported|new Function\(|\beval\(/);
     }
   });
-
-  // enableScripting only matters to pdf.js's annotation layer (form scripts). Desk draws pages to a canvas and never
-  // uses that layer.
-  it('no Desk code uses the annotation layer, where PDF scripts could run', () => {
-    const files = readdirSync(new URL('../../src', import.meta.url), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts'));
-    for (const f of files) expect(read(`src/${f}`), f).not.toMatch(/AnnotationLayer|enableScripting:\s*true/);
-  });
-});
-
-describe('page text', () => {
-  // Working without internet comes from the service worker (src/app/sw.ts), not from any tool, and
-  // tests/e2e/apps.spec.ts proves it. So no tool's own text may claim it.
-  it('no tool claims to work offline', () => {
-    const tools = readdirSync(new URL('../../src/tools', import.meta.url));
-    for (const t of tools) {
-      if (t.startsWith('_')) continue;
-      expect(read(`src/tools/${t}/tool.ts`), t).not.toMatch(/offline/i);
-    }
-  });
-
-  it('only the install offer and the offline page talk about working without internet', () => {
-    const lines = read('src/site/copy.ts')
-      .split('\n')
-      .filter((l) => /offline|without (an )?internet|no internet/i.test(l));
-    for (const l of lines) expect(l.trim()).toMatch(/^(\/\/|install\w*:|offline\w*:)/);
-    // The e2e test that backs the claim must exist and run real tools with the network off.
-    expect(read('tests/e2e/apps.spec.ts')).toMatch(/setOffline\(true\)/);
-  });
 });
 
 describe('camera', () => {

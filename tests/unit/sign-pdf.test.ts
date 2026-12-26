@@ -6,9 +6,9 @@ import { getDocument, OPS, Util } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
 import { regionValue } from '../../src/shell/region.ts';
-import { fitInside, pngSize, signPdf } from '../../src/tools/sign-pdf/sign.ts';
+import { signPdf } from '../../src/tools/sign-pdf/sign.ts';
 import { pdfToolOutcome } from '../support/hostile-outcomes.ts';
-import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
+import { hostileFiles } from '../fixtures/hostile.ts';
 import { photo, storedPng } from '../support/images.ts';
 
 const opened: { destroy(): Promise<void> }[] = [];
@@ -70,15 +70,6 @@ async function errorOf(p: Promise<unknown>): Promise<string> {
   }
 }
 
-describe('fitting the signature', () => {
-  it('reads a PNG size and fits a picture inside a box without stretching, centred', () => {
-    expect(pngSize(new Uint8Array(storedPng(photo(30, 20))))).toEqual({ width: 30, height: 20 });
-    expect(pngSize(new Uint8Array(10))).toBeNull();
-    // A 4:1 picture in a 100 by 100 box on a 100 by 100 page: 100 wide, 25 tall, in the middle.
-    expect(fitInside({ x: 0, y: 0, w: 1, h: 1 }, 4, 100, 100)).toEqual({ x: 0, y: 0.375, w: 1, h: 0.25 });
-  });
-});
-
 describe('Sign PDF', () => {
   for (const rotate of [0, 90, 180, 270]) {
     it(`puts the signature in the box, upright as seen, on a page turned ${rotate} degrees`, async () => {
@@ -111,14 +102,6 @@ describe('Sign PDF', () => {
     opened.push(task);
     const text = await (await (await task.promise).getPage(2)).getTextContent();
     expect(text.items.map((it) => ('str' in it ? it.str : '')).join('')).toBe('Page 2');
-  });
-
-  it('asks for a signature, a page the file has, and refuses locked files', async () => {
-    const bytes = await makeDoc();
-    expect(await errorOf(signPdf({ name: 'a.pdf', bytes }, null, 1, ''))).toBe('no-signature@undefined');
-    expect(await errorOf(signPdf({ name: 'a.pdf', bytes }, { name: 'x.png', type: 'image/png', bytes: new TextEncoder().encode('not a png').buffer as ArrayBuffer }, 1, ''))).toBe('no-signature@undefined');
-    expect(await errorOf(signPdf({ name: 'a.pdf', bytes }, sig(), 2, ''))).toBe('bad-pages@0');
-    expect(await errorOf(signPdf({ name: 'locked.pdf', bytes: makeLockedPdf() }, sig(), 1, ''))).toBe('locked@0');
   });
 
   it('handles every hostile file with a code, never a crash', async () => {

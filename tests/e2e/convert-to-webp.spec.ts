@@ -20,11 +20,6 @@ const choose = (page: Page, files: Upload[]) => page.locator('[data-file-input]'
 const run = (page: Page) => page.getByRole('button', { name: 'Convert to WebP' }).click();
 const header = (b: Uint8Array) => readHeader(b.slice().buffer, 0);
 
-async function download(page: Page, name: string): Promise<Uint8Array> {
-  const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: `Download ${name}` }).click()]);
-  return new Uint8Array(await readFile((await d.path())!));
-}
-
 async function zip(page: Page): Promise<{ name: string; entries: Record<string, Uint8Array> }> {
   const [z] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download all as ZIP' }).click()]);
   return { name: z.suggestedFilename(), entries: unzipSync(new Uint8Array(await readFile((await z.path())!))) };

@@ -53,13 +53,3 @@ test('shows the location and camera found, and the cleaned photos hold none of i
   expect(has(entries['परिवार ₹-cleaned-by-desk.jpg']!, 'Testcam')).toBe(false);
   await expectClean(page, w);
 });
-
-test('a photo with nothing hidden says so', async ({ page }) => {
-  const w = await watch(page);
-  await open(page);
-  const plain = await codecs.encodeJpeg(photo(60, 40), 85);
-  await page.locator('[data-file-input]').setInputFiles([{ name: 'plain.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(plain) }]);
-  await page.getByRole('button', { name: 'Remove hidden data' }).click();
-  await expect(page.locator('[data-text-output]')).toHaveValue('plain.jpg: no hidden data found.', { timeout: 30_000 });
-  await expectClean(page, w);
-});

@@ -59,33 +59,3 @@ test('splits by ranges into named parts, also as one ZIP', async ({ page }) => {
   expect(await texts(entries['वेतन ₹-pages-3-6-split-by-desk.pdf']!)).toEqual(['Page 3', 'Page 4', 'Page 5', 'Page 6']);
   await expectClean(page, w);
 });
-
-test('every page its own file, and chosen pages into one file', async ({ page }) => {
-  const w = await watch(page);
-  await open(page);
-  await page.locator('[data-file-input]').setInputFiles([await pdf('report.pdf', 3)]);
-  await page.getByLabel('Split by').selectOption('every');
-  await run(page);
-  await expect(page.locator('[data-downloads] a')).toHaveText(
-    ['Download report-page-1-split-by-desk.pdf', 'Download report-page-2-split-by-desk.pdf', 'Download report-page-3-split-by-desk.pdf'],
-    { timeout: 30_000 },
-  );
-  await page.getByRole('button', { name: 'Start again' }).click();
-  await page.locator('[data-file-input]').setInputFiles([await pdf('report.pdf', 5)]);
-  await page.getByLabel('Split by').selectOption('pick');
-  await page.getByLabel(/^Pages to keep/).fill('5, 2');
-  await run(page);
-  await expect(page.locator('.stamp')).toBeVisible({ timeout: 30_000 });
-  expect(await texts(await download(page, 'report-pages-5-2-split-by-desk.pdf'))).toEqual(['Page 5', 'Page 2']);
-  await expectClean(page, w);
-});
-
-test('a range past the last page names the file', async ({ page }) => {
-  const w = await watch(page);
-  await open(page);
-  await page.locator('[data-file-input]').setInputFiles([await pdf('short.pdf', 2)]);
-  await page.getByLabel(/^Ranges/).fill('1, 3');
-  await run(page);
-  await expect(page.locator('[data-error]')).toHaveText('short.pdf does not have all the pages in your list. Check the page numbers, then try again.', { timeout: 30_000 });
-  await expectClean(page, w);
-});

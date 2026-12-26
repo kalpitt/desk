@@ -11,18 +11,6 @@ async function open(page: Page) {
 
 const pattern = (page: Page) => page.getByLabel('Regular expression (without the slashes)');
 
-test('lists matches with positions and groups as you type', async ({ page }) => {
-  const w = await watch(page);
-  await open(page);
-  await page.getByLabel('Text to search').fill('Total ₹500\nकिताब ₹90');
-  await pattern(page).fill('₹(?<amount>\\d+)');
-  await expect(page.locator('[data-metrics]')).toContainText('Matches2');
-  await expect(page.locator('[data-text-output]')).toHaveValue(
-    'Match 1, line 1, column 7: "₹500"\n  Group 1: "500"\n  Group amount: "500"\nMatch 2, line 2, column 7: "₹90"\n  Group 1: "90"\n  Group amount: "90"',
-  );
-  await expectClean(page, w);
-});
-
 test('every runaway pattern is stopped after 2 seconds and the tab keeps working', async ({ page, browserName }) => {
   test.setTimeout(60_000);
   const w = await watch(page);

@@ -33,6 +33,19 @@ export async function serve(): Promise<() => void> {
   throw new Error('wrangler dev did not start within 60 seconds');
 }
 
+/**
+ * Pages for the slow checks (Lighthouse, Impeccable). All tool pages share one frame, so a PR checks one page of
+ * each kind. Release PRs (develop to main) set ALL_PAGES=1 and check every page.
+ */
+const SAMPLE = ['/', '/merge-pdf', '/crop-image', '/word-counter', '/exam-forms'];
+export function checkedPaths(): string[] {
+  const all = sitemapPaths();
+  if (process.env.ALL_PAGES === '1') return all;
+  const missing = SAMPLE.filter((p) => !all.includes(p));
+  if (missing.length) throw new Error(`Sample pages not in the sitemap: ${missing.join(', ')}`);
+  return SAMPLE;
+}
+
 /** Pages listed in the built sitemap, as paths. */
 export function sitemapPaths(): string[] {
   const xml = readFileSync(join(ROOT, 'dist/sitemap.xml'), 'utf8');

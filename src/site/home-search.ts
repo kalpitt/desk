@@ -1,5 +1,5 @@
 // Find a tool on the home page: instant, on this device, no network. No DOM here, so it can be unit tested
-// (tests/unit/home-search.test.ts). src/site/home.ts reads names and leads from the directory cards and calls search().
+// (tests/e2e/home.spec.ts). src/site/home.ts reads names and leads from the directory cards and calls search().
 
 /**
  * Words people type for each tool, beyond its name and one-line lead: other names for the task, file types and
