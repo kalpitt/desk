@@ -40,6 +40,11 @@ function toParts(changes: ChangeObject<string>[]): CompareResult {
   return { parts, added, removed, fellBackToLines: false };
 }
 
+/** Whether two texts are the same letter for letter, apart from Windows and Unix line breaks. */
+export function sameText(first: string, second: string): boolean {
+  return first.replace(/\r\n?/g, '\n') === second.replace(/\r\n?/g, '\n');
+}
+
 export function compareTexts(first: string, second: string, o: CompareOptions): CompareResult {
   const a = first.replace(/\r\n?/g, '\n');
   const b = second.replace(/\r\n?/g, '\n');
