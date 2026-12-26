@@ -4,8 +4,8 @@ import type { Pixels } from './codecs.ts';
 import type { ImageHeader } from '../../shell/image-header.ts';
 
 export const LIMITS = {
-  /** Largest image, in pixels: about a 48-megapixel phone photo. Its pixels alone take 200 MB of memory. */
-  maxPixels: 50_000_000,
+  /** Largest image, in pixels. "50 megapixel" phones save up to 8192 x 6144, 50.3 million. Its pixels alone take 200 MB of memory. */
+  maxPixels: 51_000_000,
   /** When shrinking to reach a size, never go below this many pixels on the shorter side. */
   minSide: 16,
 };
