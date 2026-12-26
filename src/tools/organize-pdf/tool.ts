@@ -30,7 +30,7 @@ const tool: ToolDefinition = {
     'Desk copies the pages you kept, in your order, into a new PDF. Text stays selectable and pictures keep their quality.',
     'A deleted page is not hidden. It is left out of the new file completely, along with anything only that page used.',
     'Bookmarks and links inside the file follow their pages to the new place. Ones that pointed at a deleted page are removed.',
-    'Form fields look the same but may stop taking typing, so fill in forms first. Files attached to the PDF as a whole and digital signatures do not carry over.',
+    'Form fields and the answers in them stay. Files attached to the PDF as a whole and digital signatures do not carry over.',
   ],
   privacyNote: 'The PDF is rearranged by code running in this tab, on your device. It is not uploaded anywhere, including to Desk.',
   questions: [
