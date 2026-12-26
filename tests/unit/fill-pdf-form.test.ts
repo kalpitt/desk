@@ -215,3 +215,44 @@ describe('Fill PDF form', () => {
     }
   });
 });
+
+describe('Fill PDF form: forms made by other programs', () => {
+  /** Widgets that do not name their page, a dropdown that shows names but saves codes, and a hidden field with an answer. */
+  async function makeOtherForm(): Promise<Uint8Array> {
+    const doc = await PDFDocument.create();
+    doc.addPage([400, 500]);
+    const page = doc.addPage([400, 500]);
+    const form = doc.getForm();
+    const state = form.createDropdown('state');
+    state.addToPage(page, { x: 50, y: 400, width: 150, height: 24 });
+    const pair = (code: string, name: string) => ({ value: PDFString.of(code), display: PDFString.of(name) });
+    state.acroField.setOptions([pair('KA', 'Karnataka'), pair('MP', 'Madhya Pradesh')]);
+    state.acroField.dict.set(PDFName.of('V'), PDFString.of('MP'));
+    const hidden = form.createTextField('internal');
+    hidden.setText('HIDDEN NOTE');
+    hidden.addToPage(page, { x: 50, y: 300, width: 250, height: 24 });
+    hidden.acroField.getWidgets()[0]!.setFlags(2);
+    form.createTextField('name').addToPage(page, { x: 50, y: 200, width: 250, height: 24 });
+    state.acroField.getWidgets()[0]!.dict.delete(PDFName.of('AP'));
+    for (const f of form.getFields()) for (const w of f.acroField.getWidgets()) w.dict.delete(PDFName.of('P'));
+    return doc.save({ updateFieldAppearances: false });
+  }
+
+  it('shows the name of a choice, saves its code, and draws the name', async () => {
+    const bytes = await makeOtherForm();
+    expect((await listFields({ name: 'f.pdf', bytes })).find((f) => f.name === 'state')).toMatchObject({ value: 'Madhya Pradesh', options: ['Karnataka', 'Madhya Pradesh'], page: 2 });
+    const filled = await fillForm({ name: 'f.pdf', bytes }, '{"state":"Karnataka"}', false);
+    const field = (await PDFDocument.load(filled.bytes)).getForm().getDropdown('state').acroField;
+    expect(field.getValues().map((v) => v.decodeText())).toEqual(['KA']);
+    const locked = await fillForm({ name: 'f.pdf', bytes }, '{"state":"Karnataka"}', true);
+    expect(await pageText(locked.bytes, 2)).toContain('Karnataka');
+  });
+
+  it('locking keeps a hidden answer hidden, and a dropdown nobody touched shows its name', async () => {
+    const locked = await fillForm({ name: 'f.pdf', bytes: await makeOtherForm() }, '{"name":"Asha"}', true);
+    const text = await pageText(locked.bytes, 2);
+    expect(text).toContain('Asha');
+    expect(text).toContain('Madhya Pradesh');
+    expect(text).not.toContain('HIDDEN');
+  });
+});
