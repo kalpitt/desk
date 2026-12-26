@@ -3,6 +3,7 @@
 // own two fonts when an answer has ₹ or Hindi digits (looks.ts). Hindi words, which no font here can join up, are left
 // for the PDF viewer to draw in its own font instead.
 import {
+  PDFArray,
   PDFCheckBox,
   PDFDict,
   PDFDocument,
@@ -32,13 +33,64 @@ function fieldsOf(doc: PDFDocument): PDFField[] {
   }
 }
 
-/** The page (from 1) of a field's first widget, when it can be found. */
-function pageOf(doc: PDFDocument, f: PDFField): number | undefined {
-  const widget = f.acroField.getWidgets()[0];
-  const p = widget?.P();
-  if (!p) return undefined;
-  const i = doc.getPages().findIndex((page) => page.ref === p);
-  return i >= 0 ? i + 1 : undefined;
+/** The page (from 1) that each widget is on. Read from the pages, because a widget does not have to name its page. */
+function widgetPages(doc: PDFDocument): Map<PDFDict, number> {
+  const out = new Map<PDFDict, number>();
+  for (const [i, page] of doc.getPages().entries()) {
+    const annots = doc.context.lookup(page.node.get(PDFName.of('Annots')));
+    if (!(annots instanceof PDFArray)) continue;
+    for (const a of annots.asArray()) {
+      const widget = doc.context.lookup(a);
+      if (widget instanceof PDFDict && !out.has(widget)) out.set(widget, i + 1);
+    }
+  }
+  return out;
+}
+
+type Choice = PDFDropdown | PDFOptionList;
+const isChoice = (f: PDFField): f is Choice => f instanceof PDFDropdown || f instanceof PDFOptionList;
+
+/**
+ * The choices of a dropdown or list. A choice can show one text and save another: "Karnataka" on the page, "KA" in the
+ * file. People pick the shown text; whoever reads the form expects the saved one.
+ */
+const choicesOf = (f: Choice) => f.acroField.getOptions().map((o) => ({ saved: o.value, shown: o.display.decodeText() }));
+
+/** The shown text of the choice that is picked now, or ''. */
+function shownChoice(f: Choice): string {
+  const saved = f.acroField.getValues()[0]?.decodeText();
+  if (saved === undefined) return '';
+  return choicesOf(f).find((c) => c.saved.decodeText() === saved)?.shown ?? saved;
+}
+
+/** Runs `draw` while a dropdown or list holds the shown text of its choice, which is what pdf-lib draws, then puts the saved one back. */
+async function drawShown(f: PDFField, draw: () => Promise<boolean>): Promise<boolean> {
+  if (!isChoice(f)) return draw();
+  const V = PDFName.of('V');
+  const before = f.acroField.dict.get(V);
+  const values = f.acroField.getValues();
+  if (!before || values.length !== 1) return draw();
+  f.acroField.dict.set(V, PDFHexString.fromText(shownChoice(f)));
+  try {
+    return await draw();
+  } finally {
+    f.acroField.dict.set(V, before);
+  }
+}
+
+/** Fields the form keeps out of sight get an empty look, so locking does not print them. One that is meant for paper only stays. */
+function keepHidden(doc: PDFDocument, fields: readonly PDFField[]): void {
+  const HIDDEN = 2;
+  const PRINT = 4;
+  const NO_VIEW = 32;
+  for (const f of fields) {
+    for (const w of f.acroField.getWidgets()) {
+      const flags = w.getFlags();
+      if (!(flags & HIDDEN) && !(flags & NO_VIEW && !(flags & PRINT))) continue;
+      const nothing = doc.context.register(doc.context.stream('', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 0, 0] }));
+      w.dict.set(PDFName.of('AP'), doc.context.obj({ N: nothing }));
+    }
+  }
 }
 
 function tooltip(f: PDFField): string | undefined {
@@ -62,6 +114,7 @@ function textOf(f: PDFTextField): string {
 export async function listFields(file: MergeInput): Promise<FormField[]> {
   const doc = await openPdf(file, 0);
   const out: FormField[] = [];
+  const pages = widgetPages(doc);
   for (const f of fieldsOf(doc).slice(0, FORM_LIMITS.fields)) {
     let field: FormField | null = null;
     const name = f.getName();
@@ -69,8 +122,8 @@ export async function listFields(file: MergeInput): Promise<FormField[]> {
     if (f instanceof PDFTextField) field = { name, label, kind: 'text', value: textOf(f) };
     else if (f instanceof PDFCheckBox) field = { name, label, kind: 'checkbox', value: f.isChecked() };
     else if (f instanceof PDFRadioGroup) field = { name, label, kind: 'radio', value: f.getSelected() ?? '', options: f.getOptions() };
-    else if (f instanceof PDFDropdown) field = { name, label, kind: 'dropdown', value: f.getSelected()[0] ?? '', options: f.getOptions() };
-    else if (f instanceof PDFOptionList) field = { name, label, kind: 'list', value: f.getSelected()[0] ?? '', options: f.getOptions() };
+    else if (f instanceof PDFDropdown) field = { name, label, kind: 'dropdown', value: shownChoice(f), options: f.getOptions() };
+    else if (f instanceof PDFOptionList) field = { name, label, kind: 'list', value: shownChoice(f), options: f.getOptions() };
     if (!field) continue;
     if (f instanceof PDFTextField) {
       if (f.isMultiline()) field.multiline = true;
@@ -78,7 +131,8 @@ export async function listFields(file: MergeInput): Promise<FormField[]> {
       if (max !== undefined) field.maxLength = max;
     }
     if (f.isReadOnly()) field.readOnly = true;
-    const page = pageOf(doc, f);
+    const widget = f.acroField.getWidgets()[0];
+    const page = widget && pages.get(widget.dict);
     if (page !== undefined) field.page = page;
     out.push(field);
   }
@@ -116,7 +170,7 @@ function dropLooks(f: PDFField): void {
 /** The text a field shows. A list shows all its choices. */
 function shownText(f: TextualField): string {
   if (f instanceof PDFTextField) return f.getText() ?? '';
-  return f instanceof PDFOptionList ? f.getOptions().join('\n') : (f.getSelected()[0] ?? '');
+  return f instanceof PDFOptionList ? f.getOptions().join('\n') : shownChoice(f);
 }
 
 export async function fillForm(file: MergeInput, json: string, flatten: boolean, fonts: () => Promise<FontFiles>): Promise<Filled> {
@@ -130,7 +184,8 @@ export async function fillForm(file: MergeInput, json: string, flatten: boolean,
   let charset: Set<number> | null = null;
   const looks = new DeskLooks(doc, fonts);
   /** Draws a field's text in a font that has every character of it. False when there is none, or the field is broken. */
-  const draw = async (f: TextualField): Promise<boolean> => {
+  const draw = (f: TextualField): Promise<boolean> => drawShown(f, () => drawText(f));
+  const drawText = async (f: TextualField): Promise<boolean> => {
     let text: string;
     try {
       text = shownText(f);
@@ -157,8 +212,12 @@ export async function fillForm(file: MergeInput, json: string, flatten: boolean,
       else f.uncheck();
     } else if ((f instanceof PDFRadioGroup || f instanceof PDFDropdown || f instanceof PDFOptionList) && typeof v === 'string') {
       if (v === '') f.clear();
-      else if (f.getOptions().includes(v)) f.select(v);
-      else continue;
+      else if (!f.getOptions().includes(v)) continue;
+      else {
+        f.select(v);
+        const saved = isChoice(f) && choicesOf(f).find((c) => c.shown === v)?.saved;
+        if (saved) f.acroField.dict.set(PDFName.of('V'), saved);
+      }
     } else continue;
     if (isTextual(f) && !(await draw(f))) viewerDrawn.push(f);
     changed++;
@@ -183,7 +242,9 @@ export async function fillForm(file: MergeInput, json: string, flatten: boolean,
     try {
       // Ticks and radio buttons.
       doc.getForm().updateFieldAppearances(await helvetica());
-      doc.getForm().flatten();
+      keepHidden(doc, all);
+      // The looks are ready. Left to itself, flatten draws a hidden tick or radio button again.
+      doc.getForm().flatten({ updateFieldAppearances: false });
     } catch {
       throw new ToolError('cannot-flatten', 0);
     }
