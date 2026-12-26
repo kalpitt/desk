@@ -12,7 +12,7 @@
     "tests": 16
   },
   "case-converter": {
-    "tests": 10
+    "tests": 11
   },
   "compress-image": {
     "tests": 32
@@ -33,7 +33,7 @@
     "tests": 14
   },
   "csv-json": {
-    "tests": 17
+    "tests": 21
   },
   "extract-zip": {
     "tests": 28
@@ -57,7 +57,7 @@
     "tests": 9
   },
   "jwt-decoder": {
-    "tests": 5
+    "tests": 6
   },
   "merge-pdf": {
     "tests": 20
@@ -111,7 +111,7 @@
     "tests": 10
   },
   "sort-lines": {
-    "tests": 9
+    "tests": 10
   },
   "split-pdf": {
     "tests": 13
@@ -120,7 +120,7 @@
     "tests": 8
   },
   "unit-converter": {
-    "tests": 7
+    "tests": 8
   },
   "unix-timestamp": {
     "tests": 7
