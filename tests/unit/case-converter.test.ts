@@ -18,6 +18,11 @@ describe('case converter', () => {
     expect(convertCase('पहला वाक्य। SECOND one. "quoted START"', 'sentence')).toBe('पहला वाक्य। Second one. "Quoted start"');
   });
 
+  it('leaves 1st, 2nd and 10am small, and a number can start a sentence', () => {
+    expect(convertCase('1ST prize, 2nd FLOOR, 10AM in 3D', 'title')).toBe('1st Prize, 2nd Floor, 10am In 3D');
+    expect(convertCase('3 APPLES. ₹500 was PAID. 1ST of may\n1. first ITEM', 'sentence')).toBe('3 apples. ₹500 was paid. 1st of may\n1. First item');
+  });
+
   it('splits code names at spaces, punctuation and case changes', () => {
     expect(codeWords('userID list')).toEqual(['user', 'ID', 'list']);
     expect(codeWords('HTMLParser fooBar version2Update')).toEqual(['HTML', 'Parser', 'foo', 'Bar', 'version2', 'Update']);

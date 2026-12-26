@@ -5,11 +5,13 @@ export type CaseName = (typeof CASES)[number];
 
 const wordSeg = new Intl.Segmenter(undefined, { granularity: 'word' });
 const LETTER = /\p{L}/u;
+/** "1st", "22nd" and "10am" keep small letters. */
+const AFTER_NUMBER = /^\d+(?:st|nd|rd|th|am|pm)$/i;
 
 /** Upper-case the first letter of a piece of text and lower-case the rest, without splitting "é" or "कि". */
 function capitalise(word: string): string {
   const m = LETTER.exec(word);
-  if (!m) return word.toLowerCase();
+  if (!m || AFTER_NUMBER.test(word)) return word.toLowerCase();
   const at = m.index;
   const first = String.fromCodePoint(word.codePointAt(at) ?? 0);
   return word.slice(0, at).toLowerCase() + first.toUpperCase() + word.slice(at + first.length).toLowerCase();
@@ -23,6 +25,7 @@ function titleCase(text: string): string {
 
 /**
  * Lower everything, then capitalise the first letter of the text, of each line, and after ". ", "? ", "! " or "। ".
+ * A sentence that starts with a number ("3 apples") has its first word already, so nothing is capitalised.
  * A simple scan rather than Intl.Segmenter, which does not end a sentence before a lower-case letter.
  */
 function sentenceCase(text: string): string {
@@ -45,6 +48,7 @@ function sentenceCase(text: string): string {
         capNext = false;
         continue;
       }
+      if (/\p{N}/u.test(ch)) capNext = false;
     }
     out += ch;
   }
