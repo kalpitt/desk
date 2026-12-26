@@ -1,5 +1,5 @@
 // Unpacks the drawing commands of a page so they can be read, with a limit: a small hostile file can hold gigabytes.
-import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, decodePDFRawStream, type PDFObject } from '@cantoo/pdf-lib';
+import { PDFArray, PDFContext, PDFDict, PDFName, PDFNumber, PDFRawStream, decodePDFRawStream, type PDFObject } from '@cantoo/pdf-lib';
 import { Unzlib } from 'fflate';
 import { ToolError } from '../../shell/errors.ts';
 
@@ -19,7 +19,10 @@ function join(parts: readonly Uint8Array[], size: number): Uint8Array {
   return out;
 }
 
-/** Unpacks Flate data piece by piece. Damaged data gives what came before the damage, which is all a viewer draws too. */
+/**
+ * Unpacks Flate data piece by piece. A file that is cut off gives what is there, which is all a viewer draws too. Damaged
+ * data goes to pdf-lib's reader, which gets past what viewers get past but cannot stop half way, so only when it is small.
+ */
 function inflate(data: Uint8Array, max: number): Uint8Array {
   const parts: Uint8Array[] = [];
   let size = 0;
@@ -28,10 +31,17 @@ function inflate(data: Uint8Array, max: number): Uint8Array {
     if (size <= max) parts.push(chunk);
   });
   try {
-    // Small steps, never marked as the last one: a step that fails gives nothing, and a file that is cut off fails at the end.
-    for (let at = 0; at < data.length && size <= max; at += 1024) z.push(data.subarray(at, at + 1024));
+    // Never marked as the last piece, since fflate gives nothing for a last piece that is cut off.
+    for (let at = 0; at < data.length && size <= max; at += 65536) z.push(data.subarray(at, at + 65536));
   } catch {
-    // Damaged: keep what was read.
+    // Flate makes data at most 1,032 times bigger.
+    if (data.length * 1032 > max) throw new ToolError('damaged');
+    const ctx = PDFContext.create();
+    try {
+      return readLayer(PDFRawStream.of(ctx.obj({ Filter: 'FlateDecode' }), data), max);
+    } catch {
+      throw new ToolError('damaged');
+    }
   }
   if (size > max) throw new ToolError('too-complex');
   return join(parts, size);
@@ -52,7 +62,7 @@ function readLayer(layer: PDFRawStream, max: number): Uint8Array {
 }
 
 /**
- * The drawing commands in a stream, unpacked. Throws 'too-complex' past `max` bytes, or when they are packed in a way
+ * The drawing commands in a stream, unpacked. Throws 'damaged' when nobody could read them, and 'too-complex' past `max` bytes, or when they are packed in a way
  * Desk cannot read: then it cannot be told what the page uses, and leaving something behind unsaid would be worse.
  */
 export function readContent(stream: PDFRawStream, max: number): Uint8Array {

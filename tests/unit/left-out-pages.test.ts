@@ -168,6 +168,8 @@ describe('Split PDF: reading what a page draws', () => {
     ] as const) {
       await expect(first(await packed(filter as string | string[], contents)), String(filter)).rejects.toMatchObject({ code: 'too-complex', fileIndex: 0 });
     }
+    // Not packed data at all: no viewer draws this page, and Desk cannot tell what it uses.
+    await expect(first(await packed('FlateDecode', page))).rejects.toMatchObject({ code: 'damaged', fileIndex: 0 });
   });
 });
 

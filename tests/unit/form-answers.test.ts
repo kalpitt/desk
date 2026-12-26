@@ -1,6 +1,6 @@
 // Merge, Split and Organize PDF: answers that a form leaves for the viewer to draw must not vanish from the new file.
 // Every test file is made up here (AGENTS.md rule 3).
-import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFString } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFString } from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { mergePdfs } from '../../src/tools/merge-pdf/merge.ts';
 import { organizePdf } from '../../src/tools/organize-pdf/organize.ts';
@@ -72,13 +72,29 @@ describe('answers the viewer draws', () => {
 
   it('a digital signature, which covers the original file only, is not carried over', async () => {
     const doc = await PDFDocument.load((await makeForm(['Asha', 'Ravi'])).bytes);
-    const signature = doc.context.register(doc.context.obj({ Type: 'Annot', Subtype: 'Widget', FT: 'Sig', T: PDFHexString.fromText('sign'), Rect: [0, 0, 9, 9], V: { Type: 'Sig', ByteRange: [0, 1, 2, 3] } }));
+    const signature = doc.context.register(doc.context.obj({ Type: 'Annot', Subtype: 'Widget', FT: 'Sig', T: PDFHexString.fromText('sign'), Rect: [0, 0, 9, 9], V: doc.context.register(doc.context.obj({ Type: 'Sig', ByteRange: [0, 1, 2, 3] })) }));
     doc.getPage(0).node.addAnnot(signature);
     doc.getForm().acroForm.addField(signature);
     const bytes = await doc.save({ updateFieldAppearances: false, useObjectStreams: false });
     const out = await mergePdfs([{ name: 'signed.pdf', bytes }], { fileBookmarks: false });
     expect(Object.keys((await read(out)).fields)).toEqual(['answer.1', 'answer.2']);
     expect(Buffer.from(await (await PDFDocument.load(out)).save({ useObjectStreams: false })).includes('ByteRange')).toBe(false);
+  });
+
+  it('fields of one file that share a name go on sharing their answer, and a loop of fields does not hang', async () => {
+    const doc = await PDFDocument.load((await makeForm(['Asha', 'Asha'])).bytes);
+    for (const f of doc.getForm().getFields()) {
+      // Two fields called "name" at the top of the list, each listing itself twice among the fields under it.
+      const ref = f.ref;
+      f.acroField.dict.set(N('T'), PDFHexString.fromText('name'));
+      f.acroField.dict.delete(N('Parent'));
+      f.acroField.dict.set(N('DA'), PDFString.of('/F1 9 Tf'));
+      f.acroField.dict.set(N('Kids'), doc.context.obj([ref, ref]));
+    }
+    const file = { name: 'loop.pdf', bytes: await doc.save({ updateFieldAppearances: false }) };
+    const out = await PDFDocument.load(await mergePdfs([file, file], { fileBookmarks: false }));
+    const fields = out.catalog.lookup(N('AcroForm'), PDFDict).lookup(N('Fields'), PDFArray);
+    expect(fields.asArray().map((f) => out.context.lookup(f, PDFDict).lookup(N('T'), PDFHexString).decodeText())).toEqual(['name', 'name', 'name 2', 'name 2']);
   });
 
   it('a form whose answers are drawn keeps its list of fields too, since some viewers show no field without it', async () => {

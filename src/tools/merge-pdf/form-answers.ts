@@ -39,7 +39,13 @@ export function carryForm(out: PDFDocument, doc: PDFDocument, first: number): vo
       }
       if (kind === N('Sig')) {
         // A digital signature covers the original file only; in a new file it would show as broken.
-        widget.delete(N('V'));
+        for (let field: PDFDict | undefined = widget, depth = 0; field && depth < MAX_DEPTH; depth++) {
+          const signature = field.get(N('V'));
+          if (signature instanceof PDFRef) to.delete(signature);
+          field.delete(N('V'));
+          const up: PDFObject | undefined = field.lookup(N('Parent'));
+          field = up instanceof PDFDict ? up : undefined;
+        }
         continue;
       }
       if (answered && !widget.has(N('AP'))) undrawn = true;
@@ -56,17 +62,20 @@ export function carryForm(out: PDFDocument, doc: PDFDocument, first: number): vo
   const all = target as PDFDict;
   if (undrawn) all.set(N('NeedAppearances'), PDFBool.True);
   const fields = all.lookup(N('Fields'), PDFArray);
-  // Two merged files can both have a field called "name". Fields with one name share one answer, so the later is renamed.
-  const taken = new Set(fields.asArray().map((f) => nameOf(to.lookup(f, PDFDict))));
+  // Two merged files can both have a field called "name". Fields with one name share one answer, so the later file's is
+  // renamed. Inside one file such fields are meant to share it, and go on doing so.
+  const before = new Set(fields.asArray().map((f) => nameOf(to.lookup(f, PDFDict))));
+  const own = new Set([...tops].map((ref) => nameOf(to.lookup(ref, PDFDict))));
+  const names = new Map<string, string>();
+  for (const name of own) {
+    let as = name;
+    for (let n = 2; before.has(as) || (as !== name && own.has(as)); n++) as = `${name} ${n}`;
+    names.set(name, as);
+  }
   for (const ref of tops) {
     const field = to.lookup(ref, PDFDict);
     const name = nameOf(field);
-    if (taken.has(name)) {
-      let n = 2;
-      while (taken.has(`${name} ${n}`)) n++;
-      field.set(N('T'), PDFHexString.fromText(`${name} ${n}`));
-    }
-    taken.add(nameOf(field));
+    if (names.get(name) !== name) field.set(N('T'), PDFHexString.fromText(names.get(name)!));
     fields.push(ref);
   }
 
@@ -103,13 +112,16 @@ const styleText = (style: PDFObject | undefined): string => (style instanceof PD
 const namesIn = (style: PDFObject | undefined): PDFName[] => [...styleText(style).matchAll(NAME)].map((m) => N(m[1]!));
 
 /** A field and the fields under it that have a style of their own. */
-function* stylesUnder(field: PDFDict, depth = 0): Generator<PDFDict> {
+function* stylesUnder(field: PDFDict, seen = new Set<PDFDict>()): Generator<PDFDict> {
+  // A hostile field can list itself among the fields under it.
+  if (seen.has(field)) return;
+  seen.add(field);
   if (field.has(N('DA'))) yield field;
   const kids = field.lookup(N('Kids'));
-  if (!(kids instanceof PDFArray) || depth > MAX_DEPTH) return;
+  if (!(kids instanceof PDFArray)) return;
   for (const kid of kids.asArray()) {
     const under = field.context.lookup(kid);
-    if (under instanceof PDFDict) yield* stylesUnder(under, depth + 1);
+    if (under instanceof PDFDict) yield* stylesUnder(under, seen);
   }
 }
 

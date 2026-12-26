@@ -276,7 +276,11 @@ export async function copyKept(out: PDFDocument, doc: PDFDocument, keep: readonl
 
 /** Readies the links and layers of an opened file for `copyKept`. Once per file. Returns its layers. */
 export function prepareCopy(doc: PDFDocument): PDFRef[] {
-  markLinks(doc, new Map(doc.getPages().map((p, n) => [p.ref, n])), new NamedDests(doc));
+  try {
+    markLinks(doc, new Map(doc.getPages().map((p, n) => [p.ref, n])), new NamedDests(doc));
+  } catch {
+    // A link written in a way nobody can follow: the pages are still copied, and that link stays dead.
+  }
   return markLayers(doc);
 }
 
@@ -394,7 +398,11 @@ export async function mergePdfs(files: readonly MergeInput[], { fileBookmarks, o
       const at = position.get(source);
       return at === undefined ? undefined : pageRefs[at];
     }, first, copied.length);
-    carryForm(out, doc, first);
+    try {
+      carryForm(out, doc, first);
+    } catch {
+      throw new ToolError('damaged', i);
+    }
 
     const own = remap(bookmarks, (source) => position.get(source));
     if (fileBookmarks) outline.push({ title: titleFor(file.name), target: { page: first, view: [N('Fit')] }, open: false, children: own });
