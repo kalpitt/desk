@@ -214,7 +214,9 @@ describe('Compress image', () => {
     const huge = hostileFiles().find((f) => f.name === 'huge.png')!;
     expect(await errorOf(compressImage({ name: 'huge.png', bytes: buf(huge.bytes) }, 2, opts(), { codecs, decoder: watching }))).toBe('too-complex@2');
     expect(decoded).toBe(false);
-    expect(LIMITS.maxPixels).toBe(50_000_000);
+    // The biggest photo a "50 megapixel" phone saves.
+    expect(LIMITS.maxPixels).toBeGreaterThanOrEqual(8192 * 6144);
+    expect(LIMITS.maxPixels).toBe(51_000_000);
   });
 
   it('handles every hostile file with a code, never a crash', async () => {

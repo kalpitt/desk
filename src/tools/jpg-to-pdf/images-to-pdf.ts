@@ -1,11 +1,12 @@
-// JPG to PDF: one picture per page, with pdf-lib. A JPG that is already upright goes into the PDF byte for byte,
-// so it keeps its exact quality. Other pictures (WebP, turned phone photos, animations) are decoded first.
+// JPG to PDF: one picture per page, with pdf-lib. A JPG that is already upright goes into the PDF without its hidden
+// data (a phone writes the place a photo was taken) but with its picture data untouched, so it keeps its exact quality. Other pictures (WebP, turned phone photos, animations) are decoded first.
 import { PDFDocument, type PDFImage } from '@cantoo/pdf-lib';
 import { ToolError } from '../../shell/errors.ts';
 import type { Codecs } from '../compress-image/codecs.ts';
 import { readHeader } from '../../shell/image-header.ts';
 import { hasTransparency, LIMITS, type Decoder } from '../compress-image/pixels.ts';
 import { jpegOrientation } from '../../shell/jpeg-orientation.ts';
+import { stripMetadata } from '../remove-photo-metadata/strip.ts';
 
 export type PageSize = 'a4' | 'letter' | 'fit';
 export type Orientation = 'auto' | 'portrait' | 'landscape';
@@ -64,9 +65,9 @@ async function embed(
   if (header.width * header.height > LIMITS.maxPixels) throw new ToolError('too-complex', fileIndex);
   if (header.kind === 'jpeg' && jpegOrientation(file.bytes) === 1) {
     try {
-      return { image: await doc.embedJpg(new Uint8Array(file.bytes)), firstFrameOnly: false };
+      return { image: await doc.embedJpg(stripMetadata(file.bytes, fileIndex).bytes), firstFrameOnly: false };
     } catch {
-      // pdf-lib could not read it: decode it like any other picture.
+      // Its hidden data could not be taken out, or pdf-lib could not read it: decode it like any other picture.
     }
   }
   if (header.kind === 'png' && !header.animated) {
