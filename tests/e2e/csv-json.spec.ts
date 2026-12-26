@@ -18,6 +18,7 @@ test('converts pasted CSV and a semicolon .csv file to JSON, and JSON back to CS
   // A text box shows CRLF as LF; the download keeps the CRLF line ends spreadsheets expect.
   await expect(out).toHaveValue('a,b\n"x,y",1');
   const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download converted-by-desk.csv' }).click()]);
-  expect(await readFile((await d.path())!, 'utf8')).toBe('a,b\r\n"x,y",1');
+  // The byte order mark in front makes Excel read ₹ and Hindi right.
+  expect(await readFile((await d.path())!, 'utf8')).toBe('\uFEFFa,b\r\n"x,y",1');
   await expectClean(page, w);
 });

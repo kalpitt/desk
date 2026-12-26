@@ -653,7 +653,9 @@ export function mountToolShell(def: ToolDefinition, root: HTMLElement = q(docume
     if (r.text !== undefined) {
       textOut.value = r.text;
       textOut.hidden = false;
-      const url = URL.createObjectURL(new Blob([r.text], { type: 'text/plain;charset=utf-8' }));
+      // Excel reads a CSV as UTF-8 only when it starts with this mark; without it ₹ and Hindi turn into junk letters.
+      const mark = r.textExt === 'csv' ? '\uFEFF' : '';
+      const url = URL.createObjectURL(new Blob([mark, r.text], { type: 'text/plain;charset=utf-8' }));
       objectUrls.push(url);
       const name = plainName(def.stamp, r.textExt ?? 'txt');
       downloadText.href = url;
