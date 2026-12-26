@@ -8,9 +8,9 @@ import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.
 import { WorkerMessageHandler } from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import jbig2Wasm from 'pdfjs-dist/wasm/jbig2.wasm';
 import openjpegWasm from 'pdfjs-dist/wasm/openjpeg.wasm';
-import { ToolError } from '../../shell/errors.ts';
 import type { InputFile, PreviewResult } from '../../shell/types.ts';
 import type { PageThumb } from '../../shell/worker-host.ts';
+import { checkDecoders, decoderMissing, decodersFrom } from './decoders.ts';
 
 // pdf.js looks for this to run its parser in the same thread instead of starting another worker.
 (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = { WorkerMessageHandler };
@@ -76,30 +76,7 @@ class NoFilterFactory {
 
 // Scanners save black-and-white pages as fax (CCITT) or JBIG2 pictures and colour ones often as JPEG 2000. pdf.js reads
 // these only with its WASM decoders; without them the page comes out blank, with no error.
-const DECODERS: Record<string, string> = { 'jbig2.wasm': jbig2Wasm, 'openjpeg.wasm': openjpegWasm };
-
-let decoderMissing = false;
-
-/** Throws when a page needed a decoder that did not load, for example offline: pdf.js leaves the picture out and carries on. */
-export function checkDecoders(): void {
-  if (decoderMissing) throw new ToolError('failed');
-}
-
-/** Gives pdf.js its decoders from this site. It asks for character maps and fonts here too, which Desk does not ship. */
-class OwnDecoders {
-  async fetch({ kind, filename }: { kind: string; filename: string }): Promise<Uint8Array> {
-    const url = kind === 'wasmUrl' ? DECODERS[filename] : undefined;
-    if (!url) throw new Error(`Not shipped: ${filename}`);
-    try {
-      const res = await fetch(new URL(url, self.location.href));
-      if (!res.ok) throw new Error(`Decoder not loaded: ${filename}`);
-      return new Uint8Array(await res.arrayBuffer());
-    } catch (err) {
-      decoderMissing = true;
-      throw err;
-    }
-  }
-}
+const OwnDecoders = decodersFrom({ 'jbig2.wasm': jbig2Wasm, 'openjpeg.wasm': openjpegWasm });
 
 /** Opens a PDF with pdf.js inside this worker, under the strict CSP. Shared by the PDF tools that draw pages. */
 export function openPdfJs(bytes: ArrayBuffer | Uint8Array, maxImageSize = 16_000_000) {
@@ -150,7 +127,7 @@ export async function previewPdf(file: InputFile, size?: number, pageNumber = 1)
       context.fillRect(0, 0, canvas.width, canvas.height);
       await page.render({ canvasContext: context as unknown as CanvasRenderingContext2D, canvas: null, viewport, annotationMode: 0 } as unknown as Parameters<typeof page.render>[0]).promise;
       // No picture is better than a blank page.
-      if (decoderMissing) return { pages };
+      if (decoderMissing()) return { pages };
       // A large preview is a JPEG: a page full of photos as a PNG this size could be several megabytes.
       const type = size === undefined ? 'image/png' : 'image/jpeg';
       const blob = await canvas.convertToBlob(type === 'image/jpeg' ? { type, quality: 0.85 } : { type });

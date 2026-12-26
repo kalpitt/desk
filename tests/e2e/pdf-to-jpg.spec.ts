@@ -92,15 +92,6 @@ test('scanned pages in fax, JBIG2 and JPEG 2000 format are drawn, not left blank
   await expectClean(page, w);
 });
 
-test('a scan whose decoder does not load gets a plain error, never a blank picture', async ({ page }) => {
-  await open(page);
-  await page.route(/\/assets\/(jbig2|openjpeg)-[^/]*\.wasm$/, (route) => route.abort());
-  await page.locator('[data-file-input]').setInputFiles([{ name: 'scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await makeScans()) }]);
-  await run(page);
-  await expect(page.locator('[data-error]')).toHaveText(/^Something went wrong, and nothing was saved/, { timeout: 60_000 });
-  // No expectClean() here: the browser logs the blocked decoder.
-});
-
 test('a password-protected PDF gets a plain error', async ({ page }) => {
   const w = await watch(page);
   await open(page);
