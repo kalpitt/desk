@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { imagesToPdf, place, type PdfOptions } from '../../src/tools/jpg-to-pdf/images-to-pdf.ts';
 import { jpegOrientation } from '../../src/shell/jpeg-orientation.ts';
 import { hostileFiles } from '../fixtures/hostile.ts';
+import { jpegWithMetadata, makeExif } from '../support/exif.ts';
 import { buf, codecs, decoder, errorOf, initDecoders } from '../support/image-codecs.ts';
 import { photo, storedPng } from '../support/images.ts';
 
@@ -92,6 +93,17 @@ describe('JPG to PDF: files', () => {
     const streams = doc.context.enumerateIndirectObjects().map(([, o]) => o).filter((o): o is PDFRawStream => o instanceof PDFRawStream);
     const jpegs = streams.filter((s) => s.dict.get(PDFName.of('Filter')) === PDFName.of('DCTDecode'));
     expect(jpegs.some((s) => Buffer.from(s.contents).equals(Buffer.from(jpg)))).toBe(true);
+  });
+
+  it('the place a photo was taken and other hidden data stay out of the PDF; the picture data is unchanged', async () => {
+    const jpg = await codecs.encodeJpeg(photo(300, 200), 90);
+    const withPlace = jpegWithMetadata(jpg, makeExif({ make: 'Testcam', model: 'Testcam Z9', serial: 'SN-000123', lat: [12, 58, 17.76, 'N'], lon: [77, 35, 40.56, 'E'] }));
+    const r = await imagesToPdf([{ name: 'home.jpg', bytes: buf(withPlace) }], opts(), deps);
+    for (const s of ['Exif', 'Testcam', 'SN-000123', 'xmpmeta']) {
+      expect(Buffer.from(withPlace).includes(s), s).toBe(true);
+      expect(Buffer.from(r.bytes).includes(s), s).toBe(false);
+    }
+    expect(Buffer.from(r.bytes).includes(Buffer.from(jpg))).toBe(true);
   });
 
   it('a sideways phone photo is turned upright before it goes in', async () => {

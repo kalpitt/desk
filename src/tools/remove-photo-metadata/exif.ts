@@ -11,6 +11,8 @@ export interface Findings {
   owner?: string | undefined;
   /** 1 to 8; 1 means upright. */
   orientation: number;
+  /** The block holds fields besides the orientation, but none of those above: a title, a comment, camera settings. */
+  unnamed?: boolean;
 }
 
 /** Most entries read from one directory, so a hostile count cannot loop for long. */
@@ -132,6 +134,8 @@ export function readExif(tiff: Uint8Array): Findings {
     }
   }
   for (const k of ['software', 'date', 'serial', 'lens'] as const) if (found[k] === undefined) delete found[k];
+  const named = Object.keys(found).some((k) => k !== 'orientation' && found[k as keyof Findings] !== undefined);
+  if (!named && [...ifd0.keys()].some((tag) => tag !== 0x0112)) found.unnamed = true;
   return found;
 }
 
