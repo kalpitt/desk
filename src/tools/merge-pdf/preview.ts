@@ -115,6 +115,9 @@ export function openPdfJs(bytes: ArrayBuffer | Uint8Array, maxImageSize = 16_000
     useWorkerFetch: false,
     useWasm: true,
     BinaryDataFactory: OwnDecoders,
+    // OwnDecoders knows the addresses. When a decoder does not load, pdf.js looks for a script here that Desk does not
+    // ship: an address that cannot exist makes that fail at once, without a request.
+    wasmUrl: 'http://[/',
     enableXfa: false,
     stopAtErrors: false,
     isOffscreenCanvasSupported: true,
