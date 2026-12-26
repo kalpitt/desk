@@ -18,6 +18,7 @@ import {
 } from '@cantoo/pdf-lib';
 import { ToolError } from '../../shell/errors.ts';
 import { MAX_PDF_PAGES } from '../rotate-pdf/pages.ts';
+import { carryForm } from './form-answers.ts';
 import { carryLayers, markLayers } from './layers.ts';
 import { leaveOut } from './leave-out.ts';
 
@@ -267,6 +268,7 @@ export async function copyKept(out: PDFDocument, doc: PDFDocument, keep: readonl
     const at = new Map(keep.map((source, k) => [source, first + k]));
     const all = out.getPages();
     fixLinks(out, (source) => all[at.get(source) ?? -1]?.ref, first, keep.length);
+    carryForm(out, doc, first);
   } finally {
     restore();
   }
@@ -392,6 +394,7 @@ export async function mergePdfs(files: readonly MergeInput[], { fileBookmarks, o
       const at = position.get(source);
       return at === undefined ? undefined : pageRefs[at];
     }, first, copied.length);
+    carryForm(out, doc, first);
 
     const own = remap(bookmarks, (source) => position.get(source));
     if (fileBookmarks) outline.push({ title: titleFor(file.name), target: { page: first, view: [N('Fit')] }, open: false, children: own });
