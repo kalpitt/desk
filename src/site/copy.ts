@@ -243,7 +243,7 @@ export const copy = {
     'barely-smaller': 'This PDF was already stored tightly, so there was almost nothing left to save.',
     'photos-skipped': 'Some photos are stored in a way Desk cannot shrink, such as CMYK colour or JPEG 2000, so they were left as they are. The rest of the file was still packed tighter.',
     identical: 'The two texts are the same.',
-    'nearly-identical': 'The words are the same. The texts differ only in spaces, line breaks or capital letters. Compare letter by letter to see spaces and line breaks.',
+    'only-spacing': 'The words are the same. Only spaces or line breaks differ. Compare letter by letter to see where.',
     'invalid-input': 'This is not valid. The first problem is at the line and column shown below, marked with ^.',
     'target-missed': 'At least one file could not get down to the size you asked for, so you get the smallest version Desk could make of it.',
     'first-frame': 'At least one picture was animated. The new file keeps only its first frame, because this format cannot move.',

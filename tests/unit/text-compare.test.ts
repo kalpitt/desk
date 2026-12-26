@@ -53,13 +53,15 @@ describe('text compare', () => {
     ]);
   });
 
-  it('knows texts that differ only in spaces, line breaks or capitals from texts that are the same', () => {
-    expect(sameText('₹500\r\nदो', '₹500\nदो')).toBe(true);
-    for (const [first, second] of [['a  b', 'a b'], ['a\nb', 'a b'], ['Asha', 'asha'], ['a\n', 'a']] as const) {
-      const r = compareTexts(first, second, { unit: 'words', ignoreCase: true, ignoreWhitespace: false });
+  it('knows texts that differ only in spaces or line breaks from texts that are the same', () => {
+    expect(sameText('₹500\r\nदो', '₹500\nदो', false)).toBe(true);
+    for (const [first, second] of [['a  b', 'a b'], ['a\nb', 'a b'], ['a\n', 'a']] as const) {
+      const r = compareTexts(first, second, base);
       expect([r.added, r.removed], first).toEqual([0, 0]);
-      expect(sameText(first, second), first).toBe(false);
+      expect(sameText(first, second, false), first).toBe(false);
     }
+    expect(sameText('Asha', 'asha', false)).toBe(false);
+    expect(sameText('Asha', 'asha', true)).toBe(true);
   });
 
   it('treats Windows and Unix line breaks as the same, and reports identical texts', () => {

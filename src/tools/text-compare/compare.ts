@@ -40,9 +40,13 @@ function toParts(changes: ChangeObject<string>[]): CompareResult {
   return { parts, added, removed, fellBackToLines: false };
 }
 
-/** Whether two texts are the same letter for letter, apart from Windows and Unix line breaks. */
-export function sameText(first: string, second: string): boolean {
-  return first.replace(/\r\n?/g, '\n') === second.replace(/\r\n?/g, '\n');
+/** Whether two texts are the same, spaces and line breaks included. Windows and Unix line breaks count as one, and capitals only when asked. */
+export function sameText(first: string, second: string, ignoreCase: boolean): boolean {
+  const norm = (text: string) => {
+    const t = text.replace(/\r\n?/g, '\n');
+    return ignoreCase ? t.toLowerCase() : t;
+  };
+  return norm(first) === norm(second);
 }
 
 export function compareTexts(first: string, second: string, o: CompareOptions): CompareResult {
