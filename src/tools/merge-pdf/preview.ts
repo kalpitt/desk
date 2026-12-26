@@ -1,8 +1,10 @@
 // Thumbnail of a PDF's first page and its page count, drawn with pdf.js inside the tool's worker.
 // pdf.js runs without its own worker (its worker code is bundled here), without eval, without font
-// loading (glyphs are drawn as paths) and without fetching anything: the file's bytes are all it gets.
+// loading (glyphs are drawn as paths). It fetches only its own two picture decoders, from this site.
 import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
 import { WorkerMessageHandler } from 'pdfjs-dist/build/pdf.worker.mjs';
+import jbig2Wasm from 'pdfjs-dist/wasm/jbig2.wasm';
+import openjpegWasm from 'pdfjs-dist/wasm/openjpeg.wasm';
 import type { InputFile, PreviewResult } from '../../shell/types.ts';
 import type { PageThumb } from '../../shell/worker-host.ts';
 
@@ -68,6 +70,21 @@ class NoFilterFactory {
   destroy() {}
 }
 
+// Scanners save black-and-white pages as fax (CCITT) or JBIG2 pictures and colour ones often as JPEG 2000. pdf.js reads
+// these only with its WASM decoders; without them the page comes out blank, with no error.
+const DECODERS: Record<string, string> = { 'jbig2.wasm': jbig2Wasm, 'openjpeg.wasm': openjpegWasm };
+
+/** Gives pdf.js its decoders from this site. It asks for character maps and fonts here too, which Desk does not ship. */
+class OwnDecoders {
+  async fetch({ kind, filename }: { kind: string; filename: string }): Promise<Uint8Array> {
+    const url = kind === 'wasmUrl' ? DECODERS[filename] : undefined;
+    if (!url) throw new Error(`Not shipped: ${filename}`);
+    const res = await fetch(new URL(url, self.location.href));
+    if (!res.ok) throw new Error(`Decoder not loaded: ${filename}`);
+    return new Uint8Array(await res.arrayBuffer());
+  }
+}
+
 /** Opens a PDF with pdf.js inside this worker, under the strict CSP. Shared by the PDF tools that draw pages. */
 export function openPdfJs(bytes: ArrayBuffer | Uint8Array, maxImageSize = 16_000_000) {
   return getDocument({
@@ -80,7 +97,8 @@ export function openPdfJs(bytes: ArrayBuffer | Uint8Array, maxImageSize = 16_000
     disableFontFace: !('fonts' in globalThis),
     useSystemFonts: 'fonts' in globalThis,
     useWorkerFetch: false,
-    useWasm: false,
+    useWasm: true,
+    BinaryDataFactory: OwnDecoders,
     enableXfa: false,
     stopAtErrors: false,
     isOffscreenCanvasSupported: true,
