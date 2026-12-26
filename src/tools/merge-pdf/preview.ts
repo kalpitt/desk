@@ -1,8 +1,11 @@
 // Thumbnail of a PDF's first page and its page count, drawn with pdf.js inside the tool's worker.
 // pdf.js runs without its own worker (its worker code is bundled here), without eval, without font
 // loading (glyphs are drawn as paths). It fetches only its own two picture decoders, from this site.
-import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
-import { WorkerMessageHandler } from 'pdfjs-dist/build/pdf.worker.mjs';
+// The "legacy" build is the same reader, made to run in browsers more than a few months old. The normal build needs
+// Chrome 145 or Safari 26.2, and on an older phone it stops without a word before the first page.
+import './older-browsers.ts';
+import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { WorkerMessageHandler } from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import jbig2Wasm from 'pdfjs-dist/wasm/jbig2.wasm';
 import openjpegWasm from 'pdfjs-dist/wasm/openjpeg.wasm';
 import type { InputFile, PreviewResult } from '../../shell/types.ts';
