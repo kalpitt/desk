@@ -25,14 +25,20 @@ function titleCase(text: string): string {
 
 /**
  * Lower everything, then capitalise the first letter of the text, of each line, and after ". ", "? ", "! " or "। ".
- * A sentence that starts with a number ("3 apples") has its first word already, so nothing is capitalised.
+ * A sentence that starts with a number ("3 apples") has its first word already, so nothing is capitalised. A number
+ * that only marks a list item or a heading ("1) milk", "2024 - report") is not a word: what follows is the start.
  * A simple scan rather than Intl.Segmenter, which does not end a sentence before a lower-case letter.
  */
 function sentenceCase(text: string): string {
   let out = '';
   let capNext = true;
   let afterEnd = false;
+  /** Right after a number that starts a sentence, or after the space behind it. */
+  let number: 'at' | 'space' | null = null;
   for (const ch of text.toLowerCase()) {
+    const marker: boolean = (number === 'at' && /[)\]}:]/u.test(ch)) || (number === 'space' && /\p{Pd}/u.test(ch));
+    if (marker) capNext = true;
+    number = number && !marker && /\s/u.test(ch) ? 'space' : number === 'at' && /\p{N}/u.test(ch) ? 'at' : null;
     if (/[\r\n\u2028\u2029]/u.test(ch)) {
       capNext = true;
       afterEnd = false;
@@ -48,7 +54,10 @@ function sentenceCase(text: string): string {
         capNext = false;
         continue;
       }
-      if (/\p{N}/u.test(ch)) capNext = false;
+      if (capNext && /\p{N}/u.test(ch)) {
+        capNext = false;
+        number = 'at';
+      }
     }
     out += ch;
   }
