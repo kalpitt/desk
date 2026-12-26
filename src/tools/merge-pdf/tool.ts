@@ -41,7 +41,7 @@ const tool: ToolDefinition = {
     },
     {
       q: 'Do forms I can type into still work after merging?',
-      a: 'The fields look the same, but you may not be able to type in them any more. Fill in and save forms before you merge them.',
+      a: 'Yes, and answers already typed in stay. When two files use the same name for a field, the later one gets a number, so each keeps its own answer. Sums that a form works out by itself may stop working, and digital signatures do not carry over.',
     },
     {
       q: 'How many files can I merge?',

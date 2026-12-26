@@ -1,7 +1,7 @@
-// Keeps answers typed into a form from vanishing. Most forms save a drawing of each answer with its field, and copied
-// pages show that. Some save only the answer and tell the viewer to draw it (NeedAppearances): forms filled by other
-// programs, and Hindi answers from Desk's own Fill PDF form. That note and the fonts are kept once for the whole file,
-// not on the pages, so for these files the fields are listed in the new file too.
+// Keeps answers typed into a form from vanishing. A file lists its form fields once for the whole file, not on the pages,
+// and some viewers (the one in Chrome) show no field that is not on that list, filled in or not. So the fields on copied
+// pages are listed in the new file too. Most forms save a drawing of each answer. Some save only the answer and tell the
+// viewer to draw it (NeedAppearances), as Desk's own Fill PDF form does for Hindi: that note and the fonts go along.
 import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFHexString, PDFName, PDFObjectCopier, PDFRef, PDFString, type PDFObject } from '@cantoo/pdf-lib';
 
 const N = (s: string) => PDFName.of(s);
@@ -13,7 +13,7 @@ const nameOf = (field: PDFDict): string => {
   return t instanceof PDFString || t instanceof PDFHexString ? t.decodeText() : '';
 };
 
-/** After copying pages of `doc` into `out`, where they start at page `first`: lists their fields when a viewer has to draw them. */
+/** After copying pages of `doc` into `out`, where they start at page `first`: lists their form fields, with their fonts and styles. */
 export function carryForm(out: PDFDocument, doc: PDFDocument, first: number): void {
   const form = doc.context.lookup(doc.catalog.get(N('AcroForm')));
   if (!(form instanceof PDFDict)) return;
@@ -46,14 +46,15 @@ export function carryForm(out: PDFDocument, doc: PDFDocument, first: number): vo
       tops.add(top);
     }
   }
-  if (!undrawn || tops.size === 0) return;
+  if (tops.size === 0) return;
 
   let target = to.lookup(out.catalog.get(N('AcroForm')));
   if (!(target instanceof PDFDict)) {
-    target = to.obj({ Fields: [], NeedAppearances: true, DR: { Font: {} } });
+    target = to.obj({ Fields: [], DR: { Font: {} } });
     out.catalog.set(N('AcroForm'), to.register(target));
   }
   const all = target as PDFDict;
+  if (undrawn) all.set(N('NeedAppearances'), PDFBool.True);
   const fields = all.lookup(N('Fields'), PDFArray);
   // Two merged files can both have a field called "name". Fields with one name share one answer, so the later is renamed.
   const taken = new Set(fields.asArray().map((f) => nameOf(to.lookup(f, PDFDict))));
@@ -75,8 +76,11 @@ export function carryForm(out: PDFDocument, doc: PDFDocument, first: number): vo
   const known = all.lookup(N('DR'), PDFDict).lookup(N('Font'), PDFDict);
   // Two merged files can both call a font "F1" and mean different ones, so a later one gets a new name.
   const renamed = new Map<PDFName, PDFName>();
+  const common = doc.context.lookup(form.get(N('DA')));
+  const used = new Set([...namesIn(common), ...[...tops].flatMap((ref) => [...stylesUnder(to.lookup(ref, PDFDict))].flatMap((f) => namesIn(f.lookup(N('DA')))))]);
   if (fonts instanceof PDFDict) {
     for (const [name, font] of fonts.entries()) {
+      if (!used.has(name)) continue;
       let as = name;
       for (let n = 2; known.has(as); n++) as = N(`${name.decodeText()}-${n}`);
       if (as !== name) renamed.set(name, as);
@@ -84,26 +88,31 @@ export function carryForm(out: PDFDocument, doc: PDFDocument, first: number): vo
     }
   }
   // The style a form gives to all its fields holds for that file only: written on the fields that have none of their own.
-  const common = doc.context.lookup(form.get(N('DA')));
   for (const ref of tops) {
     const top = to.lookup(ref, PDFDict);
     if (common && !top.has(N('DA'))) top.set(N('DA'), common.clone(to));
-    if (renamed.size > 0) renameFonts(top, renamed, 0);
+    if (renamed.size > 0) for (const field of stylesUnder(top)) renameFonts(field, renamed);
   }
 }
 
-/** Changes the font names in the style (DA) of a field and of the fields under it, such as "/F1 12 Tf 0 g". */
-function renameFonts(field: PDFDict, renamed: ReadonlyMap<PDFName, PDFName>, depth: number): void {
-  if (depth > MAX_DEPTH) return;
-  const style = field.lookup(N('DA'));
-  if (style instanceof PDFString || style instanceof PDFHexString) {
-    const text = style instanceof PDFString ? style.asString() : style.decodeText();
-    field.set(N('DA'), PDFString.of(text.replace(/\/([^\s()<>[\]{}/%]+)/g, (all, name: string) => renamed.get(N(name))?.asString() ?? all)));
-  }
+const NAME = /\/([^\s()<>[\]{}/%]+)/g;
+
+const styleText = (style: PDFObject | undefined): string => (style instanceof PDFString ? style.asString() : style instanceof PDFHexString ? style.decodeText() : '');
+
+/** The font names in a style (DA) such as "/F1 12 Tf 0 g". */
+const namesIn = (style: PDFObject | undefined): PDFName[] => [...styleText(style).matchAll(NAME)].map((m) => N(m[1]!));
+
+/** A field and the fields under it that have a style of their own. */
+function* stylesUnder(field: PDFDict, depth = 0): Generator<PDFDict> {
+  if (field.has(N('DA'))) yield field;
   const kids = field.lookup(N('Kids'));
-  if (!(kids instanceof PDFArray)) return;
+  if (!(kids instanceof PDFArray) || depth > MAX_DEPTH) return;
   for (const kid of kids.asArray()) {
     const under = field.context.lookup(kid);
-    if (under instanceof PDFDict) renameFonts(under, renamed, depth + 1);
+    if (under instanceof PDFDict) yield* stylesUnder(under, depth + 1);
   }
+}
+
+function renameFonts(field: PDFDict, renamed: ReadonlyMap<PDFName, PDFName>): void {
+  field.set(N('DA'), PDFString.of(styleText(field.lookup(N('DA'))).replace(NAME, (all, name: string) => renamed.get(N(name))?.asString() ?? all)));
 }

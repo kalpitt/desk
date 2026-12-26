@@ -81,8 +81,9 @@ describe('answers the viewer draws', () => {
     expect(Buffer.from(await (await PDFDocument.load(out)).save({ useObjectStreams: false })).includes('ByteRange')).toBe(false);
   });
 
-  it('a form whose answers are drawn is copied as before', async () => {
-    const out = await PDFDocument.load(await mergePdfs([await makeForm(['Asha', 'Ravi'], true)], { fileBookmarks: false }));
-    expect(out.catalog.has(N('AcroForm'))).toBe(false);
+  it('a form whose answers are drawn keeps its list of fields too, since some viewers show no field without it', async () => {
+    const file = await makeForm(['Asha', 'Ravi'], true);
+    expect(await read(await mergePdfs([file], { fileBookmarks: false }))).toEqual({ told: 'undefined', fields: { 'answer.1': 'Asha', 'answer.2': 'Ravi' } });
+    expect(await read((await splitPdf(file, 0, { mode: 'every', size: 1 }))[1]!.bytes)).toEqual({ told: 'undefined', fields: { 'answer.2': 'Ravi' } });
   });
 });
