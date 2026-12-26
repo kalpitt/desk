@@ -1,7 +1,7 @@
 // Split PDF: copy chosen pages into new files with pdf-lib. Pages are copied whole, so text stays selectable.
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { ToolError } from '../../shell/errors.ts';
-import { openPdf, type MergeInput } from '../merge-pdf/merge.ts';
+import { copyKept, openPdf, prepareCopy, type MergeInput } from '../merge-pdf/merge.ts';
 import { pickPages, type PageRange } from '../rotate-pdf/pages.ts';
 
 export type SplitPlan = { mode: 'ranges'; ranges: readonly PageRange[] } | { mode: 'every'; size: number } | { mode: 'pick'; ranges: readonly PageRange[] };
@@ -69,15 +69,15 @@ export async function splitPdfEach(
   const doc = await openPdf(file, fileIndex);
   const parts = partsFor(plan, doc.getPageCount(), fileIndex);
   let held = 0;
+  let layers: ReturnType<typeof prepareCopy> | undefined;
   for (const [n, part] of parts.entries()) {
     const piece = await PDFDocument.create({ updateMetadata: false });
-    let copied;
     try {
-      copied = await piece.copyPages(doc, part.pages);
+      layers ??= prepareCopy(doc);
+      await copyKept(piece, doc, part.pages, layers);
     } catch {
       throw new ToolError('damaged', fileIndex);
     }
-    for (const page of copied) piece.addPage(page);
     const title = doc.getTitle();
     if (title) piece.setTitle(title);
     const bytes = await piece.save({ useObjectStreams: true });

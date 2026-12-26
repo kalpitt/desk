@@ -18,6 +18,8 @@ import {
 } from '@cantoo/pdf-lib';
 import { ToolError } from '../../shell/errors.ts';
 import { MAX_PDF_PAGES } from '../rotate-pdf/pages.ts';
+import { carryLayers, markLayers } from './layers.ts';
+import { leaveOut } from './leave-out.ts';
 
 export interface MergeInput {
   name: string;
@@ -252,6 +254,30 @@ function writeOutline(out: PDFDocument, parent: PDFRef, items: readonly Bookmark
   return result;
 }
 
+/**
+ * Copies pages of one opened file into a new one, as Split PDF does for each part: links between the copied pages go on
+ * working, hidden layers stay hidden, and nothing of the pages left out comes along. `layers` is what `prepareCopy` gave.
+ */
+export async function copyKept(out: PDFDocument, doc: PDFDocument, keep: readonly number[], layers: readonly PDFRef[]): Promise<void> {
+  const restore = leaveOut(doc, keep);
+  try {
+    const first = out.getPageCount();
+    for (const page of await out.copyPages(doc, [...keep])) out.addPage(page);
+    carryLayers(out, doc, layers);
+    const at = new Map(keep.map((source, k) => [source, first + k]));
+    const all = out.getPages();
+    fixLinks(out, (source) => all[at.get(source) ?? -1]?.ref, first, keep.length);
+  } finally {
+    restore();
+  }
+}
+
+/** Readies the links and layers of an opened file for `copyKept`. Once per file. Returns its layers. */
+export function prepareCopy(doc: PDFDocument): PDFRef[] {
+  markLinks(doc, new Map(doc.getPages().map((p, n) => [p.ref, n])), new NamedDests(doc));
+  return markLayers(doc);
+}
+
 function titleFor(name: string): string {
   return name.replace(/\.pdf$/i, '') || name;
 }
@@ -346,9 +372,12 @@ export async function mergePdfs(files: readonly MergeInput[], { fileBookmarks, o
     let bookmarks: Bookmark[];
     let copied;
     try {
+      const layers = markLayers(doc);
       bookmarks = readBookmarks(doc, pageIndex, named);
       markLinks(doc, pageIndex, named);
+      leaveOut(doc, order);
       copied = await out.copyPages(doc, [...order]);
+      carryLayers(out, doc, layers);
     } catch (err) {
       if (err instanceof ToolError) throw err;
       throw new ToolError('damaged', i);

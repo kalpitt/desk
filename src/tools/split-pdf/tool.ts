@@ -45,7 +45,7 @@ const tool: ToolDefinition = {
     'Pages are copied into the new files whole. Text stays selectable, and pictures and fonts are copied unchanged.',
     'Each part is named after the original and its pages. Pages 1 to 3 of a file called report become report-pages-1-3-split-by-desk.',
     'A range like 11- runs from page 11 to the last page. Pages can appear in more than one range.',
-    'Bookmarks and links to other pages are not carried into the parts.',
+    'Links between pages in the same part keep working. Bookmarks, and anything that belongs to pages left out, do not carry over.',
   ],
   privacyNote: 'The PDF is split by code running in this tab, on your device, so bank statements and contracts are never sent anywhere.',
   questions: [
