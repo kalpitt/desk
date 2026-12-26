@@ -5,7 +5,7 @@ import { jpegWithMetadata, makeExif } from '../support/exif.ts';
 import { codecs, decodeJpeg, decodePng, difference, initDecoders } from '../support/image-codecs.ts';
 import { photo, storedPng } from '../support/images.ts';
 import { makePng } from '../fixtures/hostile.ts';
-import { expectClean, watch } from './helpers.ts';
+import { expectClean, startAgain, watch } from './helpers.ts';
 
 // Crop image in a real browser: the box over the picture, the number boxes, shapes, the keyboard, and the browser's
 // own decoder (which applies the orientation tag of phone photos). Every picture is made up here (rule 3).
@@ -113,7 +113,7 @@ test('a sideways phone photo is cropped as it is seen, and an untouched box give
   const out = await decodeJpeg(await download(page, 'phone-cropped-by-desk.jpg'));
   expect([out.width, out.height]).toEqual([100, 150]);
 
-  await page.getByRole('button', { name: 'Start again' }).click();
+  await startAgain(page, 1);
   await page.locator('[data-file-input]').setInputFiles([{ name: 'same.png', mimeType: 'image/png', buffer: Buffer.from(storedPng(photo(50, 40))) }]);
   await expect(page.locator('[data-region-stage]')).toBeVisible();
   await crop(page);

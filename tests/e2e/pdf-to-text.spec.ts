@@ -3,7 +3,7 @@ import { PDFDocument } from '@cantoo/pdf-lib';
 import { readFile } from 'node:fs/promises';
 import { makeLockedPdf } from '../fixtures/hostile.ts';
 import { pdfWithText } from '../support/pdf-text.ts';
-import { expectClean, watch } from './helpers.ts';
+import { expectClean, startAgain, watch } from './helpers.ts';
 
 // PDF to text in a real browser (pdf.js under the real CSP). Every file is made up here (rule 3).
 
@@ -49,7 +49,7 @@ test('a PDF without text says so, and a locked one gets a plain error', async ({
   await page.locator('[data-file-input]').setInputFiles([upload('scan.pdf', await blank.save())]);
   await run(page);
   await expect(page.locator('[data-notice]')).toHaveText('No text was found. The pages may be scanned pictures of text, which this tool cannot read.', { timeout: 30_000 });
-  await page.getByRole('button', { name: 'Start again' }).click();
+  await startAgain(page, 1);
   await page.locator('[data-file-input]').setInputFiles([upload('secret.pdf', makeLockedPdf())]);
   await run(page);
   await expect(page.locator('[data-error]')).toHaveText(/^secret\.pdf is password-protected/, { timeout: 30_000 });

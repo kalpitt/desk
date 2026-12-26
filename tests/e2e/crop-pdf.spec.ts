@@ -3,7 +3,7 @@ import { degrees, PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { readFile } from 'node:fs/promises';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { makeLockedPdf } from '../fixtures/hostile.ts';
-import { expectClean, watch } from './helpers.ts';
+import { expectClean, startAgain, watch } from './helpers.ts';
 
 // Crop PDF in a real browser: page 1 drawn under the box, the number boxes, the keyboard, and the saved crop box,
 // read back with pdf.js in Node. Every file is made up here (rule 3).
@@ -119,7 +119,7 @@ test('the whole page gives the original back, and a locked file is not drawn and
   await expect(page.locator('[data-region-stage]')).toBeVisible({ timeout: 30_000 });
   await run(page);
   await expect(page.locator('[data-notice]')).toHaveText(/^The box covers the whole page/, { timeout: 30_000 });
-  await page.getByRole('button', { name: 'Start again' }).click();
+  await startAgain(page, 1);
   await page.locator('[data-file-input]').setInputFiles([{ name: 'secret.pdf', mimeType: 'application/pdf', buffer: Buffer.from(makeLockedPdf()) }]);
   await expect(page.locator('[data-region-empty]')).toHaveText(/^Page 1 of this PDF could not be drawn/, { timeout: 30_000 });
   await expect(page.locator('[data-region-stage]')).toBeHidden();

@@ -3,7 +3,7 @@ import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { unzipSync } from 'fflate';
 import { readFile } from 'node:fs/promises';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { expectClean, watch } from './helpers.ts';
+import { expectClean, startAgain, watch } from './helpers.ts';
 
 // Split PDF in a real browser. Downloads are opened with pdf.js in Node to read each page's text.
 // Every file is made up here (rule 3).
@@ -70,7 +70,7 @@ test('every page its own file, and chosen pages into one file', async ({ page })
     ['Download report-page-1-split-by-desk.pdf', 'Download report-page-2-split-by-desk.pdf', 'Download report-page-3-split-by-desk.pdf'],
     { timeout: 30_000 },
   );
-  await page.getByRole('button', { name: 'Start again' }).click();
+  await startAgain(page, 1);
   await page.locator('[data-file-input]').setInputFiles([await pdf('report.pdf', 5)]);
   await page.getByLabel('Split by').selectOption('pick');
   await page.getByLabel(/^Pages to keep/).fill('5, 2');

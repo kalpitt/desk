@@ -3,7 +3,7 @@ import { strToU8, unzipSync, zipSync } from 'fflate';
 import { readFile, writeFile } from 'node:fs/promises';
 import { makeZipBomb, makePng } from '../fixtures/hostile.ts';
 import { makeZip } from '../support/zip.ts';
-import { expectClean, watch } from './helpers.ts';
+import { expectClean, startAgain, watch } from './helpers.ts';
 
 // Extract ZIP in a real browser. Files come out byte for byte with their own names; hostile ZIPs get plain messages.
 // Every ZIP is made up here (rule 3).
@@ -73,7 +73,7 @@ test('items it cannot unpack are listed as left out, and an empty ZIP says so', 
   await expect(page.locator('[data-notice]')).toHaveText(/^At least one item could not be unpacked here/, { timeout: 30_000 });
   await expect(page.locator('[data-text-output]')).toHaveValue('ok.txt (4 bytes)\npacked.bin (left out: packed in a way Desk cannot unpack)');
   await expect(page.getByRole('link', { name: 'Download ok.txt' })).toBeVisible();
-  await page.getByRole('button', { name: 'Start again' }).click();
+  await startAgain(page, 0);
   await page.locator('[data-file-input]').setInputFiles([upload('empty.zip', zipSync({ 'folder/': {} }))]);
   await run(page);
   await expect(page.locator('[data-notice]')).toHaveText('This ZIP has no files in it, only empty folders or nothing at all.', { timeout: 30_000 });

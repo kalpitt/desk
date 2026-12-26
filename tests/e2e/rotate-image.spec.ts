@@ -6,7 +6,7 @@ import { turnPixels } from '../../src/tools/rotate-image/orient.ts';
 import { jpegWithMetadata, makeExif } from '../support/exif.ts';
 import { codecs, decodePng, difference, initDecoders } from '../support/image-codecs.ts';
 import { photo, storedPng } from '../support/images.ts';
-import { expectClean, watch } from './helpers.ts';
+import { expectClean, startAgain, watch } from './helpers.ts';
 
 // Rotate and flip image in a real browser, with the browser's own decoder (which applies EXIF orientation).
 // Every picture is made up here (rule 3).
@@ -51,7 +51,7 @@ test('fixing a sideways photo turns its pixels upright, and a PNG mirrors exactl
   expect(jpegOrientation(out)).toBe(1);
   expect(readHeader(out, 0)).toMatchObject({ kind: 'jpeg', width: 48, height: 64 });
 
-  await page.getByRole('button', { name: 'Start again' }).click();
+  await startAgain(page, 1);
   // Opaque: the browser's canvas rounds partly see-through pixels, so only opaque ones are exact.
   const px = photo(40, 30);
   await page.locator('[data-file-input]').setInputFiles([{ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(storedPng(px)) }]);
