@@ -17,6 +17,12 @@ describe('JWT decoder', () => {
     expect(report).not.toContain('Times');
   });
 
+  it('shows long IDs digit for digit, and escaped letters as letters', () => {
+    const payload = Buffer.from('{"id":12345678901234567890,"rate":1.10,"name":"\\u0915"}').toString('base64url');
+    const r = decodeJwt(`${b64url({ alg: 'none' })}.${payload}.`, NOW);
+    expect(r.ok && r.report).toContain('{\n  "id": 12345678901234567890,\n  "rate": 1.10,\n  "name": "क"\n}');
+  });
+
   it('shows times in UTC and IST, relative to now, and says whether the token expired', () => {
     const r = decodeJwt(`Bearer ${token({ iat: NOW - 7200, exp: NOW - 3600 })}`, NOW);
     const report = r.ok ? r.report : '';

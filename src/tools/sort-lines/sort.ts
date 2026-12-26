@@ -12,14 +12,16 @@ export interface SortOptions {
 const BREAK = /\r\n|[\r\n\u2028\u2029]/u;
 // The first number in a line: "-12.5", "1,00,000" (Indian grouping) or "1,000,000". Commas between digits are ignored.
 // A minus sign counts only at the start or after a space or bracket, so "item-10" is 10, not -10. Commas count only
-// as thousands groups, Western (1,000,000) or Indian (10,00,000), so "10,20" is 10, not 1020.
-const NUMBER = /(?:(?<![\p{L}\p{N}])[-−])?(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}|\d+)(?:\.\d+)?/u;
+// as thousands groups, Western (1,000,000) or Indian (10,00,000), so "10,20" is 10, not 1020. The minus may stand in
+// front of a currency sign (-₹500), and a number may start with its decimal point (.5).
+const NUMBER = /(?:(?<![\p{L}\p{N}])[-−]\p{Sc}?)?(?:(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}|\d+)(?:\.\d+)?|(?<![\p{L}\p{N}.])\.\d+)/u;
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 export function firstNumber(line: string): number | null {
-  const m = NUMBER.exec(line);
+  // Hindi digits count too: ५०० is 500.
+  const m = NUMBER.exec(line.replace(/[०-९]/g, (c) => String(c.charCodeAt(0) - 0x966)));
   if (!m) return null;
-  const n = Number(m[0].replace(/,/g, '').replace('−', '-'));
+  const n = Number(m[0].replace(/[,\p{Sc}]/gu, '').replace('−', '-'));
   return Number.isFinite(n) ? n : null;
 }
 

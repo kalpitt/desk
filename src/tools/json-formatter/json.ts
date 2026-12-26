@@ -46,6 +46,11 @@ export function processJson(text: string, mode: Mode, indent: string): JsonResul
   }
 }
 
+/** Writes \u0915 style escapes in valid JSON as the letters they stand for. Numbers and everything else stay as they are. */
+export function readableStrings(json: string): string {
+  return json.replace(/"[^"\\]*(?:\\.[^"\\]*)*"/gu, (s) => (s.includes('\\u') ? JSON.stringify(JSON.parse(s)) : s));
+}
+
 function run(text: string, mode: Mode, indent: string): JsonOk {
   let i = 0;
   const n = text.length;
