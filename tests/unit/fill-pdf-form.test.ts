@@ -2,7 +2,7 @@
 // pdf.js reads them; locking puts the answers on the page and removes the fields; answers with ₹ are drawn and can be
 // locked; Hindi words are kept for the viewer to draw, and locking those is refused plainly. Every test file is made up here (AGENTS.md rule 3).
 import { readFile } from 'node:fs/promises';
-import { PDFDocument, PDFName, PDFString } from '@cantoo/pdf-lib';
+import { decodePDFRawStream, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFString } from '@cantoo/pdf-lib';
 import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ToolError } from '../../src/shell/errors.ts';
@@ -254,5 +254,39 @@ describe('Fill PDF form: forms made by other programs', () => {
     expect(text).toContain('Asha');
     expect(text).toContain('Madhya Pradesh');
     expect(text).not.toContain('HIDDEN');
+  });
+
+  it('locking keeps hidden ticks and radio buttons hidden too, but not an answer meant for paper', async () => {
+    const HIDDEN = 2;
+    const PAPER_ONLY = 4 | 32;
+    /** How many drawings of answers the locked page places, and its text. */
+    const lock = async (flags: number) => {
+      const doc = await PDFDocument.create();
+      const page = doc.addPage([400, 500]);
+      const form = doc.getForm();
+      form.createTextField('name').addToPage(page, { x: 50, y: 400, width: 250, height: 24 });
+      const tick = form.createCheckBox('internal');
+      tick.addToPage(page, { x: 50, y: 300, width: 20, height: 20 });
+      tick.check();
+      const radio = form.createRadioGroup('grade');
+      radio.addOptionToPage('A', page, { x: 50, y: 250, width: 20, height: 20 });
+      radio.select('A');
+      const note = form.createTextField('note');
+      note.setText('SECRET');
+      note.addToPage(page, { x: 50, y: 200, width: 250, height: 24 });
+      for (const f of [tick, radio, note]) for (const w of f.acroField.getWidgets()) w.setFlags(flags);
+      const locked = await fillForm({ name: 'f.pdf', bytes: await doc.save() }, '{"name":"Asha"}', true);
+      const out = await PDFDocument.load(locked.bytes);
+      const looks = out.getPage(0).node.Resources()!.lookup(PDFName.of('XObject'), PDFDict).values();
+      const drawn = looks.map((l) => out.context.lookup(l)).filter((l) => l instanceof PDFRawStream && decodePDFRawStream(l).decode().length > 0);
+      return { drawn: drawn.length, text: await pageText(locked.bytes, 1) };
+    };
+    const shown = await lock(PAPER_ONLY);
+    expect(shown.drawn).toBe(4);
+    expect(shown.text).toContain('SECRET');
+    const hidden = await lock(HIDDEN);
+    expect(hidden.drawn).toBe(1);
+    expect(hidden.text).toContain('Asha');
+    expect(hidden.text).not.toContain('SECRET');
   });
 });

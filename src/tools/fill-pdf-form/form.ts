@@ -78,13 +78,15 @@ async function drawShown(f: PDFField, draw: () => Promise<boolean>): Promise<boo
   }
 }
 
-/** Fields the form keeps out of sight (hidden, or never shown on screen) get an empty look, so locking does not print them. */
+/** Fields the form keeps out of sight get an empty look, so locking does not print them. One that is meant for paper only stays. */
 function keepHidden(doc: PDFDocument, fields: readonly PDFField[]): void {
   const HIDDEN = 2;
+  const PRINT = 4;
   const NO_VIEW = 32;
   for (const f of fields) {
     for (const w of f.acroField.getWidgets()) {
-      if (!(w.getFlags() & (HIDDEN | NO_VIEW))) continue;
+      const flags = w.getFlags();
+      if (!(flags & HIDDEN) && !(flags & NO_VIEW && !(flags & PRINT))) continue;
       const nothing = doc.context.register(doc.context.stream('', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 0, 0] }));
       w.dict.set(PDFName.of('AP'), doc.context.obj({ N: nothing }));
     }
@@ -241,7 +243,8 @@ export async function fillForm(file: MergeInput, json: string, flatten: boolean,
       // Ticks and radio buttons.
       doc.getForm().updateFieldAppearances(await helvetica());
       keepHidden(doc, all);
-      doc.getForm().flatten();
+      // The looks are ready. Left to itself, flatten draws a hidden tick or radio button again.
+      doc.getForm().flatten({ updateFieldAppearances: false });
     } catch {
       throw new ToolError('cannot-flatten', 0);
     }
