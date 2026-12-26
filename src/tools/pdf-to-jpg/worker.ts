@@ -13,9 +13,9 @@ import { addOutput, checkPage, pagesToDraw } from './plan.ts';
 const DPI: Record<string, number> = { '72': 72, '150': 150, '300': 300, '600': 600 };
 const JPEG_QUALITY = 90;
 
-// Embedded images up to 50 megapixels are drawn; bigger ones are skipped, so a page's pictures, the canvas and the
+// Embedded images up to 51 megapixels are drawn; bigger ones are skipped, so a page's pictures, the canvas and the
 // JPG encoder fit in a phone's memory together.
-const load = (bytes: ArrayBuffer): Promise<{ doc: PDFDocumentProxy; destroy: () => Promise<void> }> => openTask(openPdfJs(bytes, 50_000_000));
+const load = (bytes: ArrayBuffer): Promise<{ doc: PDFDocumentProxy; destroy: () => Promise<void> }> => openTask(openPdfJs(bytes, 51_000_000));
 
 defineWorker(async (input, options, ctx) => {
   if (input.kind !== 'files' || input.files.length === 0) throw new ToolError('no-input');

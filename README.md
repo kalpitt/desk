@@ -8,7 +8,7 @@ Desk is built by Kalpit Tiwari with AI agents. The goal is 100+ tools, every one
 
 ## Status
 
-Phase 1: foundations (ToolShell, checks, hosting). No tools live yet.
+Live at [desk.kalpit.me](https://desk.kalpit.me) with 50 tools for PDFs, images, text and code. What comes next is in [docs/PLAN.md](docs/PLAN.md).
 
 ## Run it
 
