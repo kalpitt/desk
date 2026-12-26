@@ -4,6 +4,7 @@ import { ToolError } from '../../shell/errors.ts';
 import type { OutputFile } from '../../shell/types.ts';
 import { defineWorker } from '../../shell/worker-host.ts';
 import { codecs } from '../compress-image/browser.ts';
+import { checkDecoders } from '../merge-pdf/decoders.ts';
 import { openPdfJs, previewPdf } from '../merge-pdf/preview.ts';
 import { parsePages } from '../rotate-pdf/pages.ts';
 import { asBlob, ownBuffer } from '../../shell/output-blob.ts';
@@ -47,6 +48,7 @@ defineWorker(async (input, options, ctx) => {
         context.fillStyle = '#ffffff';
         context.fillRect(0, 0, size.width, size.height);
         await page.render({ canvasContext: context as unknown as CanvasRenderingContext2D, canvas: null, viewport, annotationMode: 1 } as unknown as Parameters<typeof page.render>[0]).promise;
+        checkDecoders();
         if (png) {
           bytes = await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer();
         } else {

@@ -10,6 +10,7 @@ import { TTFFont } from 'fontkit/formats/TTFFont';
 import { woffToSfnt } from '../../src/tools/add-page-numbers/woff.ts';
 import { hostileFiles, makeLockedPdf } from '../fixtures/hostile.ts';
 import { decodeJpeg, decodePng, initDecoders, rgbAt } from '../support/image-codecs.ts';
+import { makeScans } from '../support/scans.ts';
 import { expectClean, watch } from './helpers.ts';
 
 // PDF to JPG in a real browser (pdf.js draws the pages under the real CSP). Downloads are decoded in Node:
@@ -71,6 +72,23 @@ test('only the pages listed, as PNG at 72 dots per inch', async ({ page }) => {
   const png = await decodePng((await download(page, 'doc-page-2-converted-by-desk.png')).slice().buffer);
   expect([png.width, png.height]).toEqual([300, 400]);
   expect(rgbAt(png, 150, 200)).toEqual([0, 255, 0]);
+  await expectClean(page, w);
+});
+
+test('scanned pages in fax, JBIG2 and JPEG 2000 format are drawn, not left blank', async ({ page }) => {
+  const w = await watch(page);
+  await open(page);
+  await page.locator('[data-file-input]').setInputFiles([{ name: 'scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await makeScans()) }]);
+  await page.getByLabel('Resolution').selectOption('72');
+  await page.getByLabel('Save as').selectOption('png');
+  await run(page);
+  await expect(page.locator('.stamp')).toHaveText('CONVERTED', { timeout: 60_000 });
+  const middles = [];
+  for (const n of [1, 2, 3]) middles.push(rgbAt(await decodePng((await download(page, `scan-page-${n}-converted-by-desk.png`)).slice().buffer), 150, 200));
+  expect(middles[0]).toEqual([0, 0, 0]);
+  expect(middles[1]).toEqual([0, 0, 0]);
+  expect(middles[2]![0]).toBeGreaterThan(230);
+  expect(Math.max(middles[2]![1]!, middles[2]![2]!)).toBeLessThan(30);
   await expectClean(page, w);
 });
 

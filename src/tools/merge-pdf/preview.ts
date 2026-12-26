@@ -1,10 +1,16 @@
 // Thumbnail of a PDF's first page and its page count, drawn with pdf.js inside the tool's worker.
 // pdf.js runs without its own worker (its worker code is bundled here), without eval, without font
-// loading (glyphs are drawn as paths) and without fetching anything: the file's bytes are all it gets.
-import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
-import { WorkerMessageHandler } from 'pdfjs-dist/build/pdf.worker.mjs';
+// loading (glyphs are drawn as paths). It fetches only its own two picture decoders, from this site.
+// The "legacy" build is the same reader, made to run in browsers more than a few months old. The normal build needs
+// Chrome 145 or Safari 26.2, and on an older phone it stops without a word before the first page.
+import './older-browsers.ts';
+import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { WorkerMessageHandler } from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+import jbig2Wasm from 'pdfjs-dist/wasm/jbig2.wasm';
+import openjpegWasm from 'pdfjs-dist/wasm/openjpeg.wasm';
 import type { InputFile, PreviewResult } from '../../shell/types.ts';
 import type { PageThumb } from '../../shell/worker-host.ts';
+import { checkDecoders, decoderMissing, decodersFrom } from './decoders.ts';
 
 // pdf.js looks for this to run its parser in the same thread instead of starting another worker.
 (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = { WorkerMessageHandler };
@@ -68,6 +74,10 @@ class NoFilterFactory {
   destroy() {}
 }
 
+// Scanners save black-and-white pages as fax (CCITT) or JBIG2 pictures and colour ones often as JPEG 2000. pdf.js reads
+// these only with its WASM decoders; without them the page comes out blank, with no error.
+const OwnDecoders = decodersFrom({ 'jbig2.wasm': jbig2Wasm, 'openjpeg.wasm': openjpegWasm });
+
 /** Opens a PDF with pdf.js inside this worker, under the strict CSP. Shared by the PDF tools that draw pages. */
 export function openPdfJs(bytes: ArrayBuffer | Uint8Array, maxImageSize = 16_000_000) {
   return getDocument({
@@ -80,7 +90,11 @@ export function openPdfJs(bytes: ArrayBuffer | Uint8Array, maxImageSize = 16_000
     disableFontFace: !('fonts' in globalThis),
     useSystemFonts: 'fonts' in globalThis,
     useWorkerFetch: false,
-    useWasm: false,
+    useWasm: true,
+    BinaryDataFactory: OwnDecoders,
+    // OwnDecoders knows the addresses. When a decoder does not load, pdf.js looks for a script here that Desk does not
+    // ship: an address that cannot exist makes that fail at once, without a request.
+    wasmUrl: 'http://[/',
     enableXfa: false,
     stopAtErrors: false,
     isOffscreenCanvasSupported: true,
@@ -112,6 +126,8 @@ export async function previewPdf(file: InputFile, size?: number, pageNumber = 1)
       context.fillStyle = '#ffffff';
       context.fillRect(0, 0, canvas.width, canvas.height);
       await page.render({ canvasContext: context as unknown as CanvasRenderingContext2D, canvas: null, viewport, annotationMode: 0 } as unknown as Parameters<typeof page.render>[0]).promise;
+      // No picture is better than a blank page.
+      if (decoderMissing()) return { pages };
       // A large preview is a JPEG: a page full of photos as a PNG this size could be several megabytes.
       const type = size === undefined ? 'image/png' : 'image/jpeg';
       const blob = await canvas.convertToBlob(type === 'image/jpeg' ? { type, quality: 0.85 } : { type });
@@ -154,6 +170,7 @@ export async function thumbsPdf(file: InputFile, emit: (t: PageThumb) => void): 
           context.fillStyle = '#ffffff';
           context.fillRect(0, 0, canvas.width, canvas.height);
           await page.render({ canvasContext: context as unknown as CanvasRenderingContext2D, canvas: null, viewport, annotationMode: 0 } as unknown as Parameters<typeof page.render>[0]).promise;
+          checkDecoders();
           bytes = await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer();
         } finally {
           // Up to 2,000 pages in a row: each page's pixels are freed before the next, also when one fails.
